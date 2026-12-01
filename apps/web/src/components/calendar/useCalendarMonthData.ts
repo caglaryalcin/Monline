@@ -14,7 +14,7 @@ import {
 import { useLocalToday } from "@/hooks/useLocalToday";
 import type { FinanceData } from "@/lib/finance";
 import { type SpendingData, type SpendingEvent, uncoveredSpending } from "@/lib/spending";
-import { isVisibleSubscriptionPayment, paymentOwnerId, withStandalonePayments } from "@/lib/standalonePayments";
+import { isMembershipGroupPayment, isVisibleSubscriptionPayment, paymentOwnerId, withStandalonePayments } from "@/lib/standalonePayments";
 import { isTrialDate } from "@/lib/subscriptionTrial";
 import type { Currency, Cycle, PaymentRecord, Subscription } from "@/types";
 
@@ -72,6 +72,11 @@ export function useCalendarMonthData({
       const records = grouped.get(owner) ?? [];
       records.push(record);
       grouped.set(owner, records);
+      if (isMembershipGroupPayment(record) && record.subscription_id) {
+        const parentRecords = grouped.get(record.subscription_id) ?? [];
+        parentRecords.push(record);
+        grouped.set(record.subscription_id, parentRecords);
+      }
     }
     return grouped;
   }, [paymentRecords, enabled]);

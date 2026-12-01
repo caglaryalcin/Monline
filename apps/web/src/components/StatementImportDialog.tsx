@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Plus } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
@@ -34,6 +34,7 @@ import { paymentMethodsService } from "@/services/paymentMethods";
 import { subscriptionsService } from "@/services/subscriptions";
 import type { Category, Currency, Cycle, PaymentMethod, Subscription } from "@/types";
 
+import { isYoutubeMembership, isYoutubeMembershipRow } from "../../../backend/src/domain/lib/pure/youtube-memberships.mjs";
 import { StatementHistory } from "./StatementHistory";
 import {
   readStatementPaymentReviews,
@@ -94,6 +95,7 @@ interface Group {
   active: boolean;
   category: string;
   payment_method: string;
+  membershipGroup: boolean;
 }
 
 export function StatementImportDialog(props: Props) {
@@ -241,11 +243,16 @@ function ImportForm({
       items.sort((a, b) => a.date.localeCompare(b.date));
       const name = (items[0].subscription_service || items[0].merchant).slice(0, 120);
       const currency = currencies.find((c) => c.code === items[0].currency);
-      const matches = statementSubscriptionSuggestions(name, subscriptions, currency?.id).filter(
-        (s) => normalize(s.name) === normalize(name),
+      const matches = subscriptions.filter(
+        (subscription) =>
+          !!currency &&
+          subscription.record_type !== "credit" &&
+          subscription.currency === currency.id &&
+          normalize(subscription.name) === normalize(name),
       );
       const cycle = cycles.find((c) => c.name === "Monthly") || cycleOptions[0];
       const existing = matches.length === 1 ? matches[0] : undefined;
+      const membershipGroup = items.every(isYoutubeMembershipRow);
       const statementCategory = items[0].category || "digital";
       const categoryNames = Object.values(statementTranslations).map((dict) =>
         normalize(dict[`statement_category_${statementCategory}`]),
@@ -260,7 +267,8 @@ function ImportForm({
         name,
         currency: items[0].currency,
         rows: items,
-        target: matches.length === 1 ? matches[0].id : "new",
+        target: matches.length === 1 ? matches[0].id : membershipGroup ? "membership-group" : matches.length > 1 ? "" : "new",
+        membershipGroup,
         cycle: cycle?.id || "",
         combineDates: [],
         active: false,
@@ -320,6 +328,48 @@ function ImportForm({
     );
     setError("");
   };
+  const matchingSubscriptions = (group: Group) => {
+    const currency = currencies.find((item) => item.code === group.currency);
+    return subscriptions.filter(
+      (subscription) =>
+        !!currency &&
+        subscription.record_type !== "credit" &&
+        subscription.currency === currency.id &&
+        normalize(subscription.name) === normalize(group.name),
+    );
+  };
+  const needsSubscriptionChoice = (group: Group) => {
+    if (group.target === "membership-group" && group.membershipGroup) return false;
+    if (group.target === "new") return matchingSubscriptions(group).length > 0;
+    const currency = currencies.find((item) => item.code === group.currency);
+    return !subscriptions.some(
+      (subscription) =>
+        !!currency &&
+        subscription.id === group.target &&
+        subscription.currency === currency.id &&
+        subscription.record_type !== "credit",
+    );
+  };
+  const subscriptionNeedsReview = groups.filter(
+    (group) => group.rows.some((row) => selected.has(row.id)) && needsSubscriptionChoice(group),
+  );
+  const selectSubscription = (group: Group, target: string) => {
+    const subscription = subscriptions.find((item) => item.id === target);
+    update(group.key, {
+      target,
+      ...(subscription
+        ? {
+            category: subscription.category ?? "",
+            payment_method: subscription.payment_method ?? "",
+          }
+        : {}),
+    });
+    setHistory((current) => {
+      const next = { ...current };
+      delete next[group.key];
+      return next;
+    });
+  };
   async function createCategory() {
     const draft = categoryEditor;
     const name = draft?.name.trim();
@@ -373,6 +423,7 @@ function ImportForm({
       if (!group.rows.some((row) => selected.has(row.id))) return true;
       const currency = currencies.find((c) => c.code === group.currency);
       if (!currency) return false;
+      if (needsSubscriptionChoice(group)) return false;
       if (!categories.some((category) => category.id === group.category)) return false;
       if (
         group.payment_method &&
@@ -380,12 +431,7 @@ function ImportForm({
       )
         return false;
       if (history[group.key]?.enabled && !history[group.key].valid) return false;
-      if (group.target !== "new")
-        return statementSubscriptionSuggestions(
-          group.rows[0].subscription_service || group.rows[0].merchant,
-          subscriptions,
-          currency.id,
-        ).some((s) => s.id === group.target);
+      if (group.membershipGroup || group.target !== "new") return true;
       return !!group.name.trim() && !!group.cycle;
     });
   const monthlyPayments = new Map<
@@ -401,7 +447,9 @@ function ImportForm({
     if (current) current.count++;
     else monthlyPayments.set(key, { platform, currency: row.currency, month, count: 1 });
   }
-  const monthlyWarnings = [...monthlyPayments.values()].filter((item) => item.count > 1);
+  const monthlyWarnings = [...monthlyPayments.values()].filter(
+    (item) => item.count > 1 && !isYoutubeMembership(item.platform),
+  );
   async function transfer(paymentMatches: StatementPaymentMatch[] = []) {
     if (!canImport || busy) return;
     setBusy(true);
@@ -426,13 +474,14 @@ function ImportForm({
                 .map((row) => row.id),
               category: group.category,
               payment_method: group.payment_method,
+              ...(group.membershipGroup ? { payment_group: "youtube_memberships" } : {}),
               combine_dates: group.combineDates.filter((date) =>
                 group.rows.some((row) => row.date === date && selected.has(row.id)),
               ),
-              ...(history[group.key]?.input
+              ...(!group.membershipGroup && history[group.key]?.input
                 ? { historical_payments: history[group.key].input }
                 : {}),
-              ...(group.target === "new"
+              ...(group.target === "membership-group" ? {} : group.target === "new"
                 ? {
                     new_subscription: {
                       name: group.name,
@@ -450,11 +499,16 @@ function ImportForm({
         queryClient.invalidateQueries({ queryKey: queryKeys.paymentRecords.all(userId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all(userId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.yearlyCosts.all(userId) }),
+        queryClient.invalidateQueries({ queryKey: ["spending", userId] }),
       ]);
       onImported(result);
       onClose();
     } catch (err) {
       const code = err instanceof Error ? err.message : "";
+      if (code === "statement_import_ambiguous") {
+        // Refresh stale matches without discarding the statement or the user's selections.
+        await queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all(userId) });
+      }
       if (code === "statement_import_payment_review") {
         const reviews = readStatementPaymentReviews(err);
         if (reviews.length) {
@@ -539,6 +593,43 @@ function ImportForm({
         const categoryFieldId = `${categoryErrorId}-select`;
         const categoryNameId = `${categoryErrorId}-name`;
         const selectedSubscription = subscriptions.find((sub) => sub.id === group.target);
+        const nameMatches = matchingSubscriptions(group);
+        const subscriptionMissing = groupSelected && needsSubscriptionChoice(group);
+        const subscriptionFieldId = `${importHintId}-subscription-${encodeURIComponent(group.key)}`;
+        const suggestions = statementSubscriptionSuggestions(
+          group.rows[0].subscription_service || group.rows[0].merchant,
+          subscriptions,
+          currency?.id,
+        );
+        const subscriptionOptions = [
+          ...nameMatches,
+          ...suggestions,
+          ...subscriptions.filter(
+            (subscription) =>
+              !!currency &&
+              subscription.currency === currency.id &&
+              subscription.record_type !== "credit",
+          ),
+        ].filter(
+          (subscription, index, items) =>
+            items.findIndex((item) => item.id === subscription.id) === index,
+        );
+        const optionLabel = (subscription: Subscription) => {
+          const cycle =
+            subscription.expand?.cycle ?? cycles.find((item) => item.id === subscription.cycle);
+          const method = paymentMethods.find((item) => item.id === subscription.payment_method);
+          return [
+            subscription.name,
+            formatCurrency(subscription.price, group.currency, {}),
+            cycle && `${subscription.frequency > 1 ? `${subscription.frequency} × ` : ""}${t(CYCLE_NAME_KEYS[cycle.name] || cycle.name)}`,
+            t(subscription.inactive ? "inactive" : "active"),
+            !group.membershipGroup && subscription.next_payment && `${t("next_payment")}: ${subscription.next_payment.slice(0, 10)}`,
+            method?.name,
+            subscription.expand?.payer?.name,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+        };
         const groupLogo = selectedSubscription ?? { name: group.name, url: "" };
         const selectedByDate = new Map<string, ReviewTransaction[]>();
         for (const row of group.rows) {
@@ -547,7 +638,18 @@ function ImportForm({
           day.push(row);
           selectedByDate.set(row.date, day);
         }
-        const combinableDays = [...selectedByDate].filter(([, items]) => items.length > 1);
+        const combinableDays = group.membershipGroup ? [] : [...selectedByDate].filter(([, items]) => items.length > 1);
+        const membershipMonths = new Map<string, { count: number; cents: number }>();
+        if (group.membershipGroup) {
+          for (const row of group.rows) {
+            if (!selected.has(row.id)) continue;
+            const month = row.date.slice(0, 7);
+            const total = membershipMonths.get(month) ?? { count: 0, cents: 0 };
+            total.count++;
+            total.cents += Math.round(row.amount * 100);
+            membershipMonths.set(month, total);
+          }
+        }
         const formatAmount = (amount: number) => formatCurrency(amount, group.currency, {});
         return (
           <section
@@ -556,7 +658,7 @@ function ImportForm({
               if (node) groupRefs.current.set(group.key, node);
               else groupRefs.current.delete(group.key);
             }}
-            className="space-y-3 rounded-2xl border p-4"
+            className={cn("space-y-3 rounded-2xl border p-4", subscriptionMissing && "border-amber-500/60")}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex min-w-0 items-center gap-2 font-semibold">
@@ -594,13 +696,27 @@ function ImportForm({
               )}
               <span className="text-xs text-muted-foreground">{group.currency}</span>
             </div>
-            <div className="space-y-2">
-              {group.rows.map((row) => {
+            {group.membershipGroup && (
+              <p className="text-xs text-muted-foreground">{t("statement_memberships_help")}</p>
+            )}
+            <div className={cn("space-y-2", group.membershipGroup && "max-h-96 overflow-y-auto pr-1")}>
+              {group.rows.map((row, rowIndex) => {
                 const conflict = conflicts.find((item) => item.transaction_id === row.id);
                 const conflictHintId = `statement-conflict-${row.id}`;
+                const month = row.date.slice(0, 7);
+                const monthlyTotal = membershipMonths.get(month);
                 return (
+                  <Fragment key={row.id}>
+                    {group.membershipGroup && (rowIndex === 0 || group.rows[rowIndex - 1].date.slice(0, 7) !== month) && (
+                      <p className="sticky top-0 z-10 rounded-xl border bg-background p-3 text-sm font-semibold" aria-live="polite">
+                        {t("statement_memberships_month", {
+                          month,
+                          count: monthlyTotal?.count ?? 0,
+                          total: formatAmount((monthlyTotal?.cents ?? 0) / 100),
+                        })}
+                      </p>
+                    )}
                   <label
-                    key={row.id}
                     data-payment-conflict={!!conflict}
                     className={cn(
                       "flex items-start gap-3 rounded-xl border border-transparent p-2 text-sm",
@@ -667,6 +783,7 @@ function ImportForm({
                       {formatCurrency(row.amount, row.currency, {})}
                     </span>
                   </label>
+                  </Fragment>
                 );
               })}
             </div>
@@ -719,6 +836,46 @@ function ImportForm({
             })}
             {groupSelected && (
               <fieldset disabled={busy} className="space-y-3 border-t pt-3">
+                <div className="grid gap-2">
+                  <Label htmlFor={subscriptionFieldId}>{t("statement_import_target")}</Label>
+                  <ThemedSelect
+                    id={subscriptionFieldId}
+                    className={cn(selectClass, subscriptionMissing && "border-amber-500")}
+                    value={group.target}
+                    aria-invalid={subscriptionMissing}
+                    aria-describedby={subscriptionMissing ? `${subscriptionFieldId}-warning` : undefined}
+                    onChange={(event) => selectSubscription(group, event.target.value)}
+                  >
+                    <option value="" disabled>
+                      {t("statement_import_choose_subscription")}
+                    </option>
+                    {group.membershipGroup ? (
+                      <option value="membership-group">{t("statement_memberships_target")}</option>
+                    ) : (
+                      <option value="new">{t("statement_import_new")}</option>
+                    )}
+                    {subscriptionOptions.map((subscription) => (
+                      <option key={subscription.id} value={subscription.id}>
+                        {optionLabel(subscription)}
+                      </option>
+                    ))}
+                  </ThemedSelect>
+                  {subscriptionMissing && (
+                    <p id={`${subscriptionFieldId}-warning`} role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+                      {t(
+                        nameMatches.length > 1
+                          ? "statement_import_ambiguous_choice"
+                          : nameMatches.length === 1
+                            ? "statement_import_existing_choice"
+                            : "statement_import_choose_subscription",
+                        { name: group.name, currency: group.currency, count: nameMatches.length },
+                      )}
+                    </p>
+                  )}
+                  {selectedSubscription && (
+                    <p className="text-xs text-muted-foreground">{optionLabel(selectedSubscription)}</p>
+                  )}
+                </div>
                 {!currency && (
                   <p role="alert" className="text-sm text-destructive">
                     {t("statement_import_currency")}
@@ -763,14 +920,14 @@ function ImportForm({
                       </label>
                     </div>
                   </>
-                ) : (
+                ) : selectedSubscription ? (
                   <p className="text-xs text-muted-foreground">
                     <span className="font-medium text-foreground">
                       {selectedSubscription?.name}.{" "}
                     </span>
-                    {t("statement_import_existing_note")}
+                    {t(group.membershipGroup ? "statement_memberships_existing_note" : "statement_import_existing_note")}
                   </p>
-                )}
+                ) : null}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid content-start gap-1 text-sm">
                     <div className="flex min-h-6 items-center justify-between gap-2">
@@ -897,16 +1054,19 @@ function ImportForm({
                     </ThemedSelect>
                   </label>
                 </div>
-                <StatementHistory
-                  group={group}
-                  selected={selected}
-                  subscription={selectedSubscription}
-                  currency={currency}
-                  cycles={cycles}
-                  disabled={busy}
-                  onChange={onHistoryChange}
-                />
-                {group.target === "new" && (
+                {!!group.target && !group.membershipGroup && (
+                  <StatementHistory
+                    key={`${group.key}:${group.target}`}
+                    group={group}
+                    selected={selected}
+                    subscription={selectedSubscription}
+                    currency={currency}
+                    cycles={cycles}
+                    disabled={busy}
+                    onChange={onHistoryChange}
+                  />
+                )}
+                {group.target === "new" && !group.membershipGroup && (
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -917,7 +1077,7 @@ function ImportForm({
                     {t("statement_import_active")}
                   </label>
                 )}
-                {(group.target !== "new" || group.active) && (
+                {!group.membershipGroup && !!group.target && (group.target !== "new" || group.active) && (
                   <>
                     <label className="grid max-w-xs gap-1 text-sm">
                       <span>{t("statement_import_next")}</span>
@@ -950,6 +1110,20 @@ function ImportForm({
       )}
       {!canImport && selected.size > 0 && (
         <div id={importHintId} role="status" className="space-y-2 text-sm text-destructive">
+          {subscriptionNeedsReview.map((group) => (
+            <button
+              key={group.key}
+              type="button"
+              className="block rounded-sm text-left underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => {
+                const field = document.getElementById(`${importHintId}-subscription-${encodeURIComponent(group.key)}`);
+                field?.scrollIntoView({ block: "center", behavior: "smooth" });
+                field?.focus({ preventScroll: true });
+              }}
+            >
+              {group.name} ({group.currency}): {t("statement_import_choose_subscription")}
+            </button>
+          ))}
           {categoryNeedsReview.map((group) => (
             <p key={group.key}>
               {group.name}: {t("category_required")}
@@ -968,7 +1142,7 @@ function ImportForm({
                   {group.name}: {t("backfill_confirm_required")}
                 </button>
               ))
-            : !categoryNeedsReview.length && <p>{t("statement_import_invalid")}</p>}
+            : !categoryNeedsReview.length && !subscriptionNeedsReview.length && <p>{t("statement_import_invalid")}</p>}
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2 border-t pt-4">

@@ -1,7 +1,7 @@
 import { lastWeekdayOfMonth } from "@/lib/lastWeekday";
 import { isCredit } from "@/lib/recordTypes";
 import type { SpendingEvent } from "@/lib/spending";
-import { paymentOwnerId } from "@/lib/standalonePayments";
+import { isMembershipGroupPayment, paymentOwnerId } from "@/lib/standalonePayments";
 import { automaticLogoUrls } from "@/lib/subscriptionLogo";
 import { isBillingPaused } from "@/lib/subscriptionPauses";
 import { isTrialDate, nextTrialPaymentDate } from "@/lib/subscriptionTrial";
@@ -130,6 +130,8 @@ export function getOccurrencesInMonth(
   const cycleName = sub.expand?.cycle?.name ?? cycles.find((cycle) => cycle.id === sub.cycle)?.name;
   return projectedDatesInMonth(sub, year, month, cycles).filter((date) => {
     const day = toDateStr(date);
+    // Grouped memberships render as individual recorded payments below the parent.
+    if (records.some((record) => isMembershipGroupPayment(record) && record.subscription_id === sub.id && toDateOnly(record.due_date) === day)) return false;
     if (moved.has(day) || isBillingPaused(sub, day)) return false;
     // A saved occurrence keeps its date when the owner's holiday preferences change.
     return cycleName !== "Last-Weekday" || isTrialDate(sub, day) || !records.some((record) => {

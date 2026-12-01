@@ -220,7 +220,20 @@ export const statementTranslations = {
     statement_import_currency:
       "Ödemeyi aynı para birimindeki bir abonelikle eşleştir. Para birimi hesabında yoksa önce Ayarlar > Para birimleri bölümünden ekle.",
     statement_import_ambiguous:
-      "Aynı ad ve para biriminde birden fazla abonelik var. Kayıtlı aboneliklerin adlarını ayırt edilecek şekilde düzenleyip tekrar aktar.",
+      "Aynı ad ve para biriminde birden fazla abonelik var. Bu ekranda ilgili gruptan mevcut aboneliği seçip aktarıma devam et. Seçimlerin korunuyor.",
+    statement_import_choose_subscription: "Aktarılacak aboneliği seç",
+    statement_import_ambiguous_choice:
+      "{{name}} ({{currency}}) için aynı adlı {{count}} kayıt var. Tutar, ödeme dönemi, aktif/pasif durumu ve sonraki ödeme tarihini karşılaştırıp listeden doğru kaydı seç. Yeni bir abonelik oluşturacaksan farklı bir ad gir. Ekstreyi yeniden yüklemen gerekmiyor.",
+    statement_import_existing_choice:
+      "{{name}} ({{currency}}) zaten kayıtlı. Listeden mevcut aboneliği seç veya ayrı bir abonelik oluşturmak için farklı bir ad gir.",
+    statement_memberships_title: "YouTube Member · Kanal üyelikleri",
+    statement_memberships_load_failed: "Kanal üyeliklerinin ödeme toplamları yüklenemedi.",
+    statement_memberships_target: "Kanal üyeliklerini aylık ödeme grubunda takip et",
+    statement_memberships_month: "{{month}} · {{count}} ödeme · Toplam {{total}}",
+    statement_memberships_help:
+      "Kanal üyelikleri aylık toplam altında gösterilir. Her ödemenin tarihi ve tutarı ayrı korunur; kanal adı bilinmiyorsa tahmin edilmez. Grup için ortak ödeme tarihi, otomatik yenileme veya tahmini geçmiş ödeme oluşturulmaz.",
+    statement_memberships_existing_note:
+      "Seçilen ödemeler bu kayda ayrı ayrı eklenir ve kanal üyeliklerinin aylık toplamında gösterilir. Aboneliğin fiyatı, aktif/pasif durumu ve sonraki ödeme tarihi değiştirilmez.",
     statement_import_next_date:
       "Aktif yeni aboneliğin sonraki ödeme tarihi, bugünden ve ekstredeki ödemelerden sonra olmalı.",
     statement_import_conflict:
@@ -578,7 +591,20 @@ export const statementTranslations = {
     statement_import_currency:
       "Match the payment with a subscription in the same currency. If the currency is missing, add it in Settings > Currencies first.",
     statement_import_ambiguous:
-      "Multiple subscriptions have this name and currency. Give the saved subscriptions distinct names before importing again.",
+      "Multiple subscriptions have this name and currency. Choose the existing subscription in its group on this screen to continue. Your selections are preserved.",
+    statement_import_choose_subscription: "Choose the subscription to import into",
+    statement_import_ambiguous_choice:
+      "There are {{count}} records named {{name}} ({{currency}}). Compare their amounts, billing cycles, active/inactive status and next payment dates, then choose the correct record from the list above. To create a separate subscription, enter a different name. You do not need to upload the statement again.",
+    statement_import_existing_choice:
+      "{{name}} ({{currency}}) already exists. Choose the existing subscription from the list, or enter a different name to create a separate subscription.",
+    statement_memberships_title: "YouTube Member · Channel memberships",
+    statement_memberships_load_failed: "Channel membership payment totals could not be loaded.",
+    statement_memberships_target: "Track channel memberships as a monthly payment group",
+    statement_memberships_month: "{{month}} · {{count}} payments · Total {{total}}",
+    statement_memberships_help:
+      "Channel memberships appear under monthly totals. Each payment keeps its own date and amount; unknown channel names are not guessed. The group does not create a shared payment date, automatic renewal or estimated past payments.",
+    statement_memberships_existing_note:
+      "Selected payments are added separately to this record and included in the monthly channel membership totals. The subscription's price, active/inactive status and next payment date stay unchanged.",
     statement_import_next_date:
       "An active new subscription's next payment must be after today and after the statement payments.",
     statement_import_conflict:
@@ -945,7 +971,20 @@ export const statementTranslations = {
     statement_import_currency:
       "Ordne die Zahlung einem Abo mit derselben Währung zu. Fehlende Währungen zuerst unter Einstellungen > Währungen hinzufügen.",
     statement_import_ambiguous:
-      "Mehrere Abos haben diesen Namen und diese Währung. Gib den gespeicherten Abos vor dem Import unterschiedliche Namen.",
+      "Mehrere Abos haben diesen Namen und diese Währung. Wähle das bestehende Abo hier in seiner Gruppe aus, um fortzufahren. Deine Auswahl bleibt erhalten.",
+    statement_import_choose_subscription: "Abo für den Import auswählen",
+    statement_import_ambiguous_choice:
+      "Es gibt {{count}} Einträge mit dem Namen {{name}} ({{currency}}). Vergleiche Betrag, Zahlungsintervall, Aktivstatus und nächstes Zahlungsdatum und wähle den richtigen Eintrag aus der Liste oben. Gib für ein separates neues Abo einen anderen Namen ein. Du musst die Abrechnung nicht erneut hochladen.",
+    statement_import_existing_choice:
+      "{{name}} ({{currency}}) ist bereits vorhanden. Wähle das bestehende Abo aus der Liste oder gib für ein separates Abo einen anderen Namen ein.",
+    statement_memberships_title: "YouTube Member · Kanalmitgliedschaften",
+    statement_memberships_load_failed: "Die Zahlungssummen der Kanalmitgliedschaften konnten nicht geladen werden.",
+    statement_memberships_target: "Kanalmitgliedschaften als monatliche Zahlungsgruppe verfolgen",
+    statement_memberships_month: "{{month}} · {{count}} Zahlungen · Gesamt {{total}}",
+    statement_memberships_help:
+      "Kanalmitgliedschaften werden nach Monat zusammengefasst. Datum und Betrag jeder Zahlung bleiben erhalten; unbekannte Kanalnamen werden nicht geschätzt. Die Gruppe erzeugt keinen gemeinsamen Zahlungstermin, keine automatische Verlängerung und keine geschätzten vergangenen Zahlungen.",
+    statement_memberships_existing_note:
+      "Die ausgewählten Zahlungen werden diesem Eintrag einzeln hinzugefügt und in der monatlichen Summe der Kanalmitgliedschaften angezeigt. Preis, Aktivstatus und nächster Zahlungstermin des Abos bleiben unverändert.",
     statement_import_next_date:
       "Der nächste Zahlungstermin eines aktiven neuen Abos muss nach heute und nach den Abrechnungszahlungen liegen.",
     statement_import_conflict:

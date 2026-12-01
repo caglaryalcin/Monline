@@ -4,6 +4,7 @@ const { DataRecord } = require("../../storage.cjs");
 const { validateHistoricalPayment } = require("./pure/historical-payment.js");
 const { prepareBackfill, saveBackfill } = require("./subscription-backfill.js");
 const paymentMatches = require("./statement-payment-matches.js");
+const { isYoutubeMembershipRow } = require("./pure/youtube-memberships.mjs");
 
 const normalize = (value) =>
   String(value || "")
@@ -95,7 +96,12 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         ))
     )
       fail("statement_import_invalid");
-    if (!group.subscription_id) {
+    if (group.payment_group != null && group.payment_group !== "youtube_memberships")
+      fail("statement_import_invalid");
+    if (group.payment_group === "youtube_memberships" &&
+        (rows.some(({ row }) => !isYoutubeMembershipRow(row)) || group.historical_payments != null || group.combine_dates?.length))
+      fail("statement_import_invalid");
+    if (!group.subscription_id && !group.payment_group) {
       const config = group.new_subscription;
       if (
         !config ||
@@ -132,14 +138,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         owned("payment_methods").map((record) => record.id),
       ),
     };
-    const subscriptionIds = new Set(
-      subscriptions
-        .filter((s) => s.getString("record_type") !== "credit")
-        .map((s) => s.id),
-    );
-    const payments = owned("payment_records").filter((p) =>
-      subscriptionIds.has(p.getString("subscription_id")),
-    );
+    const payments = owned("payment_records");
     // Compare with the transaction's original state so retries review the same
     // candidates even when an earlier batch has already moved a payment.
     const paidPayments = paymentMatches.paidSnapshots(payments);
@@ -212,7 +211,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       if (group.subscription_id && !subscription)
         fail("statement_import_invalid");
       const config = group.new_subscription;
-      if (!group.subscription_id) {
+      if (!group.subscription_id && !group.payment_group) {
         const matches = subscriptions.filter(
           (s) =>
             s.getString("record_type") !== "credit" &&
@@ -231,6 +230,14 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       const category = group.category ?? subscription?.getString("category");
       if (!category || !relationIds.category.has(category))
         fail("statement_import_category_required");
+      if (group.payment_group === "youtube_memberships") {
+        const needsReview = require("./statement-memberships.js").importMemberships({
+          tx, owner, statement, group, rows, currency, subscription, payments, paidPayments, decisions,
+          linkedPayments, defaultPayer, reviews, indexPayment, result,
+        });
+        requiresReview ||= needsReview;
+        continue;
+      }
       const cycle =
         !group.subscription_id && cycles.find((c) => c.id === config.cycle);
       if (

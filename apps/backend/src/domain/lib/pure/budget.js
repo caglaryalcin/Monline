@@ -10,6 +10,7 @@ const {
 const { isBillingPaused } = require("./subscription-pauses.mjs");
 const { advanceDate } = require("../date-helpers.js");
 const { occurrenceIsAllowed } = require("./subscription-limits.js");
+const { YOUTUBE_MEMBERSHIP_GROUP } = require("./youtube-memberships.mjs");
 const cents = (value) => Math.round(value * 100);
 function totals(events) {
   const result = new Map();
@@ -177,19 +178,26 @@ function budgetData(data, month, today, preparedSpending) {
       (event) => event.id === eventId("payment_records", record.id),
     );
     if (!target) continue;
+    // Charge fingerprints and payment-group markers are metadata, not source rows.
+    const sourceKeys = new Set(record.statement_sources.filter(
+      (source) => typeof source === "string" && source.startsWith("[monline-statement:"),
+    ));
     const sources = events.filter(
       (event) =>
-        event.source_key && record.statement_sources.includes(event.source_key),
+        event.source_key && sourceKeys.has(event.source_key),
     );
+    const membershipGroup = record.statement_sources.includes(YOUTUBE_MEMBERSHIP_GROUP);
     const valid =
-      sources.length === new Set(record.statement_sources).size &&
+      sourceKeys.size > 0 && sources.length > 0 &&
+      (membershipGroup || sources.length === sourceKeys.size) &&
       sources.every(
         (source) =>
           source.kind === "expense" &&
           source.currency === target.currency &&
+          (!membershipGroup || (source.date === target.date && cents(source.amount) === cents(target.amount))) &&
           !claimed.has(source.id),
       ) &&
-      sources.reduce((sum, source) => sum + cents(source.amount), 0) ===
+      (membershipGroup ? cents(sources[0].amount) : sources.reduce((sum, source) => sum + cents(source.amount), 0)) ===
         cents(target.amount);
     if (!valid) {
       provenanceConflicts.push(target.id);
@@ -201,6 +209,11 @@ function budgetData(data, month, today, preparedSpending) {
     target.verification = "verified";
     target.verified_statement_id = sources[0].statement_id;
     for (const source of sources) {
+      // The same membership charge may occur in several exports of one statement.
+      if (membershipGroup && source.id !== sources[0].id) {
+        source.counts_as_expense = false;
+        source.duplicate_of = sources[0].id;
+      }
       claimed.add(source.id);
       source.verification = "verified";
       source.verified_target_name = target.name;
