@@ -1,4 +1,4 @@
-import { Building2, Check, ChevronRight, Landmark, Pencil } from "lucide-react";
+import { Building2, Check, CheckCircle2, ChevronRight, Clock3, Landmark, Pencil } from "lucide-react";
 import { useContext, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -299,6 +299,25 @@ export function LoansSection({
               <tr>
                 <td colSpan={4} className="whitespace-normal p-4 sm:p-5">
                   <h5 className="mb-3 text-xs font-semibold">{t("loans_summary")}</h5>
+                  {loan.total_installments > 0 && (
+                    <div className="mb-4 space-y-2">
+                      <p className="text-sm font-medium tabular-nums">
+                        {t("loans_paid_progress", { paid: loan.paid_installments, total: loan.total_installments })}
+                      </p>
+                      <div
+                        role="progressbar"
+                        aria-label={t("loans_progress", { name: loan.name })}
+                        aria-valuemin={0}
+                        aria-valuemax={loan.total_installments}
+                        aria-valuenow={loan.paid_installments}
+                        aria-valuetext={t("loans_paid_progress", { paid: loan.paid_installments, total: loan.total_installments })}
+                        className="h-2 overflow-hidden rounded-full bg-muted"
+                      >
+                        <div className="h-full rounded-full bg-emerald-500"
+                          style={{ width: `${Math.min(100, loan.paid_installments / loan.total_installments * 100)}%` }} />
+                      </div>
+                    </div>
+                  )}
                   <dl className="grid grid-cols-2 gap-3">
                     <div className="min-w-0 space-y-1 rounded-xl border bg-background/40 p-3">
                       <dt className="flex min-h-5 items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -352,8 +371,17 @@ export function LoansSection({
                         {t("loans_installment_count", { count: loan.total_installments })}
                       </dd>
                     </div>
-                    <div className="min-w-0 space-y-1 rounded-xl border bg-background/40 p-3">
-                      <dt className="text-xs text-muted-foreground">{t("loans_paid_amount")}</dt>
+                    <div className="min-w-0 space-y-1 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2">
+                      <dt className={cn("flex items-center gap-2 text-sm font-medium", statusClass("settled"))}>
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {t("loans_paid_installments_label")}
+                      </dt>
+                      <dd className={cn("break-words text-lg font-semibold tabular-nums", statusClass("settled"))}>
+                        {t("loans_installment_count", { count: loan.paid_installments })}
+                      </dd>
+                      <dt className="border-t border-emerald-500/20 pt-1.5 text-xs text-muted-foreground">
+                        {t("loans_paid_amount")}
+                      </dt>
                       <dd
                         className={cn(
                           "break-words text-base font-semibold tabular-nums",
@@ -362,17 +390,24 @@ export function LoansSection({
                       >
                         {money(loan.paid_amount)}
                       </dd>
-                      <dd className="text-[11px] text-muted-foreground">
-                        {t("loans_installments_paid", { count: loan.paid_installments })}
-                      </dd>
                       {loan.months.some((item) => item.status === "partial") && (
                         <dd className="text-[11px] text-muted-foreground">
                           {t("loans_partial_included")}
                         </dd>
                       )}
                     </div>
-                    <div className="min-w-0 space-y-1 rounded-xl border bg-background/40 p-3">
-                      <dt className="text-xs text-muted-foreground">
+                    <div className={cn("min-w-0 space-y-1 rounded-xl border px-3 py-2",
+                      loan.remaining_installments > 0 ? "border-rose-500/25 bg-rose-500/5" : "bg-background/40")}>
+                      <dt className={cn("flex items-center gap-2 text-sm font-medium",
+                        loan.remaining_installments > 0 ? statusClass("planned") : "text-muted-foreground")}>
+                        <Clock3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {t("loans_remaining_installments_label")}
+                      </dt>
+                      <dd className={cn("break-words text-lg font-semibold tabular-nums",
+                        loan.remaining_installments > 0 ? statusClass("planned") : "text-muted-foreground")}>
+                        {t("loans_installment_count", { count: loan.remaining_installments })}
+                      </dd>
+                      <dt className="border-t border-border/60 pt-1.5 text-xs text-muted-foreground">
                         {t("loans_remaining_amount")}
                       </dt>
                       <dd
@@ -384,11 +419,6 @@ export function LoansSection({
                         )}
                       >
                         {money(loan.remaining_amount)}
-                      </dd>
-                      <dd className="text-[11px] text-muted-foreground">
-                        {t("loans_installments_remaining", {
-                          count: loan.remaining_installments,
-                        })}
                       </dd>
                     </div>
                   </dl>
