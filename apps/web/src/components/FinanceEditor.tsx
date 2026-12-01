@@ -8,10 +8,12 @@ import { LoanPeriodFields } from "@/components/LoanPeriodFields";
 import { RentPeriodFields } from "@/components/RentPeriodFields";
 import { StatementLink } from "@/components/StatementLink";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-picker";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFinanceCurrencyValue } from "@/contexts/FinanceCurrencyContext";
+import { displayDateInput, formatDisplayDate } from "@/lib/dateInput";
 import { INCOME_ROW_TAGS, ROW_TAGS } from "@/lib/finance";
 import {
   canTagPayment,
@@ -192,7 +194,12 @@ export function FinanceEditor({
   ) =>
     field(
       name,
-      <Input
+      type === "date" ? <DateField
+        id={`finance-${name}`} name={name} label={label(name)} defaultValue={String(value ?? "")}
+        min={extra.min === undefined ? undefined : String(extra.min)}
+        max={extra.max === undefined ? undefined : String(extra.max)}
+        required={extra.required} disabled={extra.disabled}
+      /> : <Input
         id={`finance-${name}`}
         name={name}
         type={name === "amount" ? "text" : type}
@@ -396,8 +403,8 @@ export function FinanceEditor({
                     {money(item.amount)} · {statusLabel(item.status)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {item.date}
-                    {item.settled_date && ` → ${item.settled_date}`}
+                    {displayDateInput(item.date)}
+                    {item.settled_date && ` → ${displayDateInput(item.settled_date)}`}
                   </p>
                   {isCardPaid(item, editor.row) && (
                     <p className="text-xs text-violet-700 dark:text-violet-300">
@@ -708,7 +715,7 @@ export function FinanceEditor({
               {reference && (
                 <p className="text-xs text-muted-foreground">
                   {label("source")}: {reference.source} · {label("fetched")}:{" "}
-                  {reference.updated_at.slice(0, 10)}
+                  {formatDisplayDate(reference.updated_at)}
                 </p>
               )}
             </>

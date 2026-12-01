@@ -3,10 +3,12 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DateField } from "@/components/ui/date-picker";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFinanceCurrencyValue } from "@/contexts/FinanceCurrencyContext";
+import { displayDateInput } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import type { FinanceCardTransaction, FinanceRow } from "@/lib/finance";
 import { parseClipboardAmount } from "@/lib/financeClipboard";
@@ -142,10 +144,10 @@ export function FinanceCardStatement({
           <div className="grid gap-3 sm:grid-cols-[150px_1fr_150px]">
             <div className="space-y-1">
               <Label htmlFor="card-date">{label("purchase_date")}</Label>
-              <Input
+              <DateField
                 id="card-date"
                 name="date"
-                type="date"
+                label={label("purchase_date")}
                 required
                 defaultValue={editing?.date || (today.startsWith(month) ? today : `${month}-01`)}
               />
@@ -231,7 +233,7 @@ export function FinanceCardStatement({
                 .map((item) => (
                   <tr key={item.id} className="border-t" title={item.notes || undefined}>
                     <td className="whitespace-nowrap p-3 tabular-nums">
-                      {item.date.split("-").reverse().join(".")}
+                      {displayDateInput(item.date)}
                     </td>
                     <td className="p-3">
                       <p className="font-medium">{item.merchant}</p>

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useMerchantLogo } from "@/contexts/MerchantLogosContext";
+import { displayDateInput } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import { findLogoService } from "@/lib/logoServices";
 import { isBillRecord, type SpendingEvent } from "@/lib/spending";
@@ -69,11 +70,11 @@ export function SpendingDetailDialog({
         </DialogHeader>
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <dt className="text-muted-foreground">{t("statement_date")}</dt>
-          <dd className="text-right">{event.date.split("-").reverse().join(".")}</dd>
+          <dd className="text-right">{displayDateInput(event.date)}</dd>
           {calendarDate && calendarDate !== event.date && (
             <>
               <dt className="text-muted-foreground">{t("calendar_display_date")}</dt>
-              <dd className="text-right">{calendarDate.split("-").reverse().join(".")}</dd>
+              <dd className="text-right">{displayDateInput(calendarDate)}</dd>
             </>
           )}
           <dt className="text-muted-foreground">{t("statement_amount")}</dt>

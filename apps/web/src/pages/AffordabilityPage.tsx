@@ -22,7 +22,7 @@ import {
 shiftPurchaseDate, simulatePurchase, validPurchaseDate,
 } from "@/lib/affordability";
 import { type CreditCard as SavedCard,creditCardLabel } from "@/lib/creditCards";
-import { displayDateInput } from "@/lib/dateInput";
+import { displayDateInput, formatDisplayDateTime } from "@/lib/dateInput";
 import { resolveLocale } from "@/lib/locale";
 import { isSavingsCurrency, type Saving, type SavingsRates, savingsUnitRate, savingsValue } from "@/lib/savings";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -118,7 +118,7 @@ function Simulator({ currency, today, ledger, holdings, cards, rates }: Simulato
   const usesExchangeRates = currency !== "TRY" || holdings.some(item => selected.includes(item.id) && item.asset !== currency);
   const ratesTimestamp = rates?.as_of || rates?.fetched_at;
   const ratesDate = ratesTimestamp && Number.isFinite(Date.parse(ratesTimestamp))
-    ? new Intl.DateTimeFormat(dateLocale, { dateStyle: "short", timeStyle: "short" }).format(new Date(ratesTimestamp)) : t("aff_none");
+    ? formatDisplayDateTime(ratesTimestamp) : t("aff_none");
   const values = holdings.filter(item => selected.includes(item.id)).map(item => savingsValue(item, rates, currency));
   const selectedTotal = values.some(value => value === null) ? null : Math.round(values.reduce<number>((sum, value) => sum + (value || 0), 0) * 100) / 100;
   const opening = selectedTotal;

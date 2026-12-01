@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
+import { displayDateInput } from "@/lib/dateInput";
 import { validStatementInstallment } from "@/lib/statementAmounts";
 import type { ReviewTransaction } from "@/lib/statements";
 
@@ -14,7 +15,7 @@ export function StatementSavedRow({
   outsidePeriod: boolean;
   money: (amount: number, currency: string) => string;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <tr>
       <td className="whitespace-nowrap p-3 align-top tabular-nums">
@@ -23,11 +24,7 @@ export function StatementSavedRow({
           title={outsidePeriod ? t("statement_date_outside_period") : undefined}
           className={outsidePeriod ? "text-red-700 dark:text-red-300" : undefined}
         >
-          {new Intl.DateTimeFormat(i18n.language.replace("_", "-"), {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-          }).format(new Date(`${row.date}T12:00:00`))}
+          {displayDateInput(row.date)}
         </time>
       </td>
       <td className="min-w-64 p-3 align-top">

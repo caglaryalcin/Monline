@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
+import { formatDisplayDateTime } from "@/lib/dateInput";
 import { toast } from "@/lib/toast";
 
 import { SpreadsheetDestinationConfig } from "./SpreadsheetDestinationConfig";
@@ -51,7 +52,7 @@ function TargetSchedule({ job, callbackUrl, refresh }: {
   const disabled = comingSoon || !!busy || job.running;
   const title = job.target === "nas" ? "NAS" : "Google Drive";
   const date = (value: string | null) => value
-    ? new Intl.DateTimeFormat(i18n.resolvedLanguage || "en", { dateStyle: "short", timeStyle: "short" }).format(new Date(value))
+    ? formatDisplayDateTime(value)
     : t("spreadsheet_schedule_never");
   async function action(name: string, execute: () => Promise<void>) {
     if (disabled) return;

@@ -21,6 +21,7 @@ import { PersistentDetails } from "@/components/ui/persistent-details";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinanceCurrencyValue } from "@/contexts/FinanceCurrencyContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
+import { displayDateInput } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import {
   type ExpenseRowTag,
@@ -743,7 +744,7 @@ function MatchRow({
             {target.name} · {money(target.amount, target.currency)}
           </h3>
           <p className="text-xs text-muted-foreground">
-            {target.date} · {t(`budget_source_${target.source === "payment" ? "payment" : prefix}`)}{" "}
+            {displayDateInput(target.date)} · {t(`budget_source_${target.source === "payment" ? "payment" : prefix}`)}{" "}
             · {t(`spending_status_${target.status}`)}
           </p>
         </div>

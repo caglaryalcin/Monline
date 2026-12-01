@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { isValidISODate } from "@/lib/dateInput";
+import { displayDateInput, isValidISODate } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import { resolveLocale } from "@/lib/locale";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -60,7 +60,7 @@ export function CalendarMoveDialog({
         <DialogHeader>
           <DialogTitle>{t("calendar_move_to_month")}</DialogTitle>
           <DialogDescription>
-            {entry.sub.name} · {toDateStr(entry.date).split("-").reverse().join(".")}
+            {entry.sub.name} · {displayDateInput(toDateStr(entry.date))}
           </DialogDescription>
         </DialogHeader>
         <form

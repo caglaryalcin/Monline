@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { formatBillingPeriod } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
+import { formatDisplayDate } from "@/lib/dateInput";
 import { editablePaymentNotes, isRecoveredPaymentNote } from "@/lib/paymentNotes";
 import { isCredit } from "@/lib/recordTypes";
 import type { SubscriptionNotRenewedActions } from "@/lib/subscriptionNotRenewed";
@@ -184,7 +185,7 @@ export function SubDetailDialog({
                     <p className="font-semibold text-green-700 dark:text-green-400">{t("paid")}</p>
                     {paymentRecord?.paid_at && (
                       <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                        {new Date(paymentRecord.paid_at).toLocaleDateString()}
+                        {formatDisplayDate(paymentRecord.paid_at)}
                         {paymentRecord.amount != null &&
                           ` · ${formatPrice(paymentRecord.amount, cur?.symbol ?? "$", {
                             currencyCode: cur?.code,

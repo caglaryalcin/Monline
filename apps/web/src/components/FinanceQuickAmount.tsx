@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useFinanceCurrencyValue } from "@/contexts/FinanceCurrencyContext";
+import { displayDateInput } from "@/lib/dateInput";
 import type { FinanceEntry, FinanceRow } from "@/lib/finance";
 import { parseClipboardAmount } from "@/lib/financeClipboard";
 import { numberFormatter } from "@/lib/numberFormat";
@@ -116,7 +117,7 @@ export function FinanceQuickAmount({
           <label key={entry?.id || "new"}>
             {entries.length > 1 && (
               <span className="finance-sheet__quick-label">
-                {label(status)} · {entry.date}
+                {label(status)} · {displayDateInput(entry.date)}
               </span>
             )}
             <input

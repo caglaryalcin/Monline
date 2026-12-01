@@ -7,8 +7,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { backfillDates, type BackfillSelection, localToday } from "@/lib/backfillPayments";
+import { displayDateInput } from "@/lib/dateInput";
 import type { BusinessCalendar } from "@/lib/lastWeekday";
-import { resolveLocale } from "@/lib/locale";
 import { numberFormatter } from "@/lib/numberFormat";
 import { subscriptionAmount } from "@/lib/subscriptionTrial";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -74,7 +74,7 @@ export function BackfillPaymentsEditor({
   idPrefix = "",
   onChange,
 }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [enabled, setEnabled] = useState(false);
   const [chosenStart, setChosenStart] = useState<string | null>(null);
   const rangeStart = chosenStart ?? start;
@@ -168,13 +168,7 @@ export function BackfillPaymentsEditor({
 
   const updateDraft = (patch: Partial<Draft>) =>
     setDraft({ ...current, signature, confirmed: false, ...patch });
-  const locale = resolveLocale(i18n);
-  const dateLabel = (date: string) =>
-    new Intl.DateTimeFormat(locale, {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    }).format(new Date(date + "T12:00:00"));
+  const dateLabel = displayDateInput;
   const total = selected.reduce((sum, row) => sum + (row.amount ?? 0), 0);
   const totalLabel = currency?.code
     ? formatCurrency(total, currency.code, {})

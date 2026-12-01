@@ -20,6 +20,7 @@ import { api } from "@/lib/api";
 import { type BackfillSelection, localToday } from "@/lib/backfillPayments";
 import { CYCLE_NAME_KEYS } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
+import { displayDateInput } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import { type MembershipAmountDraft, membershipComparisons } from "@/lib/membershipReconciliation";
 import { queryKeys } from "@/lib/queryKeys";
@@ -642,7 +643,7 @@ function ImportForm({
             formatCurrency(subscription.price, group.currency, {}),
             cycle && `${subscription.frequency > 1 ? `${subscription.frequency} × ` : ""}${t(CYCLE_NAME_KEYS[cycle.name] || cycle.name)}`,
             t(subscription.inactive ? "inactive" : "active"),
-            subscription.next_payment && `${t("next_payment")}: ${subscription.next_payment.slice(0, 10)}`,
+            subscription.next_payment && `${t("next_payment")}: ${displayDateInput(subscription.next_payment.slice(0, 10))}`,
             method?.name,
             subscription.expand?.payer?.name,
           ]
@@ -777,7 +778,7 @@ function ImportForm({
                               "rounded bg-red-100 px-1 font-semibold text-red-800 dark:bg-red-500/20 dark:text-red-200",
                           )}
                         >
-                          {row.date}
+                          {displayDateInput(row.date)}
                         </span>{" "}
                         · {row.merchant}
                       </span>
@@ -788,7 +789,7 @@ function ImportForm({
                         >
                           {t("statement_import_conflict_row", {
                             subscription: conflict.subscription_name,
-                            date: conflict.date,
+                            date: displayDateInput(conflict.date),
                           })}
                         </span>
                       )}
@@ -819,7 +820,7 @@ function ImportForm({
                 >
                   <div className="min-w-0 space-y-1 text-sm">
                     <p className="font-medium">
-                      {date} · {items.map((row) => formatAmount(row.amount)).join(" + ")} ={" "}
+                      {displayDateInput(date)} · {items.map((row) => formatAmount(row.amount)).join(" + ")} ={" "}
                       {formatAmount(total)}
                     </p>
                     <p aria-live="polite" className="text-xs text-muted-foreground">

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -111,14 +112,15 @@ export function ManualBillDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="manual-bill-date">{t("statement_date")}</Label>
-            <Input
+            <DatePicker
               id="manual-bill-date"
-              type="date"
+              label={t("statement_date")}
+              nativeValidation
               min="1970-01-01"
               max="2200-12-31"
               value={date}
               disabled={mutation.isPending}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={setDate}
             />
           </div>
           <div className="flex gap-3">

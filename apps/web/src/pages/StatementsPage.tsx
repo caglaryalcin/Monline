@@ -39,6 +39,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import client from "@/lib/client";
 import { type CardStatement, type CreditCard, creditCardLabel, creditCardsKey, supportedCardBank } from "@/lib/creditCards";
+import { displayDateInput } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import { queryKeys } from "@/lib/queryKeys";
 import { spendingKey } from "@/lib/spending";
@@ -985,7 +986,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
                   {attentionRows.map((row) => (
                     <li key={row.id} className="space-y-1 border-t pt-2">
                       <p className="font-medium">
-                        {t("statement_page", { page: row.page })} · {row.date} · {row.merchant}
+                        {t("statement_page", { page: row.page })} · {displayDateInput(row.date)} · {row.merchant}
                       </p>
                       <p className="text-xs text-destructive">
                         {t(
@@ -1403,7 +1404,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
                           />
                         )}
                         <span>
-                          {row.date} · {row.merchant}
+                          {displayDateInput(row.date)} · {row.merchant}
                         </span>
                       </label>
                       <span className="shrink-0 tabular-nums">
@@ -1506,7 +1507,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
                     <ul className="space-y-1">
                       {invalidRows.map((row) => (
                         <li key={row.id}>
-                          <span className="font-medium">{row.merchant || row.date}</span>
+                          <span className="font-medium">{row.merchant || displayDateInput(row.date)}</span>
                           {" · "}
                           {t("statement_page", { page: row.page })}
                           {" · "}

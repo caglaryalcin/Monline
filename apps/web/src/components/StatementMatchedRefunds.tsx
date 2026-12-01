@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { displayDateInput } from "@/lib/dateInput";
 import type { reviewStatementRows } from "@/lib/statementReport";
 
 type MatchedRefund = ReturnType<typeof reviewStatementRows>["matchedRefunds"][number];
@@ -46,7 +47,7 @@ export function StatementMatchedRefunds({ matches, groups = [], money }: {
           <summary className="cursor-pointer text-muted-foreground">{t("statement_refund_group_rows", { count: group.charges.length + group.refunds.length })}</summary>
           <ul className="mt-2 space-y-2">
             {[...group.charges, ...group.refunds].map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-              <span className="min-w-0 break-words">{row.date} · {row.merchant}{row.installment ? ` · ${row.installment}` : ""}</span>
+              <span className="min-w-0 break-words">{displayDateInput(row.date)} · {row.merchant}{row.installment ? ` · ${row.installment}` : ""}</span>
               <span className="shrink-0 tabular-nums">{row.kind === "refund" ? "−" : ""}{money(row.amount, row.currency)}</span>
             </li>)}
           </ul>
@@ -68,7 +69,7 @@ export function StatementMatchedRefunds({ matches, groups = [], money }: {
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>{t("statement_kind_charge")}: {money(charge.amount, charge.currency)} · {charge.date}{charge.installment ? ` · ${charge.installment}` : ""}</span>
-          <span>{t("statement_kind_refund")}: {money(refund.amount, refund.currency)} · {refund.date}{refund.installment ? ` · ${refund.installment}` : ""}</span>
+          <span>{t("statement_kind_refund")}: {money(refund.amount, refund.currency)} · {displayDateInput(refund.date)}{refund.installment ? ` · ${refund.installment}` : ""}</span>
           {originalCurrency && originalAmount !== undefined && <span>{t("statement_refund_original_amount", { amount: money(originalAmount, originalCurrency) })}</span>}
         </div>
       </li>)}

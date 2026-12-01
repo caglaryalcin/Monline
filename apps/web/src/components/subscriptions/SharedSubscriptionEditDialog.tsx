@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -211,14 +212,15 @@ export function SharedSubscriptionEditDialog({
             </div>
             <div className="space-y-2">
               <Label htmlFor="shared-date">{t(credit ? "received_on" : "next_payment")}</Label>
-              <Input
+              <DatePicker
                 id="shared-date"
-                type="date"
+                label={t(credit ? "received_on" : "next_payment")}
+                nativeValidation
                 required
                 max={sub.end_date?.slice(0, 10) || undefined}
                 value={form.next_payment}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, next_payment: event.target.value }))
+                onChange={(next_payment) =>
+                  setForm((current) => ({ ...current, next_payment }))
                 }
               />
             </div>

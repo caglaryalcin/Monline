@@ -1,6 +1,6 @@
 import { format, isValid, parseISO } from "date-fns";
 import { CalendarDays } from "lucide-react";
-import { Children, forwardRef, isValidElement, useId, useState } from "react";
+import { Children, forwardRef, isValidElement, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import {
   DayPicker,
   type DropdownNavProps,
@@ -36,6 +36,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { displayDateInput, isValidISODate, parseDateInput } from "@/lib/dateInput";
 import { resolveLocale } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 
 const locales = {
   en: enUS,
@@ -127,13 +128,17 @@ interface DatePickerProps {
   required?: boolean;
   min?: string;
   max?: string;
+  className?: string;
+  title?: string;
+  calendarLabel?: string;
+  nativeValidation?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }
 
 /** Stores a local ISO date; calendar language follows the application, not the browser. */
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function DatePicker(
-  { value, onChange, onBlur, label, name, id, disabled, required, min, max, ...props },
+  { value, onChange, onBlur, label, name, id, disabled, required, min, max, className, calendarLabel, nativeValidation = false, ...props },
   ref,
 ) {
   const { t, i18n } = useTranslation();
@@ -145,8 +150,13 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
   const maximum = max && isValidISODate(max) ? parseISO(max) : undefined;
   const today = format(new Date(), "yyyy-MM-dd");
   const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => inputRef.current!, []);
   const errorId = useId();
-  const invalid = !!value && !selected;
+  const invalid = !!value && (!selected || !!(min && value < min) || !!(max && value > max));
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(nativeValidation && invalid ? t("validation_date") : "");
+  }, [invalid, nativeValidation, t]);
   const showError = invalid && !props["aria-describedby"];
   const select = (date: Date | undefined) => {
     onChange(date ? format(date, "yyyy-MM-dd") : "");
@@ -166,7 +176,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
         <PopoverAnchor asChild>
           <div className="relative">
             <Input
-              ref={ref}
+              ref={inputRef}
               id={id}
               type="text"
               inputMode="numeric"
@@ -186,7 +196,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
               }
               disabled={disabled}
               required={required}
-              className="pr-10 tabular-nums"
+              className={cn("pr-10 tabular-nums", className)}
               onChange={(event) => onChange(parseDateInput(event.target.value))}
               onBlur={onBlur}
               onKeyDown={(event) => {
@@ -200,7 +210,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
               <button
                 type="button"
                 disabled={disabled}
-                aria-label={`${label}: ${selected ? format(selected, "dd/MM/yyyy") : "-"}`}
+                aria-label={calendarLabel ?? `${label}: ${selected ? format(selected, "dd/MM/yyyy") : "-"}`}
                 className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-md text-muted-foreground focus-visible:outline focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -277,3 +287,10 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
     </Popover>
   );
 });
+
+/** Uncontrolled form adapter; FormData still receives an ISO date via name. */
+export function DateField({ defaultValue = "", onChange, ...props }:
+  Omit<DatePickerProps, "value" | "onChange"> & { defaultValue?: string; onChange?: (value: string) => void }) {
+  const [value, setValue] = useState(defaultValue);
+  return <DatePicker {...props} nativeValidation value={value} onChange={(next) => { setValue(next); onChange?.(next); }} />;
+}

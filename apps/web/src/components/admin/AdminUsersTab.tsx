@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
-import { resolveLocale } from "@/lib/locale";
+import { formatDisplayDate } from "@/lib/dateInput";
 import { toast } from "@/lib/toast";
 import type { AdminUser } from "@/services/adminUsers";
 import { adminUsersKeys, adminUsersService } from "@/services/adminUsers";
@@ -30,7 +30,7 @@ import { adminUsersKeys, adminUsersService } from "@/services/adminUsers";
 type AdminAction = { kind: "delete" | "sessions" | "disable"; user: AdminUser };
 
 export function AdminUsersTab() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -89,9 +89,7 @@ export function AdminUsersTab() {
   const formatCreated = (value: string) => {
     const date = new Date(value.replace(" ", "T"));
     return Number.isFinite(date.getTime())
-      ? new Intl.DateTimeFormat(resolveLocale(i18n), {
-          dateStyle: "medium",
-        }).format(date)
+      ? formatDisplayDate(date)
       : "-";
   };
   if (!isAdmin) return <p role="alert">{t("admin_users_forbidden")}</p>;

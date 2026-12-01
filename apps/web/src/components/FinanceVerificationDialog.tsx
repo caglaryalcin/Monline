@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { displayDateInput } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import type { FinanceEntry, FinanceRow } from "@/lib/finance";
 import { spendingKey } from "@/lib/spending";
@@ -173,7 +174,7 @@ function VerificationEntry({
     <article className="space-y-3 rounded-lg border p-3">
       <div className="flex flex-wrap justify-between gap-2 text-sm">
         <span>
-          {target.date} · {money(target.amount, target.currency)}
+          {displayDateInput(target.date)} · {money(target.amount, target.currency)}
         </span>
         <span
           className={verified ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}
@@ -195,7 +196,7 @@ function VerificationEntry({
       {!verified && (
         <div className="flex flex-wrap gap-2">
           <select
-            aria-label={`${target.date} · ${money(target.amount, target.currency)} · ${label("choose_transaction")}`}
+            aria-label={`${displayDateInput(target.date)} · ${money(target.amount, target.currency)} · ${label("choose_transaction")}`}
             className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
             value={chosen}
             disabled={busy}
@@ -206,7 +207,7 @@ function VerificationEntry({
             </option>
             {options.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.date} · {item.name} · {money(item.amount, item.currency)} ·{" "}
+                {displayDateInput(item.date)} · {item.name} · {money(item.amount, item.currency)} ·{" "}
                 {item.card_name || item.statement_period}
               </option>
             ))}
