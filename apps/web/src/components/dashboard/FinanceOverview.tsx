@@ -103,15 +103,28 @@ export function FinanceOverview() {
           <div className="finance-animated-card min-w-0">
             <SummaryCard title={t("savings_total")} value={money(summary.assets)}
               icon={<FinanceAnimationIcon asset="wallet" fallback={<span aria-hidden="true" className="inline-flex h-[22px] w-[22px] items-center justify-center text-xl leading-none">💰</span>} />}
-              accent="139 92 246" loading={assetLoading} description={t("finance_workspace_savings")} />
+              accent="139 92 246" loading={assetLoading}
+              description={summary.assetBreakdown?.length ? undefined : t("finance_workspace_savings")}
+              details={(summary.assetBreakdown || []).map((item) => ({
+                label: t(`savings_asset_${item.asset}`, { defaultValue: item.asset }), value: money(item.amount),
+              }))} />
           </div>
           <div className="finance-animated-card min-w-0">
             <SummaryCard title={t("finance_workspace_total_debts")} value={money(summary.debts)}
-              icon={<FinanceAnimationIcon asset="receipt" fallback={<Landmark />} />} accent="249 115 22" loading={debtLoading} description={t("finance_workspace_debt_formula")} />
+              icon={<FinanceAnimationIcon asset="receipt" fallback={<Landmark />} />} accent="249 115 22" loading={debtLoading}
+              details={[
+                { label: t("finance_workspace_loan_balance"), value: money(summary.debtBreakdown?.loans ?? null) },
+                { label: t("finance_workspace_card_balance"), value: money(summary.debtBreakdown?.cards ?? null) },
+                { label: t("finance_workspace_other_balance"), value: money(summary.debtBreakdown?.other ?? null) },
+              ]} />
           </div>
           <div className="finance-animated-card min-w-0">
             <SummaryCard title={t("finance_workspace_net")} value={money(summary.net)}
-              icon={<FinanceAnimationIcon asset="banknote" fallback={<Scale />} />} accent="20 184 166" loading={assetLoading || debtLoading} description={t("finance_workspace_net_formula")} />
+              icon={<FinanceAnimationIcon asset="banknote" fallback={<Scale />} />} accent="20 184 166" loading={assetLoading || debtLoading}
+              details={[
+                { label: t("savings_total"), value: money(summary.assets) },
+                { label: t("finance_workspace_debts_deducted"), value: money(summary.debts) },
+              ]} />
           </div>
         </div>
         {!assetLoading && !debtLoading && (summary.assets === null || summary.debts === null) &&

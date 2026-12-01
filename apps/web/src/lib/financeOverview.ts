@@ -38,7 +38,9 @@ function recordedDebts(
   const cards = ledger.finance_rows.filter((row) => !row.is_deleted && row.kind === "expense" && row.expense_type === "credit_card");
   const activeRoots = new Set(cards.map((row) => cardRoot(row.id)));
   const unpaidCards = new Map<string, { month: string; cents: number }[]>();
-  let total = 0;
+  let loans = 0;
+  let cardDebt = 0;
+  let other = 0;
   for (const entry of ledger.finance_entries) {
     const row = rows.get(entry.row_id);
     if (!row || row.is_deleted || row.kind !== "expense" || isFinanceDeficitRow(row) ||
@@ -53,7 +55,8 @@ function recordedDebts(
     } else {
       // Include overdue and future recorded obligations across all years.
       // Loans are already included here, so no separate loan total is added.
-      total += amount;
+      if (row.is_loan) loans += amount;
+      else other += amount;
     }
   }
 
@@ -118,9 +121,10 @@ function recordedDebts(
     const unpaid = (unpaidCards.get(root) || [])
       .filter((entry) => !statement || entry.month === month)
       .reduce((sum, entry) => sum + entry.cents, 0);
-    total += Math.max(unpaid, remaining);
+    cardDebt += Math.max(unpaid, remaining);
   }
-  return total / 100;
+  return { loans: loans / 100, cards: cardDebt / 100, other: other / 100,
+    total: (loans + cardDebt + other) / 100 };
 }
 
 /** Monthly totals use the ledger's calculation; assets use the user's savings. */
@@ -139,12 +143,22 @@ export function financeOverview({
   const expenses = period ? Math.round((period.paid + period.carryover) * 100) / 100 : null;
   const remaining = period?.remaining ?? null;
   let assets: number | null = null;
+  let assetBreakdown: { asset: string; amount: number | null }[] | null = null;
   if (savings) {
     const values = savings.map((saving) => savingsValue(saving, rates));
+    const groups = new Map<string, number | null>();
+    savings.forEach((saving, index) => {
+      const previous = groups.get(saving.asset) ?? 0;
+      const value = values[index];
+      groups.set(saving.asset, groups.get(saving.asset) === null || value === null
+        ? null : previous + Math.round(value * 100));
+    });
+    assetBreakdown = [...groups].map(([asset, cents]) => ({ asset, amount: cents === null ? null : cents / 100 }));
     if (values.every((value) => value !== null))
       assets = values.reduce<number>((sum, value) => sum + Math.round(value! * 100), 0) / 100;
   }
-  const debts = ledger && statements ? recordedDebts(ledger, statements, month, spending, rates) : null;
+  const debtBreakdown = ledger && statements ? recordedDebts(ledger, statements, month, spending, rates) : null;
+  const debts = debtBreakdown?.total ?? null;
   const net = assets !== null && debts !== null ? Math.round((assets - debts) * 100) / 100 : null;
-  return { income, expenses, remaining, assets, debts, net };
+  return { income, expenses, remaining, assets, debts, net, assetBreakdown, debtBreakdown };
 }
