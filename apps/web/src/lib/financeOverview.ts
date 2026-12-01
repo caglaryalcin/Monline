@@ -24,7 +24,7 @@ function totalTryCents(items: { amount: number; currency: string }[], rates?: Sa
   return total;
 }
 
-/** Current unpaid bills plus recorded card balances, purchases and installments. */
+/** All recorded unpaid expenses and remaining card debt, without a loan/month limit. */
 function recordedDebts(
   ledger: FinanceData,
   statements: FinanceOverviewStatement[],
@@ -37,18 +37,24 @@ function recordedDebts(
   // A card balance survives the calendar year even before a new ledger row exists.
   const cards = ledger.finance_rows.filter((row) => !row.is_deleted && row.kind === "expense" && row.expense_type === "credit_card");
   const activeRoots = new Set(cards.map((row) => cardRoot(row.id)));
-  const unpaidCards = new Map<string, number>();
+  const unpaidCards = new Map<string, { month: string; cents: number }[]>();
   let total = 0;
   for (const entry of ledger.finance_entries) {
     const row = rows.get(entry.row_id);
     if (!row || row.is_deleted || row.kind !== "expense" || isFinanceDeficitRow(row) ||
-      isCardPaid(entry, row) || entry.status !== "planned" || !entry.date.startsWith(month)) continue;
+      isCardPaid(entry, row) || entry.status !== "planned") continue;
     const amount = Math.round(entry.amount * 100);
     if (row.expense_type === "credit_card") {
       const root = cardRoot(row.id);
       activeRoots.add(root);
-      unpaidCards.set(root, (unpaidCards.get(root) || 0) + amount);
-    } else total += amount;
+      const entries = unpaidCards.get(root) || [];
+      entries.push({ month: entry.date.slice(0, 7), cents: amount });
+      unpaidCards.set(root, entries);
+    } else {
+      // Include overdue and future recorded obligations across all years.
+      // Loans are already included here, so no separate loan total is added.
+      total += amount;
+    }
   }
 
   const sourceStatements = new Map(statements.map((statement) => [statement.id, statement]));
@@ -107,7 +113,12 @@ function recordedDebts(
     const remaining = Math.max(0, balance + installments + purchases - (payments.get(root) || 0));
     // A scheduled card repayment is part of that card's balance. Count the
     // larger recorded obligation once, including plans without a statement.
-    total += Math.max(unpaidCards.get(root) || 0, remaining);
+    // Without a statement, keep unpaid repayments from every recorded period.
+    // With a statement, older balances are already represented by that snapshot.
+    const unpaid = (unpaidCards.get(root) || [])
+      .filter((entry) => !statement || entry.month === month)
+      .reduce((sum, entry) => sum + entry.cents, 0);
+    total += Math.max(unpaid, remaining);
   }
   return total / 100;
 }

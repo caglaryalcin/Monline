@@ -36,7 +36,7 @@ export const financeWorkspaceTranslations = {
     finance_workspace_paid: "Ödenen giderler + devreden eksi",
     finance_workspace_flow_formula: "Gelir − Toplam gider",
     finance_workspace_total_debts: "Borçlar toplamı",
-    finance_workspace_debt_formula: "Bu ay ödenmeyenler + toplam kart borcu",
+    finance_workspace_debt_formula: "Kalan kredi taksitleri + kart borcu + diğer ödenmemiş tutarlar",
     finance_workspace_net: "Net varlık",
     finance_workspace_net_formula: "Birikimler − Borçlar toplamı",
     finance_workspace_recorded: "Güncel kayıtlar · {{currency}}",
@@ -46,7 +46,7 @@ export const financeWorkspaceTranslations = {
     finance_workspace_incomplete:
       "Birikimlerin değerlemesi veya borç verileri yüklenemediğinde ilgili toplam hesaplanamaz.",
     finance_workspace_summary_help:
-      "Aylık durum Gelir-Gider tablosuyla aynıdır. Borçlar toplamı, bu ayın diğer ödenmemiş tutarları ile kalan ekstre borcunu, kayıtlı ekstre sonrası kart harcamalarını ve kalan kart taksitlerini kapsar. Kart ödemeleri düşülür; aynı borç bir kez sayılır. Bankada yapılan yeni işlemler platforma kaydedildiğinde toplama yansır. Net varlık = Birikimler toplamı − Borçlar toplamı.",
+      "Aylık durum Gelir-Gider tablosuyla aynıdır. Varlık durumu aylık değildir: tüm birikimler ile tüm dönemlerdeki kayıtlı ödenmemiş kredi taksitleri ve diğer giderler dikkate alınır. Kart borcu, kalan ekstre borcunu, kayıtlı ekstre sonrası kart harcamalarını ve kalan kart taksitlerini kapsar. Ödenmiş tutarlar dahil edilmez; kart ödemeleri düşülür ve aynı borç bir kez sayılır. Kredi tutarı kalan taksitlerin toplamıdır; erken kapama tutarı değildir. Bankada yapılan yeni işlemler platforma kaydedildiğinde toplama yansır. Net varlık = Birikimler toplamı − Borçlar toplamı.",
   },
   en: {
     finance_workspace: "Finance",
@@ -85,7 +85,7 @@ export const financeWorkspaceTranslations = {
     finance_workspace_paid: "Paid expenses + carried deficit",
     finance_workspace_flow_formula: "Income − Total expenses",
     finance_workspace_total_debts: "Total debts",
-    finance_workspace_debt_formula: "Unpaid this month + total card debt",
+    finance_workspace_debt_formula: "Remaining loan installments + card debt + other unpaid amounts",
     finance_workspace_net: "Net assets",
     finance_workspace_net_formula: "Savings − Total debts",
     finance_workspace_recorded: "Current records · {{currency}}",
@@ -95,7 +95,7 @@ export const financeWorkspaceTranslations = {
     finance_workspace_incomplete:
       "A total cannot be calculated when savings valuations or debt records could not be loaded.",
     finance_workspace_summary_help:
-      "The monthly position matches the income and expense ledger. Total debts include this month's other unpaid entries, remaining statement balances, recorded card purchases after those statements and remaining card installments. Card payments are deducted and each obligation is counted once. New bank transactions are included when recorded in the platform. Net assets = Total savings − Total debts.",
+      "The monthly position matches the income and expense ledger. Assets and liabilities are not monthly: all savings and all recorded unpaid loan installments and other expenses across periods are included. Card debt includes remaining statement balances, recorded card purchases after those statements and remaining card installments. Paid amounts are excluded; card payments are deducted and each obligation is counted once. Loan debt is the sum of remaining installments, not an early payoff quote. New bank transactions are included when recorded in the platform. Net assets = Total savings − Total debts.",
   },
   de: {
     finance_workspace: "Finanzen",
@@ -134,7 +134,7 @@ export const financeWorkspaceTranslations = {
     finance_workspace_paid: "Bezahlte Ausgaben + übertragener Fehlbetrag",
     finance_workspace_flow_formula: "Einnahmen − Gesamtausgaben",
     finance_workspace_total_debts: "Gesamtschulden",
-    finance_workspace_debt_formula: "Diesen Monat offen + gesamte Kartenschulden",
+    finance_workspace_debt_formula: "Offene Kreditraten + Kartenschulden + sonstige offene Beträge",
     finance_workspace_net: "Nettovermögen",
     finance_workspace_net_formula: "Ersparnisse − Gesamtschulden",
     finance_workspace_recorded: "Aktuelle Einträge · {{currency}}",
@@ -144,6 +144,6 @@ export const financeWorkspaceTranslations = {
     finance_workspace_incomplete:
       "Wenn die Bewertung der Ersparnisse oder die Schuldeinträge nicht geladen werden konnten, kann die betreffende Summe nicht berechnet werden.",
     finance_workspace_summary_help:
-      "Die Monatsübersicht entspricht der Einnahmen- und Ausgabentabelle. Gesamtschulden umfassen andere offene Einträge dieses Monats, verbleibende Abrechnungssalden, erfasste spätere Kartenkäufe und ausstehende Kartenraten. Kartenzahlungen werden abgezogen und jede Schuld einmal gezählt. Neue Bankumsätze fließen ein, sobald sie in der Plattform erfasst sind. Nettovermögen = Ersparnisse − Gesamtschulden.",
+      "Die Monatsübersicht entspricht der Einnahmen- und Ausgabentabelle. Die Vermögensübersicht ist nicht monatlich: Alle Ersparnisse sowie alle erfassten offenen Kreditraten und sonstigen Ausgaben sämtlicher Zeiträume werden berücksichtigt. Kartenschulden umfassen verbleibende Abrechnungssalden, erfasste spätere Kartenkäufe und ausstehende Kartenraten. Bezahlte Beträge sind ausgeschlossen; Kartenzahlungen werden abgezogen und jede Schuld einmal gezählt. Die Kreditschuld ist die Summe der offenen Raten und kein vorzeitiger Ablösebetrag. Neue Bankumsätze fließen ein, sobald sie in der Plattform erfasst sind. Nettovermögen = Ersparnisse − Gesamtschulden.",
   },
 };
