@@ -101,7 +101,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
     if (group.payment_group === "youtube_memberships" &&
         (rows.some(({ row }) => !isYoutubeMembershipRow(row)) || group.historical_payments != null || group.combine_dates?.length))
       fail("statement_import_invalid");
-    if (!group.subscription_id && !group.payment_group) {
+    if (!group.subscription_id) {
       const config = group.new_subscription;
       if (
         !config ||
@@ -211,7 +211,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       if (group.subscription_id && !subscription)
         fail("statement_import_invalid");
       const config = group.new_subscription;
-      if (!group.subscription_id && !group.payment_group) {
+      if (!group.subscription_id) {
         const matches = subscriptions.filter(
           (s) =>
             s.getString("record_type") !== "credit" &&
@@ -230,14 +230,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       const category = group.category ?? subscription?.getString("category");
       if (!category || !relationIds.category.has(category))
         fail("statement_import_category_required");
-      if (group.payment_group === "youtube_memberships") {
-        const needsReview = require("./statement-memberships.js").importMemberships({
-          tx, owner, statement, group, rows, currency, subscription, payments, paidPayments, decisions,
-          linkedPayments, defaultPayer, reviews, indexPayment, result,
-        });
-        requiresReview ||= needsReview;
-        continue;
-      }
       const cycle =
         !group.subscription_id && cycles.find((c) => c.id === config.cycle);
       if (
@@ -254,6 +246,18 @@ function importStatement(app, owner, statement, body, now = new Date()) {
           ].includes(cycle.getString("name")))
       )
         fail("statement_import_invalid");
+      if (group.payment_group === "youtube_memberships") {
+        const needsReview = require("./statement-membership-reconciliation.js").reconcileMemberships({
+          tx, owner, statement, group, rows, currency, subscription, cycle, config, payments, decisions,
+          linkedPayments, defaultPayer, reviews, indexPayment, result, today,
+        });
+        requiresReview ||= needsReview;
+        paymentsBySource.clear();
+        paymentsByDay.clear();
+        indexedDays.clear();
+        payments.forEach(indexPayment);
+        continue;
+      }
       if (subscription) {
         if (!subscription.getBool("statement_imported")) {
           subscription.set("statement_imported", true);

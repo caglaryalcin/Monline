@@ -23,7 +23,11 @@ function readDecisions(value, selected) {
         (typeof choice.payment_id !== "string" ||
           !/^[a-z0-9]{15}$/.test(choice.payment_id))) ||
       typeof choice.review_token !== "string" ||
-      !/^[a-f0-9]{64}$/.test(choice.review_token)
+      !/^[a-f0-9]{64}$/.test(choice.review_token) ||
+      (choice.merge_payment_ids != null && (!Array.isArray(choice.merge_payment_ids) ||
+        choice.merge_payment_ids.length > 3000 ||
+        new Set(choice.merge_payment_ids).size !== choice.merge_payment_ids.length ||
+        choice.merge_payment_ids.some((id) => typeof id !== "string" || !/^[a-z0-9]{15}$/.test(id))))
     )
       throw new Error("statement_import_invalid");
     choice.transaction_ids.forEach((id) => used.add(id));

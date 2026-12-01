@@ -940,6 +940,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
                   created: importResult.subscriptions_created,
                   imported: importResult.payments_imported,
                   skipped: importResult.payments_skipped,
+                  matched: importResult.payments_matched ?? 0,
                 })}
               </p>
             )}

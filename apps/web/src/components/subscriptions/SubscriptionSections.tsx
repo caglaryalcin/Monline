@@ -22,7 +22,6 @@ import {
 } from "@/components/subscriptions/subscriptionsPage.types";
 import { SubscriptionsPageHeader } from "@/components/subscriptions/SubscriptionsPageHeader";
 import { SubscriptionsToolbar } from "@/components/subscriptions/SubscriptionsToolbar";
-import { YouTubeMembershipGroup } from "@/components/subscriptions/YouTubeMembershipGroup";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
@@ -35,13 +34,11 @@ import { installmentSchedule } from "@/lib/installmentSchedule";
 import { queryKeys } from "@/lib/queryKeys";
 import { EMPTY_SPENDING, isBillRecord, spendingKey, subscriptionSection } from "@/lib/spending";
 import { toast } from "@/lib/toast";
-import { youtubeMembershipPayments } from "@/lib/youtubeMemberships";
 import { categoriesService } from "@/services/categories";
 import { currenciesService } from "@/services/currencies";
 import { fixerService } from "@/services/fixer";
 import { householdService } from "@/services/household";
 import { paymentMethodsService } from "@/services/paymentMethods";
-import { paymentRecordsService } from "@/services/paymentRecords";
 import { spendingService } from "@/services/spending";
 import { subscriptionsService } from "@/services/subscriptions";
 import type { Subscription } from "@/types";
@@ -117,14 +114,6 @@ export function SubscriptionSections({
     queryFn: () => currenciesService.list(userId),
     enabled: !!userId,
   });
-  const paymentRecordsQuery = useQuery({
-    queryKey: queryKeys.paymentRecords.all(userId),
-    queryFn: () => paymentRecordsService.listForUser(userId),
-    enabled: !!userId && section === "online",
-  });
-  const membershipPayments = section === "online"
-    ? youtubeMembershipPayments(paymentRecordsQuery.data ?? [], subscriptions, currencies)
-    : [];
 
   const { data: categories = [] } = useQuery({
     queryKey: queryKeys.categories.all(userId),
@@ -448,17 +437,9 @@ export function SubscriptionSections({
         />
       ) : null}
 
-      {section === "online" && (
-        paymentRecordsQuery.isError ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm">
-            <p>{t("statement_memberships_load_failed")}</p>
-            <button type="button" className="underline underline-offset-4" onClick={() => void paymentRecordsQuery.refetch()}>{t("statement_import_retry")}</button>
-          </div>
-        ) : <YouTubeMembershipGroup payments={membershipPayments} search={searchTerm} />
-      )}
       {section !== "loans" &&
         (filteredSubscriptions.length > 0 ||
-          (section !== "installments" && section !== "bills" && !membershipPayments.length)) && (
+          (section !== "installments" && section !== "bills")) && (
           <div className="space-y-3">
             <SubscriptionsGrid
               quickPayments={quickPayments.actions}

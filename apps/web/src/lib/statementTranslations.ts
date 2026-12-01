@@ -212,7 +212,7 @@ export const statementTranslations = {
     statement_import_date_range: "Ödeme tarihi geçerli olmalı ve bugünden sonra olmamalıdır.",
     statement_import_submit: "{{count}} işlemi aktar",
     statement_import_result:
-      "{{created}} yeni abonelik oluşturuldu, {{imported}} ödeme takvime aktarıldı. Daha önce kaydedilmiş {{skipped}} ödeme atlandı.",
+      "{{created}} yeni abonelik oluşturuldu, {{imported}} ödeme takvime aktarıldı. {{matched}} mevcut ödeme ekstreyle eşleştirildi. Daha önce kaydedilmiş {{skipped}} ödeme atlandı.",
     statement_import_load_failed:
       "Aktarım için abonelikler, para birimleri, ödeme dönemleri, kategoriler veya ödeme yöntemleri yüklenemedi.",
     statement_import_retry: "Tekrar dene",
@@ -231,9 +231,22 @@ export const statementTranslations = {
     statement_memberships_target: "Kanal üyeliklerini aylık ödeme grubunda takip et",
     statement_memberships_month: "{{month}} · {{count}} ödeme · Toplam {{total}}",
     statement_memberships_help:
-      "Kanal üyelikleri aylık toplam altında gösterilir. Her ödemenin tarihi ve tutarı ayrı korunur; kanal adı bilinmiyorsa tahmin edilmez. Grup için ortak ödeme tarihi, otomatik yenileme veya tahmini geçmiş ödeme oluşturulmaz.",
+      "Ekstredeki Member hareketlerinin aylık toplamı mevcut abonelikle karşılaştırılır; abonelik bedeli toplama eklenmez. Aynı ayın ödeme kaydı eşleştirilir. Birden fazla hareket veya tutar farkı varsa bedeli bu ekranda düzenleyip onayla. Kaynak hareketlerin tarih ve tutarları ekstrede korunur.",
     statement_memberships_existing_note:
-      "Seçilen ödemeler bu kayda ayrı ayrı eklenir ve kanal üyeliklerinin aylık toplamında gösterilir. Aboneliğin fiyatı, aktif/pasif durumu ve sonraki ödeme tarihi değiştirilmez.",
+      "Ekstre toplamı bu aboneliğin aynı aydaki ödemesiyle eşleştirilir. Mevcut kayıt tekrar eklenmez. Fiyat yalnızca tutar farkını onayladığında düzenlenir; aktif/pasif durumu ve sonraki ödeme tarihi korunur.",
+    statement_membership_comparison: "{{period}} · Ekstrede {{count}} hareket · Toplam {{total}} · Kayıtlı abonelik bedeli {{price}}",
+    statement_membership_amount_warning: "Bu ayın Member hareketlerini kontrol et. Birden fazla hareket veya abonelik bedeliyle uyuşmayan bir tutar var. Ekstre toplamını esas alarak bedeli düzenle ve eşleştirmeyi onayla.",
+    statement_membership_edit_price: "Düzenlenecek abonelik bedeli",
+    statement_membership_use_total: "Ekstre toplamını kullan",
+    statement_membership_confirm_amount: "{{period}} için {{total}} tutarını doğruladım. Bu ayın ödemesini bu tutarla eşleştirmeyi ve en son seçili ayın bedelini aboneliğe kaydetmeyi onaylıyorum.",
+    statement_membership_amount_matches: "Abonelik bedeli ekstre tutarıyla uyuşuyor. Aynı ayın ödeme kaydı varsa eşleştirilir; yoksa tek ödeme kaydı oluşturulur.",
+    statement_import_membership_amount: "Member tutarı onaylanmalı. Abonelik bedelini ekstre toplamına göre düzenleyip onayla; seçim değiştiyse yeniden kontrol et.",
+    statement_import_membership_merge: "Aynı ayın ödeme kayıtlarını kontrol edip birleştirmeyi onayla. Belgeli kayıt korunmalı; birden fazla belgeli kayıt otomatik birleştirilemez.",
+    statement_membership_payment_review_help: "Bu ay zaten kayıtlı Member ödemesi var. Korunacak kaydı seç; tutarı doğruladığın ekstre toplamına güncellenir. Yeni bir ek ödeme oluşturulmaz. Birden fazla kayıt varsa birleştirmeyi ayrıca onayla.",
+    statement_membership_payment_amount_diff: "Bu kaydın tutarı ekstre toplamından farklı. Onayladığında mevcut kayıt ekstre toplamına güncellenecek.",
+    statement_membership_merge_confirmation: "Listelenen kayıtları kontrol ettim. {{period}} için seçtiğim kaydı koruyup diğerlerini onunla birleştirmeyi ve yalnızca {{total}} tutarında tek ödeme kaydı bırakmayı onaylıyorum. Notlar ve ekstre bağlantıları korunacak.",
+    statement_membership_payment_attachment: "Ekli belge veya logo var",
+    statement_membership_keep_attachment: "Belgesi veya logosu olan kaydı korumak için onu seç. Birden fazla belgeli kayıt varsa verileri kaybetmemek için burada birleştirme yapılmaz.",
     statement_import_next_date:
       "Aktif yeni aboneliğin sonraki ödeme tarihi, bugünden ve ekstredeki ödemelerden sonra olmalı.",
     statement_import_conflict:
@@ -582,7 +595,7 @@ export const statementTranslations = {
     statement_import_date_range: "The payment date must be valid and cannot be after today.",
     statement_import_submit: "Import {{count}} transactions",
     statement_import_result:
-      "Created {{created}} subscriptions and imported {{imported}} calendar payments. Skipped {{skipped}} previously recorded payments.",
+      "Created {{created}} subscriptions and imported {{imported}} calendar payments. Matched {{matched}} existing payments to the statement. Skipped {{skipped}} previously recorded payments.",
     statement_import_load_failed:
       "Subscriptions, currencies, billing cycles, categories or payment methods could not be loaded for import.",
     statement_import_retry: "Try again",
@@ -602,9 +615,22 @@ export const statementTranslations = {
     statement_memberships_target: "Track channel memberships as a monthly payment group",
     statement_memberships_month: "{{month}} · {{count}} payments · Total {{total}}",
     statement_memberships_help:
-      "Channel memberships appear under monthly totals. Each payment keeps its own date and amount; unknown channel names are not guessed. The group does not create a shared payment date, automatic renewal or estimated past payments.",
+      "The monthly total of Member statement charges is compared with the existing subscription; its price is not added to that total. Match the payment already saved for the same month. Review and approve the price here when there are multiple charges or a different amount. Source dates and amounts remain in the statement.",
     statement_memberships_existing_note:
-      "Selected payments are added separately to this record and included in the monthly channel membership totals. The subscription's price, active/inactive status and next payment date stay unchanged.",
+      "The statement total is matched to this subscription's payment for the same month, without adding that payment again. Its price changes only after your amount confirmation; its status and next payment date are preserved.",
+    statement_membership_comparison: "{{period}} · {{count}} statement charges · Total {{total}} · Saved subscription price {{price}}",
+    statement_membership_amount_warning: "Review this month's Member charges. There are multiple charges or an amount that does not match the subscription price. Edit the price to the statement total and approve the match.",
+    statement_membership_edit_price: "Subscription price to save",
+    statement_membership_use_total: "Use statement total",
+    statement_membership_confirm_amount: "I verified {{total}} for {{period}}. Match this month's payment to this amount and save the latest selected month's price to the subscription.",
+    statement_membership_amount_matches: "The subscription price matches the statement amount. Reuse this month's existing payment, or create one payment if none exists.",
+    statement_import_membership_amount: "Confirm the Member amount. Edit and approve the subscription price using the statement total; review it again if the selection changed.",
+    statement_import_membership_merge: "Review and confirm merging this month's payments. A record with attachments must be retained; multiple records with attachments cannot be merged automatically.",
+    statement_membership_payment_review_help: "A Member payment already exists this month. Choose the record to retain; its amount will be updated to the statement total you approved. No additional payment is created. Confirm merging separately if there are multiple records.",
+    statement_membership_payment_amount_diff: "This record differs from the statement total. Confirming updates the existing record to the statement total.",
+    statement_membership_merge_confirmation: "I reviewed these records. For {{period}}, keep the selected record, merge the others into it and retain a single payment of {{total}}. Notes and statement links will be preserved.",
+    statement_membership_payment_attachment: "Has an attachment or logo",
+    statement_membership_keep_attachment: "Select the record with attachments to retain it. Multiple records with attachments cannot be merged here without risking data loss.",
     statement_import_next_date:
       "An active new subscription's next payment must be after today and after the statement payments.",
     statement_import_conflict:
@@ -963,7 +989,7 @@ export const statementTranslations = {
       "Das Zahlungsdatum muss gültig sein und darf nicht nach dem heutigen Tag liegen.",
     statement_import_submit: "{{count}} Umsätze übernehmen",
     statement_import_result:
-      "{{created}} Abos erstellt und {{imported}} Kalenderzahlungen übernommen. {{skipped}} bereits erfasste Zahlungen übersprungen.",
+      "{{created}} Abos erstellt und {{imported}} Kalenderzahlungen übernommen. {{matched}} bestehende Zahlungen mit der Abrechnung abgeglichen. {{skipped}} bereits erfasste Zahlungen übersprungen.",
     statement_import_load_failed:
       "Abos, Währungen, Zahlungsintervalle, Kategorien oder Zahlungsmethoden konnten nicht geladen werden.",
     statement_import_retry: "Erneut versuchen",
@@ -982,9 +1008,22 @@ export const statementTranslations = {
     statement_memberships_target: "Kanalmitgliedschaften als monatliche Zahlungsgruppe verfolgen",
     statement_memberships_month: "{{month}} · {{count}} Zahlungen · Gesamt {{total}}",
     statement_memberships_help:
-      "Kanalmitgliedschaften werden nach Monat zusammengefasst. Datum und Betrag jeder Zahlung bleiben erhalten; unbekannte Kanalnamen werden nicht geschätzt. Die Gruppe erzeugt keinen gemeinsamen Zahlungstermin, keine automatische Verlängerung und keine geschätzten vergangenen Zahlungen.",
+      "Die monatliche Summe der Member-Umsätze wird mit dem bestehenden Abo verglichen; der Abopreis wird nicht hinzugerechnet. Ordne die bereits gespeicherte Zahlung desselben Monats zu. Bei mehreren Umsätzen oder abweichenden Beträgen muss der Preis hier geprüft und bestätigt werden. Quelldaten bleiben in der Abrechnung erhalten.",
     statement_memberships_existing_note:
-      "Die ausgewählten Zahlungen werden diesem Eintrag einzeln hinzugefügt und in der monatlichen Summe der Kanalmitgliedschaften angezeigt. Preis, Aktivstatus und nächster Zahlungstermin des Abos bleiben unverändert.",
+      "Die Abrechnungssumme wird der Zahlung dieses Abos für denselben Monat zugeordnet, ohne die Zahlung erneut hinzuzufügen. Der Preis ändert sich erst nach deiner Bestätigung; Aktivstatus und nächster Zahlungstermin bleiben erhalten.",
+    statement_membership_comparison: "{{period}} · {{count}} Abrechnungsumsätze · Gesamt {{total}} · Gespeicherter Abopreis {{price}}",
+    statement_membership_amount_warning: "Prüfe die Member-Umsätze dieses Monats. Es gibt mehrere Umsätze oder einen vom Abopreis abweichenden Betrag. Passe den Preis an die Abrechnungssumme an und bestätige die Zuordnung.",
+    statement_membership_edit_price: "Zu speichernder Abopreis",
+    statement_membership_use_total: "Abrechnungssumme übernehmen",
+    statement_membership_confirm_amount: "Ich habe {{total}} für {{period}} geprüft. Ordne die Monatszahlung diesem Betrag zu und speichere den Preis des zuletzt ausgewählten Monats im Abo.",
+    statement_membership_amount_matches: "Der Abopreis stimmt mit dem Abrechnungsbetrag überein. Die bestehende Monatszahlung wird zugeordnet; andernfalls wird eine einzelne Zahlung angelegt.",
+    statement_import_membership_amount: "Bestätige den Member-Betrag. Passe den Abopreis an die Abrechnungssumme an und bestätige ihn erneut, falls sich die Auswahl geändert hat.",
+    statement_import_membership_merge: "Prüfe und bestätige das Zusammenführen der Monatszahlungen. Ein Eintrag mit Anhängen muss erhalten bleiben; mehrere solche Einträge können nicht automatisch zusammengeführt werden.",
+    statement_membership_payment_review_help: "Für diesen Monat existiert bereits eine Member-Zahlung. Wähle den zu behaltenden Eintrag; sein Betrag wird auf die bestätigte Abrechnungssumme aktualisiert. Es entsteht keine zusätzliche Zahlung. Bestätige das Zusammenführen mehrerer Einträge gesondert.",
+    statement_membership_payment_amount_diff: "Der Betrag dieses Eintrags weicht von der Abrechnungssumme ab. Nach Bestätigung wird der bestehende Eintrag aktualisiert.",
+    statement_membership_merge_confirmation: "Ich habe die Einträge geprüft. Behalte für {{period}} den ausgewählten Eintrag, führe die übrigen darin zusammen und behalte nur eine Zahlung über {{total}}. Notizen und Abrechnungszuordnungen bleiben erhalten.",
+    statement_membership_payment_attachment: "Anhang oder Logo vorhanden",
+    statement_membership_keep_attachment: "Wähle den Eintrag mit Anhängen, damit er erhalten bleibt. Mehrere solche Einträge können hier nicht ohne Datenverlustrisiko zusammengeführt werden.",
     statement_import_next_date:
       "Der nächste Zahlungstermin eines aktiven neuen Abos muss nach heute und nach den Abrechnungszahlungen liegen.",
     statement_import_conflict:

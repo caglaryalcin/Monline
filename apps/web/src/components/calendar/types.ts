@@ -130,8 +130,9 @@ export function getOccurrencesInMonth(
   const cycleName = sub.expand?.cycle?.name ?? cycles.find((cycle) => cycle.id === sub.cycle)?.name;
   return projectedDatesInMonth(sub, year, month, cycles).filter((date) => {
     const day = toDateStr(date);
-    // Grouped memberships render as individual recorded payments below the parent.
-    if (records.some((record) => isMembershipGroupPayment(record) && record.subscription_id === sub.id && toDateOnly(record.due_date) === day)) return false;
+    // A reconciled Member month replaces that month's subscription expectation,
+    // even when the statement's payment date differs from its renewal day.
+    if (records.some((record) => isMembershipGroupPayment(record) && record.subscription_id === sub.id && toDateOnly(record.due_date).slice(0, 7) === day.slice(0, 7))) return false;
     if (moved.has(day) || isBillingPaused(sub, day)) return false;
     // A saved occurrence keeps its date when the owner's holiday preferences change.
     return cycleName !== "Last-Weekday" || isTrialDate(sub, day) || !records.some((record) => {

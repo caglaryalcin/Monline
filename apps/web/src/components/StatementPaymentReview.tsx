@@ -12,12 +12,14 @@ export interface StatementPaymentReviewItem {
   date: string;
   amount: number;
   currency: string;
-  candidates: { payment_id: string; date: string; amount: number; currency: string }[];
+  membership_period?: string;
+  candidates: { payment_id: string; date: string; amount: number; currency: string; has_attachments?: boolean }[];
 }
 export interface StatementPaymentMatch {
   transaction_ids: string[];
   review_token: string;
   payment_id: string | null;
+  merge_payment_ids?: string[];
 }
 export function readStatementPaymentReviews(error: unknown): StatementPaymentReviewItem[] {
   const response = (error as { response?: { payment_reviews?: unknown } } | null)?.response;
@@ -33,6 +35,7 @@ export function readStatementPaymentReviews(error: unknown): StatementPaymentRev
       typeof item.date === "string" &&
       typeof item.amount === "number" &&
       typeof item.currency === "string" &&
+      (item.membership_period === undefined || (typeof item.membership_period === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(item.membership_period))) &&
       Array.isArray(item.candidates) &&
       item.candidates.length > 0 &&
       item.candidates.every(
@@ -60,8 +63,16 @@ export function StatementPaymentReview({
   const { t } = useTranslation();
   const inputId = useId();
   const [choices, setChoices] = useState<Record<string, string>>({});
+  const [mergeConfirmed, setMergeConfirmed] = useState<Record<string, boolean>>({});
   const keyFor = (review: StatementPaymentReviewItem) => JSON.stringify(review.transaction_ids);
-  const complete = reviews.every((review) => !!choices[keyFor(review)]);
+  const complete = reviews.every((review) => {
+    const key = keyFor(review);
+    if (!choices[key]) return false;
+    if (!review.membership_period) return true;
+    return review.candidates.some((candidate) => candidate.payment_id === choices[key]) &&
+      !review.candidates.some((candidate) => candidate.payment_id !== choices[key] && candidate.has_attachments) &&
+      (review.candidates.length === 1 || mergeConfirmed[key]);
+  });
   const payments = reviews
     .map((review) => choices[keyFor(review)])
     .filter((choice) => choice && choice !== "new");
@@ -74,7 +85,8 @@ export function StatementPaymentReview({
         className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4"
       >
         <h3 className="font-semibold">{t("statement_payment_review_title")}</h3>
-        <p className="text-sm text-muted-foreground">{t("statement_payment_review_help")}</p>
+        <p className="text-sm text-muted-foreground">{t(reviews.every((review) => review.membership_period)
+          ? "statement_membership_payment_review_help" : "statement_payment_review_help")}</p>
       </div>
       {reviews.map((review, index) => {
         const key = keyFor(review);
@@ -90,6 +102,7 @@ export function StatementPaymentReview({
               </span>
             </div>
             <p className="text-sm font-medium">{t("statement_payment_review_question")}</p>
+            {review.membership_period && <p className="text-xs text-muted-foreground">{t("statement_membership_payment_review_help")}</p>}
             <div className="space-y-2">
               {review.candidates.map((candidate) => (
                 <label
@@ -102,9 +115,10 @@ export function StatementPaymentReview({
                     value={candidate.payment_id}
                     className="mt-0.5 accent-primary"
                     checked={choices[key] === candidate.payment_id}
-                    onChange={() =>
-                      setChoices((current) => ({ ...current, [key]: candidate.payment_id }))
-                    }
+                    onChange={() => {
+                      setChoices((current) => ({ ...current, [key]: candidate.payment_id }));
+                      setMergeConfirmed((current) => ({ ...current, [key]: false }));
+                    }}
                   />
                   <span className="min-w-0 space-y-1">
                     <span className="block font-medium">{t("statement_payment_review_same")}</span>
@@ -114,13 +128,14 @@ export function StatementPaymentReview({
                     </span>
                     {Math.abs(review.amount - candidate.amount) >= 0.005 && (
                       <span className="block text-xs text-amber-700 dark:text-amber-400">
-                        {t("statement_payment_review_amount_diff")}
+                        {t(review.membership_period ? "statement_membership_payment_amount_diff" : "statement_payment_review_amount_diff")}
                       </span>
                     )}
                   </span>
+                  {candidate.has_attachments && <span className="text-xs text-muted-foreground">{t("statement_membership_payment_attachment")}</span>}
                 </label>
               ))}
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+              {!review.membership_period && <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                 <input
                   type="radio"
                   name={`${inputId}-${index}`}
@@ -130,7 +145,18 @@ export function StatementPaymentReview({
                   onChange={() => setChoices((current) => ({ ...current, [key]: "new" }))}
                 />
                 <span>{t("statement_payment_review_separate")}</span>
-              </label>
+              </label>}
+              {review.membership_period && review.candidates.length > 1 && (
+                <label className="flex items-start gap-2 rounded-lg border p-3 text-sm">
+                  <input type="checkbox" className="mt-1 accent-primary" checked={!!mergeConfirmed[key]}
+                    disabled={!choices[key] || review.candidates.some((candidate) => candidate.payment_id !== choices[key] && candidate.has_attachments)}
+                    onChange={(event) => setMergeConfirmed((current) => ({ ...current, [key]: event.target.checked }))} />
+                  <span>{t("statement_membership_merge_confirmation", { period: review.membership_period, total: money(review.amount, review.currency) })}</span>
+                </label>
+              )}
+              {review.membership_period && review.candidates.some((candidate) => candidate.payment_id !== choices[key] && candidate.has_attachments) && (
+                <p role="alert" className="text-xs text-destructive">{t("statement_membership_keep_attachment")}</p>
+              )}
             </div>
           </fieldset>
         );
@@ -158,6 +184,9 @@ export function StatementPaymentReview({
                 transaction_ids: review.transaction_ids,
                 review_token: review.review_token,
                 payment_id: choices[keyFor(review)] === "new" ? null : choices[keyFor(review)],
+                ...(review.membership_period ? { merge_payment_ids: review.candidates
+                  .filter((candidate) => candidate.payment_id !== choices[keyFor(review)])
+                  .map((candidate) => candidate.payment_id) } : {}),
               })),
             )
           }

@@ -126,6 +126,8 @@ function budgetData(data, month, today, preparedSpending) {
               record.subscription_id === sub.id &&
               (record.due_date.slice(0, 10) === date ||
                 record.scheduled_date === date ||
+                (Array.isArray(record.statement_sources) && record.statement_sources.includes(YOUTUBE_MEMBERSHIP_GROUP) &&
+                  record.due_date.slice(0, 7) === date.slice(0, 7)) ||
                 (cycle === "Last-Weekday" && !isTrialDate(sub, date) &&
                   (record.scheduled_date || record.due_date).slice(0, 7) === date.slice(0, 7) &&
                   !isTrialDate(sub, record.scheduled_date || record.due_date))),
@@ -182,11 +184,29 @@ function budgetData(data, month, today, preparedSpending) {
     const sourceKeys = new Set(record.statement_sources.filter(
       (source) => typeof source === "string" && source.startsWith("[monline-statement:"),
     ));
-    const sources = events.filter(
+    let sources = events.filter(
       (event) =>
         event.source_key && sourceKeys.has(event.source_key),
     );
     const membershipGroup = record.statement_sources.includes(YOUTUBE_MEMBERSHIP_GROUP);
+    let aliases = [];
+    if (membershipGroup) {
+      // Each PDF export may contain the same set of monthly source charges.
+      // Choose one complete set; an expected subscription price is never a source.
+      const documents = new Map();
+      for (const source of sources) {
+        const document = source.source_key.split(":")[1];
+        const group = documents.get(document) || [];
+        group.push(source);
+        documents.set(document, group);
+      }
+      const complete = [...documents.values()].filter((group) => group.every((source) =>
+        source.kind === "expense" && source.currency === target.currency &&
+        source.date.slice(0, 7) === target.date.slice(0, 7) && !claimed.has(source.id)) &&
+        group.reduce((sum, source) => sum + cents(source.amount), 0) === cents(target.amount));
+      sources = complete[0] || [];
+      aliases = complete.slice(1).flat();
+    }
     const valid =
       sourceKeys.size > 0 && sources.length > 0 &&
       (membershipGroup || sources.length === sourceKeys.size) &&
@@ -194,10 +214,9 @@ function budgetData(data, month, today, preparedSpending) {
         (source) =>
           source.kind === "expense" &&
           source.currency === target.currency &&
-          (!membershipGroup || (source.date === target.date && cents(source.amount) === cents(target.amount))) &&
           !claimed.has(source.id),
       ) &&
-      (membershipGroup ? cents(sources[0].amount) : sources.reduce((sum, source) => sum + cents(source.amount), 0)) ===
+      sources.reduce((sum, source) => sum + cents(source.amount), 0) ===
         cents(target.amount);
     if (!valid) {
       provenanceConflicts.push(target.id);
@@ -209,16 +228,16 @@ function budgetData(data, month, today, preparedSpending) {
     target.verification = "verified";
     target.verified_statement_id = sources[0].statement_id;
     for (const source of sources) {
-      // The same membership charge may occur in several exports of one statement.
-      if (membershipGroup && source.id !== sources[0].id) {
-        source.counts_as_expense = false;
-        source.duplicate_of = sources[0].id;
-      }
       claimed.add(source.id);
       source.verification = "verified";
       source.verified_target_name = target.name;
       source.verified_target_id = target.id;
       source.budget_category = category(target);
+    }
+    for (const alias of aliases) {
+      alias.counts_as_expense = false;
+      alias.duplicate_of = sources[0].id;
+      claimed.add(alias.id);
     }
   }
   // An explicit ledger payment reference also represents one underlying payment.
