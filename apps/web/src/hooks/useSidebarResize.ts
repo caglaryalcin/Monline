@@ -36,7 +36,6 @@ export function useSidebarResize() {
     try {
       localStorage.setItem(LS_KEYS.SIDEBAR_WIDTH, String(width));
     } catch {
-      /* Resizing works without browser storage. */
     }
   }, [width]);
 

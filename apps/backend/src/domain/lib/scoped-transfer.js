@@ -23,7 +23,6 @@ function exportScope(app, userId, scope) {
       const sub = subscriptions.get(payment.subscription_id);
       for (const key of ["name", "brand_name", "currency", "category", "payment_method", "payment_account", "payer"])
         if (!payment[key] && sub?.[key]) payment[key] = sub[key];
-      // A detached calendar record must keep the logo it previously inherited.
       if (!payment.logo && sub?.logo) {
         const logo = originalFiles.find((file) => file.collection === "subscriptions" && file.recordId === sub.id && file.field === "logo");
         if (logo) {
@@ -72,7 +71,6 @@ function importScope(app, userId, scope, input) {
         const sourceId = payment.subscription_id;
         const targetId = backup.accountId === userId ? sourceId : sourceId ? security.sha256(userId + ":subscriptions:" + sourceId).slice(0, 15) : "";
         try { linked = tx.findRecordById("subscriptions", targetId); } catch (_) {}
-        // Reuse an already imported owned subscription. Calendar-only imports stay independent.
         if (linked?.getString("user") !== userId) payment.subscription_id = "";
         if (!payment.subscription_id && (!payment.name || !payment.currency)) throw new Error("transfer_invalid_backup");
       }

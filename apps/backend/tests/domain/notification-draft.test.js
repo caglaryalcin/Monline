@@ -156,7 +156,6 @@ it.each([
       "https://ntfy.example.test/base/private-topic",
     );
     expect(testRequest.headers.Authorization).toBe(authorization);
-    // Unicode titles must be safe to construct as real Fetch headers.
     expect(() => new Headers(testRequest.headers)).not.toThrow();
     expect(
       Buffer.from(testRequest.headers.Title.slice(10, -2), "base64").toString(

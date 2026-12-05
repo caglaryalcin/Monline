@@ -153,8 +153,7 @@ describe("HouseholdTab", () => {
     render(<HouseholdTab />);
     fireEvent.click(screen.getByText("add"));
     const formButtons = screen.getAllByRole("button");
-    // isAdding=true hides "add" button, so buttons are [check, cancel]
-    fireEvent.click(formButtons[1]); // cancel button
+    fireEvent.click(formButtons[1]);
     expect(screen.getByText("add")).toBeInTheDocument();
   });
 
@@ -174,7 +173,7 @@ describe("HouseholdTab", () => {
     render(<HouseholdTab />);
     fireEvent.click(screen.getByText("add"));
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[0]); // check button with empty input
+    fireEvent.click(formButtons[0]);
     expect(mockMutate).not.toHaveBeenCalled();
   });
 
@@ -206,9 +205,8 @@ describe("HouseholdTab", () => {
     render(<HouseholdTab />);
     fireEvent.click(screen.getByRole("button", { name: "edit" }));
     expect(screen.getByDisplayValue("John")).toBeInTheDocument();
-    // after edit: buttons = [add, check, cancel]
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[2]); // cancel button
+    fireEvent.click(formButtons[2]);
     expect(screen.queryByDisplayValue("John")).not.toBeInTheDocument();
   });
 
@@ -237,11 +235,9 @@ describe("HouseholdTab", () => {
     expect(screen.queryByTestId("confirm-dialog")).not.toBeInTheDocument();
   });
 
-  // --- mutation callback tests ---
 
   it("createMut onSuccess calls toast.success with success_create", () => {
     render(<HouseholdTab />);
-    // createMut is index 0
     act(() => {
       capturedMutOpts[0].onSuccess?.({ account_confirmed: true });
     });
@@ -268,7 +264,6 @@ describe("HouseholdTab", () => {
 
   it("updateMut onSuccess calls toast.success with success_update", () => {
     render(<HouseholdTab />);
-    // updateMut is index 1
     act(() => {
       capturedMutOpts[1].onSuccess?.({ account_confirmed: true });
     });
@@ -295,7 +290,6 @@ describe("HouseholdTab", () => {
 
   it("deleteMut onSuccess calls toast.success with success_delete", () => {
     render(<HouseholdTab />);
-    // deleteMut is index 2
     act(() => {
       capturedMutOpts[2].onSuccess?.();
     });
@@ -310,7 +304,6 @@ describe("HouseholdTab", () => {
     expect(mockToastError).toHaveBeenCalledWith("error");
   });
 
-  // --- mutationFn tests ---
 
   it("createMut mutationFn calls householdService.create with user id and name", async () => {
     const { householdService } = await import("@/services/household");
@@ -336,7 +329,6 @@ describe("HouseholdTab", () => {
     expect(vi.mocked(householdService.delete)).toHaveBeenCalledWith("h1");
   });
 
-  // --- queryFn test ---
 
   it("queryFn calls householdService.list with user id", async () => {
     const { householdService } = await import("@/services/household");

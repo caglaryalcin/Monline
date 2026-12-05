@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { LS_KEYS, SS_KEYS } from "@/lib/constants";
 
-// Helper to create an in-memory Storage implementation
 function makeStorage(): Storage {
   const store: Record<string, string> = {};
   return {
@@ -208,7 +207,7 @@ describe("TotpPage", () => {
       SS_KEYS.TOTP_LOGIN_CHALLENGE,
       JSON.stringify({
         challenge: "challenge-123",
-        expiresAt: "2000-01-01T00:00:00.000Z", // expired
+        expiresAt: "2000-01-01T00:00:00.000Z",
         userId: "user-1",
       }),
     );
@@ -239,7 +238,7 @@ describe("TotpPage", () => {
   it("redirects to login when the stored challenge is missing required fields", async () => {
     sessionStorage.setItem(
       SS_KEYS.TOTP_LOGIN_CHALLENGE,
-      JSON.stringify({ challenge: "challenge-123" }), // missing expiresAt and userId
+      JSON.stringify({ challenge: "challenge-123" }),
     );
 
     render(<TotpPage />);
@@ -400,13 +399,10 @@ describe("TotpPage", () => {
 
     render(<TotpPage />);
 
-    // Enter only 5 digits
     fireEvent.change(screen.getByLabelText("otp"), { target: { value: "12345" } });
 
-    // Submit the form directly (bypasses the disabled button)
     fireEvent.submit(document.querySelector("form")!);
 
-    // completeTotpLoginChallenge should not be called (early return)
     await new Promise((r) => setTimeout(r, 20));
     expect(mocks.completeTotpLoginChallenge).not.toHaveBeenCalled();
   });
@@ -425,12 +421,10 @@ describe("TotpPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "use_backup_code" }));
 
-    // Enter only 7 characters (less than 8 stripped)
     fireEvent.change(screen.getByLabelText("backup_codes"), {
       target: { value: "ABCDEFG" },
     });
 
-    // Submit the form directly
     const forms = document.querySelectorAll("form");
     fireEvent.submit(forms[forms.length - 1]);
 

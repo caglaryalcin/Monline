@@ -26,8 +26,6 @@ describe("src/domain/lib/pure/registration-policy.js", () => {
 
   describe("registrationRejection", () => {
     it("always lets the first account through, whatever the settings say", () => {
-      // A fresh instance defaults to every toggle off, so refusing here would
-      // lock the owner out of their own deployment.
       expect(registrationRejection(CLOSED, 0)).toBeNull();
       expect(registrationRejection(null, 0)).toBeNull();
     });
@@ -78,8 +76,6 @@ describe("src/domain/lib/pure/registration-policy.js", () => {
     });
 
     it("refuses a signup while the instance is in lockdown", () => {
-      // An account created here could never be logged into, so offering one
-      // would only be confusing.
       expect(
         registrationRejection(
           { openRegistrations: true, disableLogin: true },
@@ -89,8 +85,6 @@ describe("src/domain/lib/pure/registration-policy.js", () => {
     });
 
     it("still lets the first account through in lockdown", () => {
-      // The anti-lockout guarantee outranks lockdown, or an instance that
-      // shipped with the toggle on could never be set up at all.
       expect(
         registrationRejection(
           { openRegistrations: false, disableLogin: true },

@@ -5,19 +5,7 @@ const {
   repository,
 } = require("../runtime.cjs");
 const domainPath = __dirname;
-/**
- * Monline - User Onboarding Hook
- *
- * After a new user is created, generates default per-user data:
- * - 14 default subscription categories
- * - 34 default currencies (EUR as main)
- * - 29 default payment methods
- * - 1 default household member linked to the account itself
- *
- * Uses onRecordAfterCreateSuccess so the user record is already persisted.
- */
 
-// Apply to every account creation path, including OIDC and administrator-created users.
 onRecordCreate((e) => {
   if (!e.record.getString("color_theme").trim())
     e.record.set("color_theme", "monline");
@@ -26,9 +14,6 @@ onRecordCreate((e) => {
 onRecordAfterCreateSuccess((e) => {
   const userId = e.record.id;
 
-  // ================================================================
-  // DEFAULT CATEGORIES
-  // ================================================================
   const catCol = repository.findCollectionByNameOrId("categories");
   const defaultCategories =
     require("../category-defaults.cjs").DEFAULT_CATEGORIES;
@@ -40,9 +25,6 @@ onRecordAfterCreateSuccess((e) => {
     repository.save(record);
   }
 
-  // ================================================================
-  // DEFAULT HOUSEHOLD MEMBER
-  // ================================================================
   const householdCol = repository.findCollectionByNameOrId("household");
   const member = new Record(householdCol);
   member.set(
@@ -54,9 +36,6 @@ onRecordAfterCreateSuccess((e) => {
   member.set("is_main", true);
   repository.save(member);
 
-  // ================================================================
-  // DEFAULT CURRENCIES
-  // ================================================================
   const currCol = repository.findCollectionByNameOrId("currencies");
   const defaultCurrencies = [
     {
@@ -245,16 +224,12 @@ onRecordAfterCreateSuccess((e) => {
     }
   }
 
-  // Set user's main_currency relation to EUR
   if (mainCurrencyId) {
     const user = repository.findRecordById("users", userId);
     user.set("main_currency", mainCurrencyId);
     repository.save(user);
   }
 
-  // ================================================================
-  // DEFAULT PAYMENT METHODS
-  // ================================================================
   const pmCol = repository.findCollectionByNameOrId("payment_methods");
   const defaultPayments = [
     "Visa",

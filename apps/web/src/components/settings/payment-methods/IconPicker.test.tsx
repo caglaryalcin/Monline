@@ -117,7 +117,6 @@ describe("IconPicker", () => {
         onFileChange={vi.fn()}
       />,
     );
-    // Button contains "icon" text
     expect(screen.getByRole("button", { name: /icon/ })).toBeInTheDocument();
   });
 
@@ -135,7 +134,6 @@ describe("IconPicker", () => {
 
   it("calls onFileChange when file input changes with valid file", () => {
     const onFileChange = vi.fn();
-    // Mock URL.createObjectURL
     const mockUrl = "blob:mock-url";
     global.URL.createObjectURL = vi.fn(() => mockUrl);
 

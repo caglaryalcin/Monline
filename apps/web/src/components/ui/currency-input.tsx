@@ -54,7 +54,6 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
       [locale],
     );
     const numeric = typeof value === "string" ? parseFloat(value) || 0 : (value ?? 0);
-    // Forms can distinguish a missing amount from an explicitly entered zero.
     const hasValue =
       Number.isFinite(numeric) && (numeric !== 0 || (!!onEmpty && value !== null && value !== ""));
     const [focused, setFocused] = useState(false);
@@ -63,7 +62,6 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
     const inputRef = useRef<HTMLInputElement>(null);
     useImperativeHandle(ref, () => inputRef.current!);
 
-    // Sync raw when value changes externally (e.g. form reset)
     useEffect(() => {
       if (!focused) {
         setRaw(hasValue ? formatRaw(numeric) : "");
@@ -74,7 +72,6 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
       editingLocale.current = locale;
       setFocused(true);
       setRaw(hasValue ? formatRaw(numeric) : "");
-      // Select all on focus for easy replacement
       setTimeout(() => inputRef.current?.select(), 0);
     };
 

@@ -29,7 +29,6 @@ it("upgrades legacy databases and identifies statement history without changing 
       8000,
       JSON.stringify(["[monline-statement:file-hash:row-1]"]),
     );
-    // A different user's payment must never mark another account's subscription.
     db.prepare(
       "INSERT INTO payment_records(id,user,subscription_id,amount,statement_sources) VALUES(?,?,?,?,?)",
     ).run(

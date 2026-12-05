@@ -12,7 +12,7 @@ describe("CategoryListItem", () => {
     const onEdit = vi.fn();
     render(<CategoryListItem categoryName="Streaming" onDelete={vi.fn()} onEdit={onEdit} />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[0]); // edit button
+    fireEvent.click(buttons[0]);
     expect(onEdit).toHaveBeenCalled();
   });
 
@@ -20,7 +20,7 @@ describe("CategoryListItem", () => {
     const onDelete = vi.fn();
     render(<CategoryListItem categoryName="Streaming" onDelete={onDelete} onEdit={vi.fn()} />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // delete button
+    fireEvent.click(buttons[1]);
     expect(onDelete).toHaveBeenCalled();
   });
 });

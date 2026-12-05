@@ -1,8 +1,6 @@
 const { subscriptionAmount } = require("./pure/subscription-trial.mjs");
 const { formatLocalDate } = require("./date-helpers.js");
 
-// Reprice untouched upcoming estimates. Paid, overdue, moved and manually
-// overridden payments retain their saved amounts.
 function repriceUpcomingPayments(app, subscription, before) {
   const today = formatLocalDate(new Date());
   const records = app.findRecordsByFilter("payment_records",

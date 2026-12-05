@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 
 import { createQueryClientWrapper } from "@/test/query-client";
 
-// ── Hoisted mocks ─────────────────────────────────────────────────────────────
 
 const { apiKeysList, apiKeysCreate, apiKeysUpdate, apiKeysDelete } = vi.hoisted(() => ({
   apiKeysList: vi.fn(),
@@ -41,7 +40,6 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-// ── Sub-component mocks ───────────────────────────────────────────────────────
 
 vi.mock("@/components/settings/api-keys/ApiKeyListCard", () => ({
   ApiKeyListCard: ({ keys, isLoading, onCreate, onEdit, onDelete }: any) => (
@@ -147,13 +145,11 @@ vi.mock("@/components/ui/confirm-dialog", () => ({
 
 import { ApiKeyTab } from "./ApiKeyTab";
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function makeKey(id: string, name = `Key ${id}`) {
   return { id, name, permissions: ["subscriptions:read"] };
 }
 
-// ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("ApiKeyTab", () => {
   beforeEach(() => {
@@ -186,7 +182,6 @@ describe("ApiKeyTab", () => {
     await waitFor(() => expect(screen.getByTestId("endpoints-ref")).toBeInTheDocument());
   });
 
-  // ── Create flow ────────────────────────────────────────────────────────────
 
   it("opens the create dialog when onCreate is triggered", async () => {
     const { Wrapper } = createQueryClientWrapper();
@@ -249,7 +244,6 @@ describe("ApiKeyTab", () => {
     expect(screen.queryByTestId("reveal-dialog")).not.toBeInTheDocument();
   });
 
-  // ── Edit flow ──────────────────────────────────────────────────────────────
 
   it("opens the edit dialog when onEdit is triggered with a key", async () => {
     apiKeysList.mockResolvedValue([makeKey("key-1")]);
@@ -306,7 +300,6 @@ describe("ApiKeyTab", () => {
     await waitFor(() => expect(screen.getByTestId("edit-is-pending")).toHaveTextContent("true"));
   });
 
-  // ── Delete flow ────────────────────────────────────────────────────────────
 
   it("opens the confirm dialog when onDelete is triggered with a known key id", async () => {
     apiKeysList.mockResolvedValue([makeKey("key-1")]);

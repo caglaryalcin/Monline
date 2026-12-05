@@ -71,7 +71,6 @@ function legacyDatabase() {
       name: "Visa",
       is_main: 1,
     });
-    // Keep one renamed payer and one account with no People record at all.
     if (index < 2)
       insert("household", {
         id: id(400 + index),
@@ -468,7 +467,6 @@ it("accepts legacy personal backup settings without replacing global integration
     importAccount,
   } = require("../../src/domain/lib/account-backup.js");
   const backup = exportAccount(repository, id(2));
-  // v1.3.0 included these optional delivery fields and fixer settings in JSON exports.
   Object.assign(backup.data.notifications_config[0], {
     email_to: "old-target@example.test",
     telegram_chat_id: "old-personal-chat",

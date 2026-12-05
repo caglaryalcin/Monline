@@ -1,6 +1,5 @@
 import { render } from "@testing-library/react";
 
-// Mock color-presets utilities
 const mockSaveColorToStorage = vi.fn();
 const mockGetPreset = vi.fn().mockReturnValue({ primary: "#000" });
 const mockBuildColorCSS = vi.fn().mockReturnValue(":root { --primary: #000; }");
@@ -11,7 +10,6 @@ vi.mock("@/lib/color-presets", () => ({
   buildColorCSS: (...args: unknown[]) => mockBuildColorCSS(...args),
 }));
 
-// Mock AuthContext
 const mockUseAuth = vi.fn();
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
@@ -19,7 +17,6 @@ vi.mock("@/contexts/AuthContext", () => ({
 
 import { AppTheme } from "./AppTheme";
 
-// Helper to build a partial User for the mock
 function makeUser(overrides: Record<string, unknown> = {}) {
   return {
     dark_theme_mode: undefined,
@@ -52,12 +49,10 @@ describe("AppTheme", () => {
     expect(remove).toHaveBeenCalledWith("change", listener);
   });
   beforeEach(() => {
-    // Stub window.matchMedia for all tests
     Object.defineProperty(window, "matchMedia", {
       writable: true,
       value: vi.fn().mockReturnValue({ matches: false }),
     });
-    // Clean up DOM side-effects
     document.documentElement.classList.remove("dark");
     document.getElementById("color-theme")?.remove();
     document.getElementById("custom-css")?.remove();
@@ -136,7 +131,6 @@ describe("AppTheme", () => {
   });
 
   it("clears custom CSS element when custom_css is falsy and element exists", () => {
-    // Pre-create the element
     const styleEl = document.createElement("style");
     styleEl.id = "custom-css";
     styleEl.textContent = "old-content";

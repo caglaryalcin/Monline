@@ -1,5 +1,4 @@
 const { Record, security, files: fileHelpers } = require("../../runtime.cjs");
-// Explicit field lists keep authentication secrets and unrelated users out of account backups.
 const PROFILE = [
   "name",
   "language",
@@ -239,8 +238,6 @@ function validateBackup(backup) {
   )
     throw new Error("transfer_invalid_backup");
   if (backup.data.payment_accounts === undefined) backup.data.payment_accounts = [];
-  // Legacy personal exchange settings were replaced by global integrations.
-  // Accept their old dataset without restoring or replacing global credentials.
   if (Object.entries(backup.data).some(([name, rows]) => !Object.hasOwn(FIELDS, name) && !(name === "fixer_settings" && Array.isArray(rows)) && (!Array.isArray(rows) || rows.length)))
     throw new Error("transfer_incompatible_backup");
   let count = 0;
@@ -317,7 +314,6 @@ function validateBackup(backup) {
       bytes: fromBase64(file.base64),
     };
   }
-  // Never silently restore a filename without its actual contents.
   for (const name of Object.keys(FILE_FIELDS)) {
     const rows =
       name === "users"
@@ -382,7 +378,6 @@ function importAccount(
       if (!found) throw new Error("transfer_invalid_backup");
       maps.cycles[cycle.id] = found.id;
     }
-    // Allocate all IDs before writing, including forward replacement-subscription links.
     for (const name of Object.keys(FIELDS)) {
       maps[name] = Object.create(null);
       records[name] = Object.create(null);
@@ -441,7 +436,6 @@ function importAccount(
       if (!id) throw new Error("transfer_invalid_backup");
       return id;
     }
-    // Payment and notification logs use text IDs and may outlive a deleted subscription.
     function subscriptionId(value) {
       if (typeof value !== "string" || !/^[a-z0-9]{15}$/.test(value))
         throw new Error("transfer_invalid_backup");
@@ -554,7 +548,6 @@ function importAccount(
           ["subscription_history", "bank_statements"].includes(name) &&
           row.created
         ) {
-          // Autodate creation hooks set today's timestamp; restore the original event ordering.
           const timestamp = new Date(String(row.created).replace(" ", "T"));
           if (!Number.isFinite(timestamp.getTime()))
             throw new Error("transfer_invalid_backup");

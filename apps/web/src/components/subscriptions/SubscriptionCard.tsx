@@ -286,9 +286,6 @@ function SubscriptionActions({
       >
         <History className="h-3.5 w-3.5" />
       </Button>
-      {/* Renewing an inactive subscription is a no-op on the backend - it
-          refuses to advance a paused or finished schedule - so offering the
-          action here would just be a button that does nothing. */}
       {!sub.inactive && !credit && (
         <TooltipProvider delayDuration={250}>
           <Tooltip>
@@ -329,7 +326,6 @@ function SubscriptionActions({
   );
 }
 
-// ── SubscriptionCard ──────────────────────────────────────────────────────────
 
 export function SubscriptionCard({
   quickPayments,

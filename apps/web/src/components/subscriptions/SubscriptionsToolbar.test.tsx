@@ -76,7 +76,6 @@ describe("SubscriptionsToolbar", () => {
     expect(filterButton.className).toContain("border-border");
     expect(filterButton.className).toContain("bg-accent");
 
-    // The Filter icon inside should have text-primary class
     const filterIcon = container.querySelector(".text-primary");
     expect(filterIcon).toBeInTheDocument();
   });

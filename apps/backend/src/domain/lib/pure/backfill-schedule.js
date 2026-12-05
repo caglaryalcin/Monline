@@ -8,7 +8,6 @@ function validDate(value) {
   );
 }
 
-// Always advance from the original day: Jan 31 -> Feb 28 -> Mar 31.
 function* iterateBackfillDates({
   start,
   anchorDate = start,

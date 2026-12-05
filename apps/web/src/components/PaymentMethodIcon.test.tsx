@@ -50,7 +50,6 @@ describe("PaymentMethodIcon", () => {
     const img = screen.getByRole("img", { name: "Visa" });
     expect(img).toBeInTheDocument();
 
-    // Simulate image load error
     fireEvent.error(img);
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();

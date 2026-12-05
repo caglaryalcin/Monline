@@ -4,7 +4,6 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 import { useLogoSearch } from "@/hooks/useLogoSearch";
 
-// Image decoding is covered separately; these tests verify the lookup/save flow.
 vi.mock("@/lib/subscriptionLogo", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   prepareLogoBlob: async (blob: Blob) => blob,

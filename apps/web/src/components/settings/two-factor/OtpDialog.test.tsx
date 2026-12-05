@@ -21,7 +21,6 @@ vi.mock("@/lib/toast", () => ({
   toast: { error: toastError },
 }));
 
-// Track onOpenChange calls so we can invoke it directly in tests
 let capturedOnOpenChange: ((open: boolean) => void) | null = null;
 
 vi.mock("@/components/ui/dialog", () => ({
@@ -182,7 +181,6 @@ describe("OtpDialog", () => {
     );
     fireEvent.click(screen.getByText("use_backup_code"));
     expect(screen.getByText("use_authenticator_app")).toBeInTheDocument();
-    // Should show backup code input
     expect(screen.getByPlaceholderText("XXXX-XXXX")).toBeInTheDocument();
   });
 
@@ -255,7 +253,6 @@ describe("OtpDialog", () => {
       />,
     );
     fireEvent.change(screen.getByTestId("otp-input"), { target: { value: "123456" } });
-    // Closing the dialog resets state
     fireEvent.click(screen.getByText("cancel"));
     expect(onClose).toHaveBeenCalled();
   });
@@ -275,7 +272,6 @@ describe("OtpDialog", () => {
     expect(screen.getByText("Confirm Delete")).toBeInTheDocument();
   });
 
-  // Line 77: onOpenChange(false) → calls handleClose() → calls onClose
   it("calls onClose via onOpenChange(false) - exercises line 77 if(!isOpen) branch", () => {
     const onClose = vi.fn();
     render(
@@ -289,11 +285,8 @@ describe("OtpDialog", () => {
       />,
     );
 
-    // capturedOnOpenChange is the handler passed to <Dialog onOpenChange={...}>
     expect(capturedOnOpenChange).not.toBeNull();
 
-    // Calling onOpenChange(false) simulates the dialog being closed externally
-    // (e.g. Escape key, backdrop click in Radix) - this should invoke handleClose()
     act(() => {
       capturedOnOpenChange!(false);
     });
@@ -301,7 +294,6 @@ describe("OtpDialog", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // Line 77: onOpenChange(true) → condition `if (!isOpen)` is false → handleClose NOT called
   it("does not call onClose via onOpenChange(true) - exercises line 77 else branch", () => {
     const onClose = vi.fn();
     render(
@@ -321,11 +313,9 @@ describe("OtpDialog", () => {
       capturedOnOpenChange!(true);
     });
 
-    // onOpenChange(true) means dialog is opening - handleClose should NOT be called
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  // Line 77: does not render when open is false
   it("does not render content when open is false", () => {
     render(
       <OtpDialog
@@ -340,7 +330,6 @@ describe("OtpDialog", () => {
     expect(screen.queryByText("Verify")).not.toBeInTheDocument();
   });
 
-  // Verify reset() is called when handleClose fires: OTP input should be cleared after close
   it("resets otp state when onOpenChange(false) is triggered", () => {
     const onClose = vi.fn();
     render(
@@ -354,11 +343,9 @@ describe("OtpDialog", () => {
       />,
     );
 
-    // Enter a code
     fireEvent.change(screen.getByTestId("otp-input"), { target: { value: "999999" } });
     expect(screen.getByTestId("otp-input")).toHaveValue("999999");
 
-    // Dismiss via onOpenChange(false)
     act(() => {
       capturedOnOpenChange!(false);
     });

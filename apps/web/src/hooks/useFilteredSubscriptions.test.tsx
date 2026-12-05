@@ -207,17 +207,14 @@ describe("useFilteredSubscriptions", () => {
       }),
     );
 
-    // Empty string sorts before any date string, so sub-2 comes first
     expect(result.current.map((s) => s.id)).toEqual(["sub-2", "sub-3", "sub-1"]);
   });
 
   it("treats undefined category, payer, and payment_method as empty string when filtering", () => {
-    // Covers subscription.category ?? "", subscription.payer ?? "", subscription.payment_method ?? ""
     const subscriptions = [
       getSubscription({
         id: "sub-1",
         name: "Netflix",
-        // category, payer, payment_method are all undefined
         category: undefined,
         payer: undefined,
         payment_method: undefined,
@@ -239,7 +236,6 @@ describe("useFilteredSubscriptions", () => {
       }),
     );
 
-    // No filters active → subscription passes through
     expect(result.current.map((s) => s.id)).toEqual(["sub-1"]);
   });
 
@@ -267,7 +263,6 @@ describe("useFilteredSubscriptions", () => {
       }),
     );
 
-    // category is undefined → "" which doesn't match "streaming"
     expect(result.current).toHaveLength(0);
   });
 

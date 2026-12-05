@@ -5,7 +5,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { buildColorCSS, getPreset, saveColorToStorage } from "@/lib/color-presets";
 import { setDocumentTheme } from "@/lib/documentTheme";
 
-/** Applies user preferences: dark mode, color theme, custom CSS. Renders nothing. */
 export function AppTheme() {
   const { user } = useAuth();
 
@@ -32,7 +31,6 @@ export function AppTheme() {
       setDocumentTheme(prefersDark);
     }
 
-    // Color theme
     if (user?.color_theme) {
       saveColorToStorage(user.color_theme);
       const preset = getPreset(user.color_theme);
@@ -45,7 +43,6 @@ export function AppTheme() {
       colorEl.textContent = buildColorCSS(preset);
     }
 
-    // Custom CSS
     let styleEl = document.getElementById("custom-css") as HTMLStyleElement | null;
     if (user?.custom_css) {
       if (!styleEl) {

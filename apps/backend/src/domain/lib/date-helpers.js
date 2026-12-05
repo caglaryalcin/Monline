@@ -1,19 +1,3 @@
-/**
- * Advances a date by the given cycle and frequency.
- *
- * All arithmetic is done in UTC because that is how Monline stores these
- * dates. Reading them with local accessors shifted the calendar day for
- * anyone west of Greenwich: 2026-01-01T00:00Z is 2025-12-31 locally in
- * UTC-3, so advancing two quarters landed on the 31st of a 30-day month and
- * rolled into 2026-07-02 instead of 2026-07-01. It only misbehaved outside
- * UTC, which is why CI never caught it.
- *
- * @param {Date} date
- * @param {string} cycleName - "Daily" | "Weekly" | "Monthly" | "Quarterly" | "Half-Yearly" | "Yearly"
- * @param {number} frequency - multiplier
- * @param {number} [anchorDay] - Original billing day, retained across short months.
- * @returns {Date}
- */
 function advanceDate(
   date,
   cycleName,
@@ -45,19 +29,6 @@ function advanceDate(
   return result;
 }
 
-/**
- * Formats a Date as YYYY-MM-DD from its local calendar day.
- *
- * The cron jobs build "today" out of local components and compare it against
- * next_payment and sent_date, which are plain calendar dates. Serialising
- * those with toISOString() re-reads them in UTC, which lands on the wrong day
- * on any server that is not on UTC: east of Greenwich local midnight is still
- * yesterday in UTC, and west of it the evening has already rolled into
- * tomorrow. Either way reminders fire a day out, or silently not at all.
- *
- * @param {Date} date
- * @returns {string}
- */
 function formatLocalDate(date) {
   const month = date.getMonth() + 1;
   const day = date.getDate();
@@ -70,14 +41,6 @@ function formatLocalDate(date) {
   );
 }
 
-/**
- * Calculates the monthly cost of a subscription.
- * @param {number} price
- * @param {string} cycleName
- * @param {number} frequency
- * @param {number} exchangeRate
- * @returns {number}
- */
 function getPricePerMonth(price, cycleName, frequency, exchangeRate) {
   const converted = price / (exchangeRate || 1);
   const f = frequency || 1;
@@ -90,17 +53,12 @@ function getPricePerMonth(price, cycleName, frequency, exchangeRate) {
     case "Last-Weekday":
       return converted / f;
     case "Quarterly":
-      // Price is charged every (frequency * 3) months
       return converted / (f * 3);
     case "Half-Yearly":
-      // Price is charged every (frequency * 6) months
       return converted / (f * 6);
     case "Yearly":
       return converted / (f * 12);
     case "One-Time":
-      // A single dated payout has no recurring monthly equivalent. Without
-      // this case it would fall through to `converted` and be billed as a
-      // monthly charge forever.
       return 0;
     default:
       return converted;

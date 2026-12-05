@@ -68,7 +68,6 @@ describe("OtpInput", () => {
     render(<OtpInput value="123456" onChange={onChange} />);
     const inputs = screen.getAllByRole("textbox");
     fireEvent.keyDown(inputs[2], { key: "Backspace" });
-    // slots[2]="3" is truthy → update(2, "") → ["1","2","","4","5","6"].join("") = "12456"
     expect(onChange).toHaveBeenCalledWith("12456");
   });
 
@@ -76,7 +75,6 @@ describe("OtpInput", () => {
     const onChange = vi.fn();
     render(<OtpInput value="12" onChange={onChange} />);
     const inputs = screen.getAllByRole("textbox");
-    // slot[2] is "" (empty), index > 0 → update(1, "") and focus(1)
     fireEvent.keyDown(inputs[2], { key: "Backspace" });
     expect(onChange).toHaveBeenCalledWith("1");
     expect(document.activeElement).toBe(inputs[1]);
@@ -87,7 +85,6 @@ describe("OtpInput", () => {
     render(<OtpInput value="" onChange={onChange} />);
     const inputs = screen.getAllByRole("textbox");
     fireEvent.keyDown(inputs[0], { key: "Backspace" });
-    // slot[0] is "", index === 0 → neither branch executes
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -127,7 +124,6 @@ describe("OtpInput", () => {
     const onChange = vi.fn();
     render(<OtpInput value="123456" onChange={onChange} />);
     const inputs = screen.getAllByRole("textbox");
-    // A key that is none of Backspace / ArrowLeft / ArrowRight - all branches are false
     fireEvent.keyDown(inputs[2], { key: "Tab" });
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -149,7 +145,6 @@ describe("OtpInput", () => {
     fireEvent.paste(inputs[0], {
       clipboardData: { getData: () => "12" },
     });
-    // digits "12" → ["1","2","","","",""].join("") = "12"
     expect(onChange).toHaveBeenCalledWith("12");
   });
 
@@ -184,7 +179,6 @@ describe("OtpInput", () => {
     render(<OtpInput value="12345" onChange={() => {}} />);
     const inputs = screen.getAllByRole("textbox");
     fireEvent.change(inputs[5], { target: { value: "6" } });
-    // index === length - 1, no focus call → activeElement stays wherever it was
     expect(document.activeElement).not.toBe(inputs[6]);
   });
 });

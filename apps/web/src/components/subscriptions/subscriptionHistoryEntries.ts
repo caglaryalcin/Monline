@@ -3,12 +3,6 @@ import type {
   SubscriptionHistoryEventType,
 } from "@/types";
 
-/**
- * Turns the raw change log into rows the history dialog can render directly.
- *
- * The dialog stays a rendering concern: which values a given event type puts
- * on screen - and whether a price moved up or down - is decided here.
- */
 
 const LABEL_KEYS: Record<SubscriptionHistoryEventType, string> = {
   created: "history_event_created",
@@ -26,10 +20,8 @@ export interface HistoryEntry {
   date: string;
   eventType: SubscriptionHistoryEventType;
   labelKey: string;
-  /** Set for events that moved money; the dialog formats them with a symbol. */
   fromPrice: number | null;
   toPrice: number | null;
-  /** Set for events that moved a label (cycle, currency) instead of a price. */
   fromText: string | null;
   toText: string | null;
   changePercent: number | null;
@@ -37,18 +29,11 @@ export interface HistoryEntry {
   backfilled: boolean;
 }
 
-/** "Monthly", or "3× Monthly" when the subscription bills every few cycles. */
 export function cycleLabel(cycle: string, frequency: number): string {
   if (!cycle) return "";
   return frequency > 1 ? `${frequency}× ${cycle}` : cycle;
 }
 
-/**
- * Percentage a price moved, to one decimal.
- *
- * Returns null when there is nothing to compare against - a subscription that
- * used to be free has no meaningful percentage increase.
- */
 export function priceChangePercent(
   oldPrice: number,
   newPrice: number,
@@ -106,11 +91,6 @@ function toEntry(event: SubscriptionHistoryEvent): HistoryEntry | null {
   return entry;
 }
 
-/**
- * Newest change first - a history is read from what just happened backwards.
- * Events sharing an effective date (one save can change price and cycle at
- * once) keep the order the backend wrote them in.
- */
 export function toHistoryEntries(
   events: SubscriptionHistoryEvent[],
 ): HistoryEntry[] {

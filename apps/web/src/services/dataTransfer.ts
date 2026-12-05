@@ -77,7 +77,6 @@ export async function exportBackup(
   onProgress(0, backup.files.length);
   const token = backup.files.length ? await client.files.getToken() : "";
   let totalBytes = 0;
-  // Sequential reads bound memory and avoid flooding the NAS or file storage.
   for (const [index, file] of backup.files.entries()) {
     const url = client.files.getURL(
       { collectionId: file.sourceCollection || file.collection, id: file.sourceRecordId || file.recordId } as Parameters<
@@ -134,7 +133,6 @@ function validateAccountBackup(value: unknown): AccountBackup {
       !parsed.profile || typeof parsed.profile !== "object" || Array.isArray(parsed.profile) ||
       !parsed.data || typeof parsed.data !== "object" || Array.isArray(parsed.data) ||
       !Array.isArray(parsed.files) || !Array.isArray(parsed.cycles)) throw new Error("transfer_invalid_backup");
-  // Older account exports predate statement support.
   if (parsed.data.bank_statements === undefined) parsed.data.bank_statements = [];
   if (!TRANSFER_COLLECTIONS.every((name) => Array.isArray(parsed.data[name]))) throw new Error("transfer_invalid_backup");
   const fileTables: Record<string, { rows: TransferRecord[]; fields: string[] }> = {

@@ -234,7 +234,6 @@ it.each(["prev", "next"] as const)(
       act(() => vi.advanceTimersByTime(700));
       expect(source.isConnected).toBe(false);
       expect(onMove).not.toHaveBeenCalled();
-      // Keep hovering to pass two months without releasing the original pointer.
       act(() => vi.advanceTimersByTime(700));
       const date = direction === "next" ? "2027-02-10" : "2025-11-10";
       hit = container.querySelector(`[data-calendar-date="${date}"]`);

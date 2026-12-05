@@ -32,8 +32,6 @@ describe("queryKeys", () => {
       3,
     ]);
     expect(queryKeys.dashboard.all("user-1")).toEqual(["dashboard", "user-1"]);
-    // The month is part of the key so a summary computed in August is not
-    // reused in September, when its credits no longer apply.
     expect(queryKeys.dashboard.forMonth("user-1", "2026-08")).toEqual([
       "dashboard",
       "user-1",

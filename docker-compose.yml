@@ -2,7 +2,6 @@ name: monline
 services:
   app:
     build: .
-    # Public prebuilt Stable image. Use --build to build the checked-out source instead.
     image: caglaryalcin/monline:latest
     container_name: monline
     restart: unless-stopped

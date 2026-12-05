@@ -14,7 +14,6 @@ const DEFAULT_CATEGORIES = [
   "Transportation",
   "Video",
 ];
-// Expand existing accounts once. A later deletion remains a user choice.
 const ADDED_DEFAULT_CATEGORIES = [
   {
     "key": "entertainment",

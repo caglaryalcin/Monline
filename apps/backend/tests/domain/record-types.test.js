@@ -37,7 +37,6 @@ describe("record type helpers", () => {
       expect(validateRecordTypeCycle("expense", "One-Time")).toBe(
         "The One-Time cycle is reserved for credits",
       );
-      // Legacy rows with no record_type are expenses too.
       expect(validateRecordTypeCycle("", "One-Time")).toBe(
         "The One-Time cycle is reserved for credits",
       );
@@ -46,7 +45,6 @@ describe("record type helpers", () => {
     it("accepts every other pairing", () => {
       expect(validateRecordTypeCycle("expense", "Monthly")).toBe("");
       expect(validateRecordTypeCycle("credit", "One-Time")).toBe("");
-      // A recurring credit is repaired by the caller, not rejected here.
       expect(validateRecordTypeCycle("credit", "Monthly")).toBe("");
     });
   });

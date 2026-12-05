@@ -44,8 +44,6 @@ describe("Avatar", () => {
         <AvatarFallback delayMs={0}>JD</AvatarFallback>
       </Avatar>,
     );
-    // In jsdom images never fire the load event, so Radix shows the fallback.
-    // We verify the fallback is shown (component renders without errors).
     expect(await screen.findByText("JD")).toBeInTheDocument();
   });
 

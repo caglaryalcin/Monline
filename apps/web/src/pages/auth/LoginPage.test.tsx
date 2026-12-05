@@ -222,7 +222,6 @@ describe("LoginPage", () => {
     const emailInput = screen.getByLabelText("email");
     fireEvent.change(emailInput, { target: { value: "user@example.com" } });
     fireEvent.blur(emailInput);
-    // Leave password empty
     fireEvent.submit(document.querySelector("form")!);
 
     await waitFor(() => {
@@ -235,7 +234,6 @@ describe("LoginPage", () => {
 
     render(<LoginPage />);
 
-    // Wait for fetch to complete
     await new Promise((r) => setTimeout(r, 50));
 
     expect(mocks.navigate).not.toHaveBeenCalled();
@@ -266,7 +264,6 @@ describe("LoginPage", () => {
   });
 
   it("does not render the link before the server has answered", () => {
-    // Never resolves, so the component stays in its unknown state.
     mocks.isRegistrationOpen.mockReturnValue(new Promise(() => {}));
     render(<LoginPage />);
 
@@ -274,8 +271,6 @@ describe("LoginPage", () => {
   });
 
   it("falls back to offering the link when the check is unreachable", async () => {
-    // The create request is still refused server-side, so the worst case is a
-    // clear error instead of a signup path nobody can find.
     mocks.isRegistrationOpen.mockRejectedValue(new Error("offline"));
     render(<LoginPage />);
 

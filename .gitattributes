@@ -1,6 +1,5 @@
 * text=auto
 
-# Linux entrypoint and build files must retain LF endings on Windows checkouts.
 *.sh text eol=lf
 Dockerfile text eol=lf
 *.yml text eol=lf

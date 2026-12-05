@@ -7,9 +7,6 @@ const {
 } = require("../runtime.cjs");
 const domainPath = __dirname;
 const { smtpTestMessage } = require("../email-templates.cjs");
-// ================================================================
-// ROUTE: Admin - SMTP Settings (GET)
-// ================================================================
 routerAdd("GET", "/api/admin/smtp", (e) => {
   if (!e.auth) throw new ForbiddenError("Authentication required");
   const allUsers = repository.findRecordsByFilter(
@@ -33,14 +30,10 @@ routerAdd("GET", "/api/admin/smtp", (e) => {
     localName: s.smtp.localName || "",
     senderAddress: s.meta.senderAddress || "",
     senderName: s.meta.senderName || "",
-    // Never expose the password - let the frontend know if one is set
     hasPassword: s.smtp.password !== "",
   });
 });
 
-// ================================================================
-// ROUTE: Admin - SMTP Settings (POST)
-// ================================================================
 routerAdd("POST", "/api/admin/smtp", (e) => {
   if (!e.auth) throw new ForbiddenError("Authentication required");
   const allUsers = repository.findRecordsByFilter(
@@ -84,9 +77,6 @@ routerAdd("POST", "/api/admin/smtp", (e) => {
   }
 });
 
-// ================================================================
-// ROUTE: Admin - SMTP Test
-// ================================================================
 routerAdd("POST", "/api/admin/smtp/test", async (e) => {
   if (!e.auth) throw new ForbiddenError("Authentication required");
   const allUsers = repository.findRecordsByFilter(
@@ -128,13 +118,9 @@ routerAdd("POST", "/api/admin/smtp/test", async (e) => {
   }
 });
 
-// ================================================================
-// ROUTE: Admin - Delete Unused Logos
-// ================================================================
 routerAdd("POST", "/api/admin/deleteunusedlogos", (e) => {
   if (!e.auth) throw new ForbiddenError("Authentication required");
 
-  // Only first registered user is admin
   const allUsers = repository.findRecordsByFilter(
     "users",
     "",
@@ -152,9 +138,6 @@ routerAdd("POST", "/api/admin/deleteunusedlogos", (e) => {
   });
 });
 
-// ================================================================
-// ROUTE: Admin Settings - GET
-// ================================================================
 routerAdd("GET", "/api/admin/settings", (e) => {
   if (!e.auth) throw new ForbiddenError("Authentication required");
   const _adm = repository.findRecordsByFilter("users", "", "+created", 1, 0);
@@ -186,9 +169,6 @@ routerAdd("GET", "/api/admin/settings", (e) => {
   });
 });
 
-// ================================================================
-// ROUTE: Admin Settings - PATCH
-// ================================================================
 routerAdd("PATCH", "/api/admin/settings", (e) => {
   if (!e.auth) throw new ForbiddenError("Authentication required");
   const _adm = repository.findRecordsByFilter("users", "", "+created", 1, 0);

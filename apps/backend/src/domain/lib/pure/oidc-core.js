@@ -1,12 +1,3 @@
-/**
- * Pure OIDC helpers - no Monline globals, no network access.
- *
- * Everything that can be reasoned about without a running provider lives here
- * so it can be unit tested: discovery URL building, scope normalization,
- * authorization URL assembly, form encoding, claim extraction, ID token
- * validation and the signed state token used as CSRF protection between
- * /authorize and /callback.
- */
 
 const DEFAULT_SCOPES = "openid email profile";
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -16,25 +7,17 @@ function trimString(value) {
   return String(value === undefined || value === null ? "" : value).trim();
 }
 
-/** Removes surrounding whitespace and any trailing slashes from the issuer. */
 function normalizeIssuerUrl(issuerUrl) {
   return trimString(issuerUrl).replace(/\/+$/, "");
 }
 
-/**
- * Accepts either the issuer root (`https://idp.example.com`) or a full
- * discovery URL, since admins commonly paste either one.
- */
 function buildDiscoveryUrl(issuerUrl) {
   const issuer = normalizeIssuerUrl(issuerUrl);
   if (!issuer) return "";
-  // Only a URL that *ends* with the well-known path is already a discovery
-  // URL; the same text deeper in a path is just part of the issuer.
   if (issuer.slice(-DISCOVERY_PATH.length) === DISCOVERY_PATH) return issuer;
   return issuer + DISCOVERY_PATH;
 }
 
-/** Guarantees the `openid` scope and falls back to the usual defaults. */
 function normalizeScopes(rawScopes) {
   const scopes = trimString(rawScopes).split(/\s+/).filter(Boolean);
   if (scopes.length === 0) return DEFAULT_SCOPES;
@@ -42,7 +25,6 @@ function normalizeScopes(rawScopes) {
   return scopes.join(" ");
 }
 
-/** OIDC is usable only when every credential the flow needs is present. */
 function isOidcConfigured(settings) {
   if (!settings || !settings.enabled) return false;
   return (
@@ -53,7 +35,6 @@ function isOidcConfigured(settings) {
   );
 }
 
-/** Serializes params as `application/x-www-form-urlencoded`, skipping empties. */
 function encodeFormBody(params) {
   const pairs = [];
   for (const key of Object.keys(params || {})) {
@@ -64,11 +45,6 @@ function encodeFormBody(params) {
   return pairs.join("&");
 }
 
-/**
- * Reads the endpoints the login flow needs out of the discovery document,
- * plus the issuer the provider declares for itself - that value, not the URL
- * the admin typed, is what an ID token must be signed by.
- */
 function extractDiscoveryEndpoints(document) {
   const doc = document || {};
   return {
@@ -101,11 +77,6 @@ function buildAuthorizationUrl(params) {
   return endpoint + separator + query;
 }
 
-/**
- * Reads the `email_verified` claim as a tri-state: true, false, or null when
- * the provider does not send it at all. Providers disagree on the type, so
- * both booleans and their string spellings are accepted.
- */
 function readEmailVerified(source) {
   const raw = source.email_verified;
   if (raw === undefined || raw === null || raw === "") return null;
@@ -116,7 +87,6 @@ function readEmailVerified(source) {
   return null;
 }
 
-/** Maps provider claims onto the fields Monline stores for a user. */
 function extractOidcProfile(claims) {
   const source = claims || {};
   const email = trimString(source.email).toLowerCase();
@@ -132,25 +102,10 @@ function extractOidcProfile(claims) {
   };
 }
 
-/**
- * An account that already exists locally may only be adopted by the provider
- * when it positively asserts the address is verified. Without that assertion
- * anyone able to register the address at the identity provider could sign in
- * as its owner, so a missing claim is treated as "not verified".
- */
 function canClaimExistingAccount(profile) {
   return !!profile && profile.emailVerified === true;
 }
 
-/**
- * Validates the claims of an ID token that was fetched straight from the token
- * endpoint. OIDC Core 3.1.3.7 lets the TLS connection to that endpoint stand in
- * for signature verification, so what is left to check is that the token was
- * minted by the discovered issuer, for this client, is still fresh and carries
- * back the nonce minted in /authorize.
- *
- * Returns null when the token is acceptable, or a short reason to reject it.
- */
 function validateIdTokenClaims(params) {
   const options = params || {};
   const claims = options.claims;
@@ -170,7 +125,6 @@ function validateIdTokenClaims(params) {
     return "id_token audience mismatch";
   }
 
-  // With several audiences the provider must name which one it was issued for.
   if (audiences.length > 1 && trimString(claims.azp) !== clientId) {
     return "id_token authorized party mismatch";
   }
@@ -186,11 +140,6 @@ function validateIdTokenClaims(params) {
   return null;
 }
 
-/**
- * Stateless CSRF token: `nonce.issuedAt.signature`. The signature is produced
- * by the caller (HMAC keyed with the OIDC client secret), so no extra
- * collection is needed to remember pending logins.
- */
 function createStateToken(nonce, issuedAt, sign) {
   const payload = trimString(nonce) + "." + String(issuedAt);
   return payload + "." + sign(payload);
@@ -211,10 +160,6 @@ function verifyStateToken(token, sign, now, ttlMs, equals) {
   return compare(sign(payload), signature);
 }
 
-/**
- * Recovers the nonce half of a state token so the callback can match it
- * against the one the provider echoes back inside the ID token.
- */
 function readStateNonce(token) {
   const value = trimString(token);
   const nonceEnd = value.indexOf(".");

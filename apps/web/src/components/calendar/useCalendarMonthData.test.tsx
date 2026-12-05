@@ -152,7 +152,6 @@ describe("useCalendarMonthData", () => {
       });
       expect(result.current.stats.awaitingConfirmation).toBe(10);
       expect(result.current.stats.due).toBe(0);
-      // Undoing confirmation keeps the occurrences and restores pending totals.
       rerender({ month: 10, paymentRecords: records });
       expect(result.current.entriesByDay[22]).toHaveLength(1);
       expect(result.current.entriesByDay[22][0].amount).toBe(69.9);
@@ -402,8 +401,6 @@ describe("useCalendarMonthData", () => {
   });
 
   it("does not show subscriptions in months before their start date", () => {
-    // Regression (#19): a subscription starting on 2026-01-01 must not appear
-    // in December 2025 or any earlier month.
     const subscription = getSubscription({
       start_date: "2026-01-01",
       next_payment: "2026-01-05",
@@ -479,7 +476,6 @@ describe("useCalendarMonthData", () => {
   });
 
   it("produces no trailing next-month cells when totalCells is already divisible by 7", () => {
-    // February 2015 starts on Sunday (firstDayOfWeek=0), has 28 days → 0+28=28 cells, 28%7=0 → remainingCells=0
     const { result } = renderHook(() =>
       useCalendarMonthData({
         subscriptions: [],
@@ -499,7 +495,6 @@ describe("useCalendarMonthData", () => {
     const mainCur = getCurrency({ id: "cur-main", is_main: true, rate: 1 });
     const otherCur = getCurrency({ id: "cur-other", is_main: false, rate: 2 });
 
-    // Sub has no expand.currency – uses currencyById lookup for selectedDayTotal
     const sub = getSubscription({
       id: "sub-x",
       price: 10,
@@ -514,16 +509,13 @@ describe("useCalendarMonthData", () => {
         currencies: [mainCur, otherCur],
         year: 2026,
         month: 4,
-        // Day 15 has the subscription entry; total uses currencyById fallback
         selectedDay: 15,
       }),
     );
 
     expect(result.current.selectedEntries).toHaveLength(1);
-    // With no expand.currency, currencyById.get("cur-other") provides the currency
     expect(result.current.selectedDayTotal).toBeGreaterThan(0);
 
-    // Selecting a day with no entries returns [] and total of 0
     const { result: result2 } = renderHook(() =>
       useCalendarMonthData({
         subscriptions: [sub],
@@ -531,7 +523,7 @@ describe("useCalendarMonthData", () => {
         currencies: [mainCur, otherCur],
         year: 2026,
         month: 4,
-        selectedDay: 1, // no subscription on day 1
+        selectedDay: 1,
       }),
     );
 

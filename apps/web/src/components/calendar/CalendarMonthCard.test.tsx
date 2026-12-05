@@ -308,7 +308,6 @@ describe("CalendarMonthCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "11" }));
     expect(onSelectDay).toHaveBeenCalledWith(11);
 
-    // Cover disabled/other-month button click (line 172)
     const otherMonthButton = screen.getByRole("button", { name: "30" });
     fireEvent.click(otherMonthButton);
     expect(onSelectDay).not.toHaveBeenCalledWith(30);
@@ -588,12 +587,8 @@ describe("CalendarMonthCard", () => {
       />,
     );
 
-    // The day badge sums the $20 expense only - the $500 credit is income, so
-    // it never inflates what the day appears to cost.
     expect(screen.queryByText("520.00 $")).not.toBeInTheDocument();
-    // Both the day badge and the expense row read "20.00 $".
     expect(screen.getAllByText("20.00 $")).toHaveLength(1);
-    // The credit still shows its own amount, marked as incoming.
     expect(
       screen.getByText((_, element) => element?.textContent === "+500.00 $"),
     ).toBeInTheDocument();

@@ -24,8 +24,6 @@ function temporaryDirectory(repository) {
 
 function snapshot(repository, destination) {
   fs.mkdirSync(destination, { recursive: true, mode: 0o700 });
-  // Keep the database and file snapshot in the same event-loop turn so uploads,
-  // deletes and background jobs cannot change one without the other.
   const database = path.join(destination, "monline.db");
   repository.connection.exec(`VACUUM INTO '${database.replace(/'/g, "''")}'`);
   fs.chmodSync(database, 0o600);
@@ -224,7 +222,6 @@ function validateDatabase(file) {
       )
         throw new Error("Incompatible database");
     }
-    // Validate metadata before touching the running instance.
     input.prepare("SELECT key,value FROM monline_meta").all();
     return input;
   } catch {
@@ -243,7 +240,6 @@ function replaceDatabase(repository, input) {
         .all()
         .map((column) => column.name),
     );
-    // Let the current table supply defaults for fields added after the backup.
     const fields = entry.fields
       .map((field) => field.name)
       .filter((name) => sourceColumns.has(name));
@@ -381,8 +377,6 @@ function registerBackupApi(app, repository, auth) {
         try {
           if (!req.file || !work)
             throw new BadRequestError("Select a Monline backup");
-          // Multer always writes this server-selected name in a private temp directory.
-          // Never use a path or original filename supplied by the upload metadata.
           const uploadPath = path.join(work, "upload");
           const header = Buffer.alloc(16);
           const descriptor = fs.openSync(uploadPath, "r");
@@ -421,8 +415,6 @@ function registerBackupApi(app, repository, auth) {
           let installed = false;
           try {
             repository.runInTransaction(() => {
-              // Extraction and compression yield. Never overwrite an account
-              // created by another request while the initial backup was uploading.
               if (setupOnly) requireEmptySetup();
               replaceDatabase(repository, input);
               if (!legacy) {
@@ -440,8 +432,6 @@ function registerBackupApi(app, repository, auth) {
                 fs.rmSync(storage, { recursive: true, force: true });
               if (moved) fs.renameSync(previous, storage);
             } catch (rollbackError) {
-              // Retain the original storage as well as the safety archive if the
-              // filesystem prevents rollback; never delete its only working copy.
               preserveWork = true;
               throw rollbackError;
             }

@@ -5,7 +5,6 @@ const {
 const DEFAULT = [{ days: 3, hour: 8 }];
 
 describe("src/domain/lib/pure/reminder-slots.js", () => {
-  // ── happy paths ────────────────────────────────────────────────
 
   it("returns a plain array of slots unchanged", () => {
     expect(
@@ -43,7 +42,6 @@ describe("src/domain/lib/pure/reminder-slots.js", () => {
     ]);
   });
 
-  // ── fallback paths ─────────────────────────────────────────────
 
   it("returns the default fallback for null", () => {
     expect(normalizeReminderSlots(null)).toEqual(DEFAULT);
@@ -69,7 +67,6 @@ describe("src/domain/lib/pure/reminder-slots.js", () => {
     expect(normalizeReminderSlots("{not valid json")).toEqual(DEFAULT);
   });
 
-  // ── invalid slot filtering ─────────────────────────────────────
 
   it("drops slots where days is not a finite number (NaN, Infinity, string)", () => {
     expect(
@@ -86,8 +83,6 @@ describe("src/domain/lib/pure/reminder-slots.js", () => {
   });
 
   it("coerces null slots to {days:0, hour:0} because Number(null) === 0 (finite)", () => {
-    // null && null.days short-circuits to null; Number(null) = 0 which is finite,
-    // so null slots are NOT dropped - they become {days:0, hour:0}.
     expect(normalizeReminderSlots([null, { days: 2, hour: 10 }])).toEqual([
       { days: 0, hour: 0 },
       { days: 2, hour: 10 },

@@ -11,7 +11,6 @@ function paymentDateRange(now, offset) {
     throw new Error("historical_invalid_date");
   var today = new Date(now.getTime() - offset * 60000);
   var end = today.toISOString().slice(0, 10);
-  // Clamp leap day to the last day of February in the preceding year.
   var year = today.getUTCFullYear() - 1;
   var month = today.getUTCMonth();
   var day = Math.min(
@@ -56,7 +55,6 @@ function validateHistoricalPayment(body, now, { limitToPastYear = true } = {}) {
       throw new Error("historical_invalid_date");
   }
   var fields = paymentFields(body);
-  // The selected day may have a different UTC offset because of daylight saving.
   var paidAt = new Date(
     Date.parse(body.paid_date + "T00:00:00.000Z") + paidOffset * 60000,
   );
@@ -69,7 +67,6 @@ function validateHistoricalPayment(body, now, { limitToPastYear = true } = {}) {
 }
 
 function validateCalendarPayment(body, now) {
-  // Requests from older clients keep the original past-payment validation.
   if (body.status === undefined) return validateHistoricalPayment(body, now);
   if (!["paid", "pending"].includes(body.status))
     throw new Error("calendar_payment_invalid_status");

@@ -6,12 +6,6 @@ const {
 } = require("../runtime.cjs");
 const domainPath = __dirname;
 
-// ================================================================
-// ROUTE: GET /api/auth/registration-status - public.
-// Reveals only whether a signup would be accepted. The thresholds
-// themselves stay admin-only; a caller learns nothing it could not
-// already discover by attempting to register.
-// ================================================================
 routerAdd("GET", "/api/auth/registration-status", (e) => {
   const policy = require(domainPath + "/lib/pure/registration-policy.js");
   e.response
@@ -43,15 +37,6 @@ routerAdd("GET", "/api/auth/registration-status", (e) => {
   });
 });
 
-// ================================================================
-// GUARD: users create requests.
-//
-// Both self-registration and the admin "add user" modal post to
-// pb.collection("users").create(), so the guard has to tell them apart:
-// an authenticated request from the first registered user is an admin
-// adding someone deliberately and is always allowed. Everything else is
-// a public signup and answers to the policy.
-// ================================================================
 onRecordCreateRequest((e) => {
   const policy = require(domainPath + "/lib/pure/registration-policy.js");
   let userCount = 0;

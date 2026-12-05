@@ -282,7 +282,6 @@ describe("DashboardPage", () => {
         totalWeekly: 12,
         totalDaily: 2,
         nextMonthTotal: 90,
-        // no mainSymbol
       },
       isLoading: false,
     });

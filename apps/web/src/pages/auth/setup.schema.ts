@@ -83,7 +83,6 @@ export function setupSchema(t: TFunction) {
         if (
           !data.smtpHost.trim() ||
           data.smtpHost.length > 253 ||
-          // eslint-disable-next-line no-control-regex -- SMTP hosts must reject all ASCII control characters.
           /[\s/\\\x00-\x1f]/.test(data.smtpHost)
         )
           invalid("smtpHost");
@@ -102,7 +101,6 @@ export function setupSchema(t: TFunction) {
           "smtpSenderName",
           "smtpSenderAddress",
         ] as const)
-          // eslint-disable-next-line no-control-regex -- SMTP headers and credentials must reject NUL and line breaks.
           if (data[key].length > 1024 || /[\x00\r\n]/.test(data[key])) invalid(key);
       }
     });

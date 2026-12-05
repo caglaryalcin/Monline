@@ -1,4 +1,3 @@
-/// <reference types="vitest" />
 import react from "@vitejs/plugin-react";
 import path from "path";
 import fs from "node:fs";
@@ -8,7 +7,6 @@ import { defineConfig } from "vitest/config";
 
 import { financeAnimationAssets } from "./finance-animation-assets";
 
-// Keep PDF.js support files local in development and production; no CDN calls.
 function pdfAssets(): Plugin {
   const root = path.dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
   const directories = ["cmaps", "standard_fonts", "wasm"];
@@ -67,7 +65,6 @@ function isScopedPackage(packageName: string, scope: string) {
 }
 
 export default defineConfig({
-  // Local worktrees can share node_modules, but must not share optimizer output.
   cacheDir: path.resolve(__dirname, "./.local/vite"),
   plugins: [react(), pdfAssets(), financeAnimationAssets()],
   test: {
@@ -91,11 +88,9 @@ export default defineConfig({
         "src/main.tsx",
         "src/**/*.d.ts",
         "**/*.config.ts",
-        // Pure TypeScript type-only files (no runtime code to instrument)
         "src/types.ts",
         "src/components/settings/smtp/smtp.types.ts",
         "src/components/statistics/statistics.types.ts",
-        // Re-export-only module (v8 cannot instrument bare re-exports)
         "src/lib/toast.ts",
       ],
     },
@@ -109,7 +104,6 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     port: 5173,
-    // Windows may lock animation files during conversion. Avoid fs.watch EBUSY.
     watch: process.platform === "win32"
       ? { usePolling: true, interval: 300, binaryInterval: 1000 }
       : undefined,
@@ -126,11 +120,6 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        /**
-         * Split heavy third-party code into stable, cacheable chunks.
-         * Routes are already lazy-loaded, so the remaining gain comes from
-         * grouping vendor families that change at different cadences.
-         */
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
 

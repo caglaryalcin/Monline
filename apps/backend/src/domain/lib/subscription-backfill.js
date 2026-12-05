@@ -101,7 +101,6 @@ function prepareBackfill(app, subscription, input, now = new Date()) {
   }
 }
 
-// Called inside the same transaction that saves the subscription.
 function saveBackfill(app, subscription, payments) {
   let saved = 0;
   const existing = app.findRecordsByFilter(
@@ -152,8 +151,6 @@ function saveBackfill(app, subscription, payments) {
   }
   return saved;
 }
-// A first paid charge is saved with its subscription, including month-end dates
-// that cannot be reconstructed backwards from the next clamped payment date.
 function prepareInitialPayment(app, subscription, input, now = new Date()) {
   let data;
   try {
@@ -200,8 +197,6 @@ function prepareInitialPayment(app, subscription, input, now = new Date()) {
   );
   subscription.set("start_date", date);
   subscription.set("__monline_initial_billing_day", Number(date.slice(8, 10)));
-  // Choosing paid + automatic renewal/payment confirms the elapsed schedule,
-  // not just its first occurrence. Save every charge in this transaction.
   if (
     subscription.getBool("auto_mark_paid") &&
     subscription.getBool("auto_renew") &&

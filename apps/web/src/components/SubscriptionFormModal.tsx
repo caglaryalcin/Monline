@@ -162,8 +162,6 @@ export function SubscriptionFormModal({
     !!sub?.logo && !brandChanged,
   );
   const watchedEndMode = watch("end_mode");
-  // New subscriptions are always expenses. Preserve the type of legacy income
-  // records when editing so an unrelated change never converts their history.
   const isCredit = sub?.record_type === "credit";
   const isPaid = !sub && !isCredit && watch("payment_status") === "paid";
   const dateLabel = t(
@@ -213,8 +211,6 @@ export function SubscriptionFormModal({
       </p>
     ) : null;
 
-  // Presets are shortcuts that fill cycle + frequency. "Custom" keeps the
-  // current values so the user can fine-tune them from where they were.
   const handlePresetChange = (presetId: string) => {
     setValue("billing_preset", presetId);
     const preset = billingPresets.find((p) => p.id === presetId);
@@ -223,7 +219,6 @@ export function SubscriptionFormModal({
     setValue("frequency", String(preset.frequency), { shouldValidate: true });
   };
 
-  // ── Submit ─────────────────────────────────────────────────────────────────
   const onSubmit = async (data: SubscriptionFormValues) => {
     if (creatingCategory) return;
     try {
@@ -279,13 +274,8 @@ export function SubscriptionFormModal({
         billing_pauses: isCredit || cycles.find(cycle => cycle.id === data.cycle)?.name === "One-Time" ? [] : billingPauses,
         auto_mark_paid: isCredit ? false : data.auto_mark_paid,
         cancellation_date: data.cancellation_date || null,
-        // Empty string is intentional: Monline clears optional date fields
-        // with it, including multipart edits where null values are omitted.
         end_date: !isCredit && data.end_mode === "date" ? data.end_date : "",
         payment_limit: !isCredit && data.end_mode === "payments" ? parseInt(data.payment_limit) : 0,
-        // The cron counts elapsed payments for date-bounded schedules too, so an
-        // unrelated edit must not reset that tally - only dropping the schedule
-        // entirely does.
         payments_completed:
           isCredit || data.end_mode === "never" ? 0 : parseInt(data.payments_completed) || 0,
         user: userId,
@@ -313,9 +303,7 @@ export function SubscriptionFormModal({
           const direct = await fetch(logo.logoUrl);
           if (!direct.ok) throw new Error("logo_fetch_failed");
           const blob = await direct.blob();
-          /* v8 ignore next */
           const extFromType = blob.type?.split("/")?.[1] || "png";
-          /* v8 ignore next */
           const mimeType = blob.type || "image/png";
           logoToUpload = new File([blob], `logo.${extFromType}`, {
             type: mimeType,
@@ -331,7 +319,6 @@ export function SubscriptionFormModal({
           logoToUpload = await compressImage(logoToUpload, { maxSize: 256 });
         } catch (error) {
           if (logo.manualLogo) throw error;
-          // A failed automatic image must not prevent saving the subscription.
           logoToUpload = null;
         }
       }
@@ -376,7 +363,6 @@ export function SubscriptionFormModal({
     }
   };
 
-  // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <>
     {reactivateOpen && sub && <ReactivateSubscriptionDialog subscription={sub}
@@ -400,7 +386,6 @@ export function SubscriptionFormModal({
 
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col gap-4">
           <div className="relative z-10 shrink-0 space-y-4 bg-background">
-            {/* Name */}
             <div className="space-y-2">
               <Label htmlFor="subscription-name">{t("brand_display_name")} *</Label>
               <div className="relative">
@@ -436,7 +421,6 @@ export function SubscriptionFormModal({
           </div>
 
           <div className="-ml-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain py-1 pl-1 pr-4 [scroll-padding-block:0.25rem] [scrollbar-gutter:stable]">
-            {/* Logo section */}
             <div className="space-y-2">
               <Label htmlFor="subscription-brand">{t("brand_name_label")}</Label>
               <Input
@@ -451,7 +435,6 @@ export function SubscriptionFormModal({
             </div>
             <SubscriptionLogoSection {...logo} />
 
-            {/* Price + Currency */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="subscription-price">
@@ -615,7 +598,6 @@ export function SubscriptionFormModal({
               </div>
             )}
 
-            {/* Billing period: preset or custom frequency + cycle */}
             {!isCredit ? (
               <div className="space-y-3">
                 <div className="space-y-2">
@@ -769,7 +751,6 @@ export function SubscriptionFormModal({
               )}
             </div>
 
-            {/* Finite schedule */}
             {!isCredit && (
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
                 <div className="space-y-2">
@@ -844,7 +825,6 @@ export function SubscriptionFormModal({
               </div>
             )}
 
-            {/* Category + Payer */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="subscription-category">{t("category")} *</Label>
@@ -922,7 +902,6 @@ export function SubscriptionFormModal({
               </div>
             </div>
 
-            {/* Payment method */}
             <div className="space-y-2">
               <Label>{t("payment_method")}</Label>
               <Controller
@@ -982,13 +961,11 @@ export function SubscriptionFormModal({
             {isPaid && watch("auto_mark_paid") && watch("auto_renew") && (
               <p className="text-xs text-muted-foreground">{t("historical_auto_fill_help")}</p>
             )}
-            {/* Notes */}
             <div className="space-y-2">
               <Label>{t("notes")}</Label>
               <Textarea {...register("notes")} rows={2} />
             </div>
 
-            {/* Toggles */}
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
               {!isCredit && (
                 <div className="flex items-center justify-between">

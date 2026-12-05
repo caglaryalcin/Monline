@@ -434,7 +434,6 @@ describe("CalendarPage", () => {
         due_date: "2026-03-10",
         paid_at: "2026-03-10T10:00:00Z",
       },
-      // Keep records outside the visible month available for adjacent-day actions.
       { id: "pr-in-month", subscription_id: "sub-1", due_date: dayInVisibleMonth },
       { id: "pr-after", subscription_id: "sub-1", due_date: dayAfterVisibleMonth },
       { id: "pr-before", subscription_id: "sub-1", due_date: "2020-01-01" },
@@ -505,25 +504,21 @@ describe("CalendarPage", () => {
       expect(invalidateQueries).toHaveBeenCalledWith();
     });
 
-    // test mark as paid close
     fireEvent.click(screen.getByRole("button", { name: "open-detail" }));
     fireEvent.click(screen.getByRole("button", { name: "mark-as-paid" }));
     fireEvent.click(screen.getByRole("button", { name: "close-payment" }));
     expect(screen.queryByRole("button", { name: "save-payment" })).not.toBeInTheDocument();
 
-    // test edit modal close
     fireEvent.click(screen.getByRole("button", { name: "open-detail" }));
     fireEvent.click(screen.getByRole("button", { name: "edit-detail" }));
     fireEvent.click(screen.getByRole("button", { name: "close-payment" }));
     expect(screen.queryByText("edit-form:Netflix")).not.toBeInTheDocument();
 
-    // test sub detail close
     fireEvent.click(screen.getByRole("button", { name: "open-detail" }));
     fireEvent.click(screen.getByRole("button", { name: "close-detail" }));
   });
 
   it("handles payment_tracking = false", async () => {
-    // Modify user to disable tracking
     mocks.user = {
       id: "user-1",
       budget: 100,
@@ -537,7 +532,6 @@ describe("CalendarPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "select-day" }));
     fireEvent.click(screen.getByRole("button", { name: "open-detail" }));
-    // Here we assert that it renders without crashing (paymentTracking branch covered)
 
     errorSpy.mockRestore();
   });
@@ -546,7 +540,6 @@ describe("CalendarPage", () => {
     mocks.user = null;
     const { Wrapper } = createQueryClientWrapper();
     render(<CalendarPage />, { wrapper: Wrapper });
-    // Should render gracefully without crashing
     expect(screen.getByText("overview:1:10")).toBeInTheDocument();
   });
 
@@ -557,10 +550,8 @@ describe("CalendarPage", () => {
     const { Wrapper } = createQueryClientWrapper();
     const { unmount } = render(<CalendarPage />, { wrapper: Wrapper });
 
-    // Jan -> Dec (prev year)
     fireEvent.click(screen.getByRole("button", { name: "prev-month" }));
 
-    // Select and close day
     fireEvent.click(screen.getByRole("button", { name: "select-day" }));
     fireEvent.click(screen.getByRole("button", { name: "close-day" }));
 
@@ -569,10 +560,8 @@ describe("CalendarPage", () => {
     vi.setSystemTime(new Date("2026-12-10T00:00:00Z"));
     render(<CalendarPage />, { wrapper: Wrapper });
 
-    // Dec -> Jan (next year)
     fireEvent.click(screen.getByRole("button", { name: "next-month" }));
 
-    // Normal month increments
     vi.setSystemTime(new Date("2026-05-10T00:00:00Z"));
     fireEvent.click(screen.getByRole("button", { name: "today-month" }));
     fireEvent.click(screen.getByRole("button", { name: "prev-month" }));

@@ -52,7 +52,6 @@ function readDate(match: RegExpMatchArray, period: string) {
   const month = Number(match[2]);
   let year = match[3] ? Number(match[3]) : Number(period.slice(0, 4));
   if (year < 100) year += 2000;
-  // The statement can contain December purchases in a January billing period.
   if (!match[3] && month > Number(period.slice(5, 7)) + 6) year--;
   const value = `${year}-${String(month).padStart(2, "0")}-${match[1].padStart(2, "0")}`;
   return validStatementDate(value) ? value : "";
@@ -71,9 +70,6 @@ export function detectStatement(lines: StatementLine[]) {
   return { bank, period: date ? `${date[3]}-${date[2].padStart(2, "0")}` : "" };
 }
 
-// The first parser handles shared dated transaction-row layouts. Every
-// extracted statement must be reviewed: banks change their PDF layouts.
-// No totals are invented to balance a statement and no subscription is marked paid.
 export function parseStatement(lines: StatementLine[], period: string) {
   const transactions: ReviewTransaction[] = [];
   const unresolved: StatementLine[] = [];
@@ -87,7 +83,6 @@ export function parseStatement(lines: StatementLine[], period: string) {
     if (secondDate) remainder = remainder.slice(secondDate[0].length).trim();
     let source = line.text;
     let continued = false;
-    // A wrapped amount/merchant may be on the following baseline, never another page.
     if (!Array.from(remainder.matchAll(MONEY)).length && lines[index + 1]?.page === line.page && !DATE_START.test(numericDates(lines[index + 1].text))) {
       remainder += ` ${lines[index + 1].text}`;
       source += ` ${lines[index + 1].text}`;
@@ -96,7 +91,6 @@ export function parseStatement(lines: StatementLine[], period: string) {
     const amountMatches = Array.from(remainder.matchAll(MONEY));
     const date = readDate(dateMatch, period);
     if (!date || !amountMatches.length) { unresolved.push({ page: line.page, text: source }); continue; }
-    // Parenthesized purchase totals belong to installment metadata, not this month's debit.
     const candidates = amountMatches.filter((match) => {
       const before = remainder.slice(0, match.index);
       return before.lastIndexOf("(") <= before.lastIndexOf(")");
@@ -104,7 +98,6 @@ export function parseStatement(lines: StatementLine[], period: string) {
     const chosen = candidates[candidates.length - 1];
     if (!chosen || chosen.index === undefined) { unresolved.push({ page: line.page, text: source }); continue; }
     let merchant = remainder.slice(0, chosen.index).trim();
-    // Strip other monetary columns out of the merchant, keeping installment info.
     merchant = merchant.replace(MONEY, " ").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim();
     const text = normalize(merchant);
     if (!merchant || /^(onceki donem|donem borcu|devreden bakiye|toplam|minim(um|al)|asgari)/.test(text)) {
@@ -117,8 +110,6 @@ export function parseStatement(lines: StatementLine[], period: string) {
         : /faiz|ucret|komisyon|vergi|bsmv|kkdf|aidat/.test(text) ? "fee"
           : /nakit (avans|cekim)/.test(text) ? "cash" : "charge";
     const installment = remainder.match(/(?:\b(\d{1,2})\s*\/\s*(\d{1,2})\b|\b(\d{1,2})[. ]*taksit)/i)?.[0] ?? "";
-    // Multiple amount columns can include foreign equivalents or reward points.
-    // Require explicit selection rather than silently importing the wrong column.
     const uncertain = candidates.length > 1 || /\+/.test(chosen[0]) || /\b(taksit|puan|bonus)\b/.test(normalize(remainder.slice(chosen.index + chosen[0].length)));
     transactions.push({
       id: `p${line.page}-l${index}`, date, merchant: merchant.slice(0, 250),

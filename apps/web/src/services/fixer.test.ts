@@ -95,9 +95,9 @@ describe("fixerService", () => {
 
     await expect(fixerService.getLastUpdate()).resolves.toBe("2026-03-20T10:00:00Z");
     await expect(fixerService.getLastUpdate()).resolves.toBe("2026-03-21T10:00:00Z");
-    await expect(fixerService.getLastUpdate()).resolves.toBeNull(); // failure
-    await expect(fixerService.getLastUpdate()).resolves.toBeNull(); // empty
-    await expect(fixerService.getLastUpdate()).resolves.toBeNull(); // missing
+    await expect(fixerService.getLastUpdate()).resolves.toBeNull();
+    await expect(fixerService.getLastUpdate()).resolves.toBeNull();
+    await expect(fixerService.getLastUpdate()).resolves.toBeNull();
 
     expect(getWithGetter).toHaveBeenCalledWith(1, 1, { sort: "-last_update" });
   });

@@ -27,7 +27,6 @@ export function FixerTab() {
     queryFn: () => fixerService.getSettings(),
   });
 
-  // Derived state: is there a key saved on the server?
   const isKeySavedOnServer = settings?.api_key_configured ?? false;
 
   useEffect(() => {
@@ -49,22 +48,15 @@ export function FixerTab() {
         enabled: hasEffectiveApiKey,
       };
 
-      // API Key Logic:
-      // 1. Explicitly requested removal
       if (removeStoredApiKey) {
         payload.api_key = "";
       }
-      // 2. User typed a new key
       else if (trimmedApiKey) {
         payload.api_key = trimmedApiKey;
       }
-      // 3. Updating an existing record where no key is currently saved
       else if (!isKeySavedOnServer) {
         payload.api_key = "";
       }
-      // 4. Otherwise (isKeySavedOnServer === true and trimmedApiKey is empty):
-      //    Do NOT include api_key in 'payload' so the server keeps the existing value.
-      // api_key_configured is derived server-side (security.client.js) from api_key.
 
       return fixerService.saveSettings(payload);
     },

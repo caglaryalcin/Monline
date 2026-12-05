@@ -104,7 +104,6 @@ describe("DropdownMenu primitives", () => {
     await userEvent.click(screen.getByText("Open"));
     const item = screen.getByText("Checked option");
     expect(item).toBeInTheDocument();
-    // When checked, aria-checked should be true
     expect(item.closest("[role='menuitemcheckbox']")).toHaveAttribute("aria-checked", "true");
   });
 

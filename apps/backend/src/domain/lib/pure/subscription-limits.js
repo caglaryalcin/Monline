@@ -18,11 +18,6 @@ function occurrenceIsAllowed(date, endDate, occurrenceIndex, paymentLimit) {
   return true;
 }
 
-/**
- * Advances every due occurrence through `today` and returns the persisted
- * state. A finite subscription stays on its final due date when completed so
- * the user can still see which payment ended the schedule.
- */
 function advanceFiniteSchedule(options) {
   var nextPayment = dateOnly(options && options.nextPayment);
   var today = dateOnly(options && options.today);
@@ -65,7 +60,6 @@ function advanceFiniteSchedule(options) {
       inactive = true;
       break;
     }
-    // Skipped billing cycles advance the calendar without consuming paid installments.
     const paused = options.isPaused && options.isPaused(nextPayment);
     if (!paused) {
       if (options.onOccurrence) options.onOccurrence(nextPayment);

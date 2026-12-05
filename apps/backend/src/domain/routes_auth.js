@@ -6,10 +6,6 @@ const {
 } = require("../runtime.cjs");
 const domainPath = __dirname;
 
-// ================================================================
-// ROUTE: GET /api/auth/bootstrap-status - public, reveals only whether
-// at least one user exists so the login page can redirect first-run setups.
-// ================================================================
 routerAdd("GET", "/api/auth/bootstrap-status", (e) => {
   e.response
     .header()
@@ -22,10 +18,6 @@ routerAdd("GET", "/api/auth/bootstrap-status", (e) => {
   });
 });
 
-// ================================================================
-// ROUTE: GET /api/auth/is-admin - authenticated, returns only whether
-// the current user is the first registered user.
-// ================================================================
 routerAdd("GET", "/api/auth/is-admin", (e) => {
   if (!e.auth) throw new ForbiddenError("Authentication required");
   e.response
@@ -45,9 +37,6 @@ routerAdd("GET", "/api/auth/is-admin", (e) => {
   });
 });
 
-// ================================================================
-// ROUTE: TOTP Setup - generate secret + backup codes (not saved yet)
-// ================================================================
 routerAdd("POST", "/api/auth/totp/setup", function (e) {
   var totpLib = require(domainPath + "/lib/totp.js");
   var generateBackupCodes = totpLib.generateBackupCodes;
@@ -74,9 +63,6 @@ routerAdd("POST", "/api/auth/totp/setup", function (e) {
   });
 });
 
-// ================================================================
-// ROUTE: TOTP Verify - confirm code, then persist and enable 2FA
-// ================================================================
 routerAdd("POST", "/api/auth/totp/verify", function (e) {
   var totpLib = require(domainPath + "/lib/totp.js");
   var verifyTOTP = totpLib.verifyTOTP;
@@ -112,9 +98,6 @@ routerAdd("POST", "/api/auth/totp/verify", function (e) {
   });
 });
 
-// ================================================================
-// ROUTE: TOTP Disable - verify current code (or backup), then disable
-// ================================================================
 routerAdd("POST", "/api/auth/totp/disable", function (e) {
   var totpLib = require(domainPath + "/lib/totp.js");
   var verifyTOTP = totpLib.verifyTOTP;
@@ -145,17 +128,12 @@ routerAdd("POST", "/api/auth/totp/disable", function (e) {
     });
   user.set("totp_enabled", false);
   user.set("totp_configured", true);
-  // Secret and backup codes are intentionally kept so the user can re-enable
-  // without going through setup again. Use /delete to wipe everything.
   repository.save(user);
   return e.json(200, {
     message: "2FA disabled",
   });
 });
 
-// ================================================================
-// ROUTE: TOTP Re-enable - verify code, flip totp_enabled back on
-// ================================================================
 routerAdd("POST", "/api/auth/totp/reenable", function (e) {
   var totpLib = require(domainPath + "/lib/totp.js");
   var verifyTOTP = totpLib.verifyTOTP;
@@ -183,9 +161,6 @@ routerAdd("POST", "/api/auth/totp/reenable", function (e) {
   });
 });
 
-// ================================================================
-// ROUTE: TOTP Delete - verify code/backup then wipe all TOTP data
-// ================================================================
 routerAdd("POST", "/api/auth/totp/delete", function (e) {
   var totpLib = require(domainPath + "/lib/totp.js");
   var verifyTOTP = totpLib.verifyTOTP;
@@ -219,9 +194,6 @@ routerAdd("POST", "/api/auth/totp/delete", function (e) {
   });
 });
 
-// ================================================================
-// ROUTE: TOTP Regenerate Backup Codes
-// ================================================================
 routerAdd("POST", "/api/auth/totp/regenerate_backup", function (e) {
   var totpLib = require(domainPath + "/lib/totp.js");
   var verifyTOTP = totpLib.verifyTOTP;
@@ -246,15 +218,7 @@ routerAdd("POST", "/api/auth/totp/regenerate_backup", function (e) {
   });
 });
 
-// ================================================================
-// ROUTE: TOTP Login Challenge - issued after password auth succeeds.
-// Stores only a short-lived hashed challenge server-side.
-// ================================================================
 
-// ================================================================
-// ROUTE: TOTP Login Verify - consumes a challenge and returns a final
-// Monline auth token only after the second factor succeeds.
-// ================================================================
 routerAdd("POST", "/api/auth/totp/login-verify", function (e) {
   var totpChallenge = require(domainPath + "/lib/totp-challenge.js");
   var totpLib = require(domainPath + "/lib/totp.js");

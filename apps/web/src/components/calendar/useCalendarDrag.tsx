@@ -86,8 +86,6 @@ export function useCalendarDrag(
           Math.hypot(event.clientX - value.startX, event.clientY - value.startY) >= 5,
         ...hitTest(value, event.clientX, event.clientY),
       };
-      // Capture on the stable card only once this is a drag. A simple click
-      // must still reach the payment's day button.
       if (next.active && !value.active) value.root.setPointerCapture?.(event.pointerId);
       if (next.direction !== value.direction) clearNavigation();
       if (next.active && next.direction && timer.current === null)

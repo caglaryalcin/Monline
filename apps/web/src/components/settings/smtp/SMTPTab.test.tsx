@@ -146,7 +146,6 @@ describe("SMTPTab", () => {
       expect(serverSettingsService.getSmtp).toHaveBeenCalled();
     });
 
-    // Check if form is populated
     expect(await screen.findByDisplayValue("smtp.mail.com")).toBeInTheDocument();
     expect(screen.getByDisplayValue("user")).toBeInTheDocument();
   });
@@ -224,11 +223,9 @@ describe("SMTPTab", () => {
       expect(serverSettingsService.getSmtp).toHaveBeenCalled();
     });
 
-    // Trigger onEnabledChange (first switch is the enabled switch from SMTPStatusCard)
     const switches = screen.getAllByRole("switch");
     await userEvent.click(switches[0]);
 
-    // Test port field change
     const portInput = container.querySelector('input[placeholder="587"]') as HTMLInputElement;
     await userEvent.clear(portInput);
     await userEvent.type(portInput, "465");
@@ -268,7 +265,6 @@ describe("SMTPTab", () => {
       expect(serverSettingsService.getSmtp).toHaveBeenCalled();
     });
 
-    // Type a password
     const pwdInput = await screen.findByPlaceholderText("password");
     await userEvent.type(pwdInput, "newpass");
 
@@ -319,7 +315,6 @@ describe("SMTPTab", () => {
   });
 
   it("handles send test email success", async () => {
-    // Has to be enabled to click test email button
     vi.mocked(serverSettingsService.getSmtp).mockResolvedValue({ enabled: 1 } as any);
     vi.mocked(serverSettingsService.testSmtp).mockResolvedValue({} as any);
 

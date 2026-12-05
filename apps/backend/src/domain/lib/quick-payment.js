@@ -23,7 +23,6 @@ function quickPay(app, userId, subscriptionId, body, now = new Date()) {
     const matches = tx.findRecordsByFilter("payment_records",
       "user = {:user} && subscription_id = {:sub} && due_date >= {:from} && due_date < {:until}",
       "", 0, 0, { user: userId, sub: subscriptionId, from: date, until: date + "~" });
-    // Retrying a successful request must never change its amount or timestamp.
     const paid = matches.find((record) => !!record.getString("paid_at"));
     if (paid) return paid;
     const existing = matches[0];

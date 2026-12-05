@@ -49,9 +49,8 @@ describe("BackupCodesGrid", () => {
 
   it("hides codes when visibility toggle is clicked", () => {
     render(<BackupCodesGrid codes={codes} title="Codes" />);
-    // Click the eye/eyeoff button to toggle visibility
     const buttons = screen.getAllByRole("button");
-    const visibilityBtn = buttons[0]; // first button is the eye toggle
+    const visibilityBtn = buttons[0];
     fireEvent.click(visibilityBtn);
     const codeEl = screen.getByText("AAAA-1111");
     expect(codeEl.className).toContain("blur-sm");

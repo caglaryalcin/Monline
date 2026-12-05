@@ -1,4 +1,3 @@
-/** Keep the statement charge's day, anchored to next month in the user's calendar. */
 export function nextStatementPaymentDate(date: string, now = new Date()): string {
   const day = Number(date.slice(8, 10));
   if (!day || !Number.isFinite(now.getTime())) return "";

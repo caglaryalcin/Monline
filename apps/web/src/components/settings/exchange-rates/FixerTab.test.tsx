@@ -9,7 +9,6 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-// Default: user has id. Some tests will override this.
 let mockUser: { id?: string } | null = { id: "u1" };
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: mockUser }),
@@ -27,8 +26,6 @@ type MutOpts = {
   onError?: (err?: unknown) => void;
 };
 
-// Each render of FixerTab calls useMutation twice: saveMut (even idx) then updateRatesMut (odd idx).
-// We capture all opts; helpers always return the most-recent version for each mutation.
 const capturedMutOpts: MutOpts[] = [];
 const latestSaveOpts = () => {
   for (let i = capturedMutOpts.length - 2; i >= 0; i -= 2) {
@@ -53,7 +50,6 @@ vi.mock("@tanstack/react-query", () => ({
   },
   useMutation: (opts: MutOpts) => {
     const idx = capturedMutOpts.push(opts) - 1;
-    // Even indices (0, 2, 4…) → saveMut; odd indices (1, 3, 5…) → updateRatesMut
     if (idx % 2 === 0) return { mutate: mockSaveMutate, isPending: saveMutIsPending };
     return { mutate: mockUpdateRatesMutate, isPending: updateRatesMutIsPending };
   },
@@ -135,7 +131,6 @@ describe("FixerTab", () => {
   it("calls save mutate when save button clicked with api key entered", () => {
     settingsData = undefined;
     render(<FixerTab />);
-    // Enter an api key first
     const input = document.querySelector("input[type='password']") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "mykey123" } });
     fireEvent.click(screen.getByText("save"));
@@ -176,10 +171,7 @@ describe("FixerTab", () => {
   it("clicking remove api key button sets removeStoredApiKey", () => {
     settingsData = { id: "f1", api_key_configured: true, provider: "fixer" };
     render(<FixerTab />);
-    // "remove" button should be visible since apiKeyConfigured=true and removeStoredApiKey=false
     fireEvent.click(screen.getByText("remove"));
-    // After removing, the hint paragraph changes and save button behavior changes
-    // fixer_configured_hint should no longer be shown
     expect(screen.queryByText("fixer_configured_hint")).not.toBeInTheDocument();
   });
 
@@ -190,7 +182,6 @@ describe("FixerTab", () => {
     expect(mockUpdateRatesMutate).toHaveBeenCalled();
   });
 
-  // --- mutation callback tests ---
 
   it("saveMut onSuccess calls toast.success with success_update", () => {
     render(<FixerTab />);
@@ -200,9 +191,6 @@ describe("FixerTab", () => {
     expect(mockToastSuccess).toHaveBeenCalledWith("success_update");
   });
 
-  // Whether a key is stored is server state, read back through the query -
-  // the component keeps no local copy of it. So onSuccess does not flip a
-  // flag; it drops the local edits and asks the server again.
   it("saveMut onSuccess clears the typed key and refetches the stored state", () => {
     render(<FixerTab />);
     const input = document.querySelector("input[type='password']") as HTMLInputElement;
@@ -223,7 +211,6 @@ describe("FixerTab", () => {
     settingsData = { id: "f1", api_key_configured: true, provider: "fixer" };
     render(<FixerTab />);
 
-    // Staging a removal hides the hint locally, before anything is saved.
     fireEvent.click(screen.getByText("remove"));
     expect(screen.queryByText("fixer_configured_hint")).not.toBeInTheDocument();
 
@@ -231,23 +218,15 @@ describe("FixerTab", () => {
       latestSaveOpts().onSuccess?.();
     });
 
-    // The stub query still reports a stored key, so the hint comes back once
-    // the local removal flag is dropped. In the app the refetch would report
-    // the removal and the hint would stay gone.
     expect(screen.getByText("fixer_configured_hint")).toBeInTheDocument();
   });
 
   it("saveMut onSuccess does not change apiKeyConfigured when neither apiKey nor removeStoredApiKey", () => {
-    // Start with apiKeyConfigured=true, no new key entered, no remove clicked
-    // => onSuccess hits the final else-branch (neither apiKey.trim() nor removeStoredApiKey)
-    // => apiKeyConfigured stays true, hint remains visible
     settingsData = { id: "f1", api_key_configured: true, provider: "fixer" };
     render(<FixerTab />);
-    // Don't enter a key, don't click remove - apiKey="" and removeStoredApiKey=false
     act(() => {
       latestSaveOpts().onSuccess?.();
     });
-    // apiKeyConfigured should remain true => hint still visible
     expect(screen.getByText("fixer_configured_hint")).toBeInTheDocument();
   });
 
@@ -284,7 +263,6 @@ describe("FixerTab", () => {
     expect(mockToastError).toHaveBeenCalledWith("error");
   });
 
-  // --- queryFn test ---
 
   it("queryFn calls fixerService.getSettings with user id", async () => {
     const { fixerService } = await import("@/services/fixer");
@@ -293,7 +271,6 @@ describe("FixerTab", () => {
     expect(vi.mocked(fixerService.getSettings)).toHaveBeenCalledWith();
   });
 
-  // --- enabled: !!user?.id branch ---
 
   it("renders without error when user has no id (enabled: false branch)", () => {
     mockUser = {};
@@ -307,7 +284,6 @@ describe("FixerTab", () => {
     expect(screen.queryByRole("heading", { name: "fixer_api" })).not.toBeInTheDocument();
   });
 
-  // --- saveMut mutationFn tests ---
 
   it("saveMut mutationFn calls fixerService.saveSettings when no existing settings", async () => {
     const { fixerService } = await import("@/services/fixer");
@@ -321,7 +297,6 @@ describe("FixerTab", () => {
     const { fixerService } = await import("@/services/fixer");
     settingsData = { id: "f1", api_key_configured: true, provider: "fixer" };
     render(<FixerTab />);
-    // useEffect fires on render due to settingsData, causing a re-render; use latestSaveOpts()
     await latestSaveOpts().mutationFn?.();
     expect(vi.mocked(fixerService.saveSettings)).toHaveBeenCalledWith(expect.any(Object));
   });
@@ -331,7 +306,6 @@ describe("FixerTab", () => {
     settingsData = undefined;
     render(<FixerTab />);
     const input = document.querySelector("input[type='password']") as HTMLInputElement;
-    // fireEvent.change triggers a re-render; use latestSaveOpts() to get fresh closure
     fireEvent.change(input, { target: { value: "secretkey" } });
     await latestSaveOpts().mutationFn?.();
     expect(vi.mocked(fixerService.saveSettings)).toHaveBeenCalledWith(
@@ -343,7 +317,6 @@ describe("FixerTab", () => {
     const { fixerService } = await import("@/services/fixer");
     settingsData = { id: "f1", api_key_configured: true, provider: "fixer" };
     render(<FixerTab />);
-    // clicking "remove" triggers re-render; use latestSaveOpts() for fresh closure
     fireEvent.click(screen.getByText("remove"));
     await latestSaveOpts().mutationFn?.();
     expect(vi.mocked(fixerService.saveSettings)).toHaveBeenCalledWith(
@@ -353,10 +326,8 @@ describe("FixerTab", () => {
 
   it("saveMut mutationFn includes empty api_key when no new key and no settings id and not configured", async () => {
     const { fixerService } = await import("@/services/fixer");
-    // No settings - settings?.id is falsy, apiKeyConfigured is false
     settingsData = undefined;
     render(<FixerTab />);
-    // No key entered, no remove clicked → third branch: !settings?.id || !apiKeyConfigured
     await latestSaveOpts().mutationFn?.();
     expect(vi.mocked(fixerService.saveSettings)).toHaveBeenCalledWith(
       expect.objectContaining({ api_key: "" }),
@@ -370,7 +341,6 @@ describe("FixerTab", () => {
     expect(vi.mocked(fixerService.updateAllRates)).toHaveBeenCalled();
   });
 
-  // --- ?? '' / || fallback branches ---
 
   it("renders without crashing when user.id is undefined (covers ?? '' in queryKey)", () => {
     mockUser = { id: undefined };
@@ -387,21 +357,17 @@ describe("FixerTab", () => {
     act(() => {
       latestUpdateRatesOpts().onSuccess?.({ updated: 0 });
     });
-    // Just confirm they don't throw; toast.success called
     expect(mockToastSuccess).toHaveBeenCalledTimes(2);
   });
 
   it("useEffect sets api_key_configured=false when settings.api_key_configured is undefined", () => {
-    // settings has no api_key_configured → ?? false → apiKeyConfigured = false
-    settingsData = { id: "f1", provider: "fixer" }; // no api_key_configured field
+    settingsData = { id: "f1", provider: "fixer" };
     render(<FixerTab />);
-    // configured hint should NOT be shown (apiKeyConfigured=false)
     expect(screen.queryByText("fixer_configured_hint")).not.toBeInTheDocument();
   });
 
   it("useEffect sets provider to 'fixer' when settings.provider is undefined", () => {
-    // settings has no provider → || "fixer" → provider = "fixer" (default)
-    settingsData = { id: "f1", api_key_configured: false }; // no provider field
+    settingsData = { id: "f1", api_key_configured: false };
     render(<FixerTab />);
     expect(screen.queryByRole("heading", { name: "fixer_api" })).not.toBeInTheDocument();
   });

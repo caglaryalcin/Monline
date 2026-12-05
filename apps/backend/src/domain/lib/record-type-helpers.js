@@ -18,18 +18,6 @@ function findOneTimeCycleId(app) {
   }
 }
 
-/**
- * Single entry point every write path uses to keep record_type and cycle in
- * sync.  See validateRecordTypeCycle in lib/pure/record-types.js for why the
- * pairing has to hold.
- *
- * Credits are forced onto the One-Time cycle with frequency 1 (this is what
- * the subscription form already does client-side).  Expenses keep the
- * requested cycle unless it is One-Time, which is rejected.
- *
- * Returns { cycleId, frequency, error }.  A non-empty `error` means the
- * caller must abort and surface the message.
- */
 function resolveCycleForRecordType(app, recordType, cycleId, frequency) {
   if (recordTypes.isCredit(recordType)) {
     var oneTimeId = findOneTimeCycleId(app);
@@ -63,10 +51,6 @@ function resolveCycleForRecordType(app, recordType, cycleId, frequency) {
   };
 }
 
-/**
- * Applies the resolved cycle plus the flags that make no sense on a credit
- * (a credit is never renewed, never notified about, never marked paid).
- */
 function applyRecordTypeToRecord(app, record, recordType) {
   var type = recordTypes.normalizeRecordType(recordType);
   var resolved = resolveCycleForRecordType(

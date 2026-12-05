@@ -1,7 +1,3 @@
-/**
- * Compresses and converts an image to WebP using the Canvas API.
- * Always stays below 5 MB - the Monline default file size limit.
- */
 export async function compressImage(
   file: File,
   options: { maxSize?: number; quality?: number } = {}

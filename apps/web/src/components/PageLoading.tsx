@@ -1,7 +1,6 @@
 import { LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-/** A page can load without replacing the persistent navigation and header. */
 export function PageLoading() {
   const { t } = useTranslation();
   return (

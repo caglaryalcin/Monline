@@ -48,7 +48,6 @@ describe("calendar types helpers", () => {
     expect(toDateOnly("2026-03-05 08:00:00")).toBe("2026-03-05");
     expect(toDateOnly("2026-03-05-extra")).toBe("2026-03-05");
     expect(toDateOnly("")).toBe("");
-    // Line 36: no ISO date pattern match – falls back to slice(0, 10)
     expect(toDateOnly("abcdefghij")).toBe("abcdefghij");
   });
 
@@ -158,12 +157,10 @@ describe("calendar types helpers", () => {
       next_payment: "2026-03-15",
     });
 
-    // Regression (#19): months before the start date must stay empty.
     expect(getOccurrencesInMonth(monthly, 2025, 12, cycles)).toEqual([]);
     expect(getOccurrencesInMonth(monthly, 2025, 6, cycles)).toEqual([]);
     expect(getOccurrencesInMonth(monthly, 2026, 1, cycles)).toEqual([]);
 
-    // Non-monthly cycles honour the start date as well.
     expect(
       getOccurrencesInMonth(
         getSubscription({
@@ -177,7 +174,6 @@ describe("calendar types helpers", () => {
       ),
     ).toEqual([]);
 
-    // A start date inside the rendered month only hides the earlier occurrences.
     expect(
       getOccurrencesInMonth(
         getSubscription({
@@ -191,7 +187,6 @@ describe("calendar types helpers", () => {
       ).map((date) => date.getDate()),
     ).toEqual([24, 31]);
 
-    // Missing start dates must not invent payments before next_payment either.
     expect(
       getOccurrencesInMonth(
         getSubscription({
@@ -217,15 +212,12 @@ describe("calendar types helpers", () => {
       cancellation_date: "2026-03-21",
     });
 
-    // March would hold the 1st, 11th, 21st and 31st - the 31st is after the end.
     expect(getOccurrencesInMonth(cancelled, 2026, 3, cycles).map((date) => date.getDate())).toEqual(
       [1, 11, 21],
     );
 
-    // Months entirely after the cancellation date are empty.
     expect(getOccurrencesInMonth(cancelled, 2026, 4, cycles)).toEqual([]);
 
-    // A cancellation date after the rendered month changes nothing.
     expect(
       getOccurrencesInMonth(
         getSubscription({
@@ -268,8 +260,6 @@ describe("calendar types helpers", () => {
       payments_completed: 1,
     });
 
-    // The next payment is installment 2/3. Only the two remaining installments
-    // are projected; the completed one requires an actual payment record.
     expect(
       getOccurrencesInMonth(installments, 2026, 3, cycles).map((date) => date.getDate()),
     ).toEqual([]);
@@ -290,8 +280,6 @@ describe("calendar types helpers", () => {
       inactive: true,
     };
 
-    // Completed by count: next_payment is the final installment, so March still
-    // shows it and nothing is projected past the limit.
     const completedByCount = getSubscription({
       ...base,
       next_payment: "2026-03-15",
@@ -303,7 +291,6 @@ describe("calendar types helpers", () => {
     ).toEqual([15]);
     expect(getOccurrencesInMonth(completedByCount, 2026, 4, cycles)).toEqual([]);
 
-    // Completed by date: the occurrence after next_payment would pass end_date.
     const completedByDate = getSubscription({
       ...base,
       next_payment: "2026-03-15",
@@ -314,8 +301,6 @@ describe("calendar types helpers", () => {
     ).toEqual([15]);
     expect(getOccurrencesInMonth(completedByDate, 2026, 4, cycles)).toEqual([]);
 
-    // Paused mid-schedule: having a bound is not the same as having reached it,
-    // so none of the remaining payments may be projected.
     const pausedByCount = getSubscription({
       ...base,
       next_payment: "2026-04-15",
@@ -403,13 +388,10 @@ describe("calendar types helpers", () => {
     expect(
       getOccurrencesInMonth(getSubscription({ next_payment: "not-a-date" }), 2026, 3, cycles),
     ).toEqual([]);
-    // A single-segment value falls through to new Date(value), which is invalid too
     expect(
       getOccurrencesInMonth(getSubscription({ next_payment: "nonsense" }), 2026, 3, cycles),
     ).toEqual([]);
 
-    // datePart has fewer than 3 dash-segments, so the else branch executes.
-    // "2026-03" splits into ["2026","03"] (length 2), triggering new Date("2026-03")
     expect(
       getOccurrencesInMonth(
         getSubscription({ next_payment: "2026-03", cycle: "monthly" }),
@@ -423,7 +405,6 @@ describe("calendar types helpers", () => {
   it("stops safely when an unknown cycle does not advance the date", () => {
     const unknownCycles = [{ id: "biweekly", name: "Biweekly" as any }];
 
-    // next_payment lands inside the target month so the forward loop's result is non-empty
     const result = getOccurrencesInMonth(
       getSubscription({
         cycle: "biweekly",
@@ -434,37 +415,29 @@ describe("calendar types helpers", () => {
       unknownCycles,
     );
 
-    // Because add() returns the same date, the forward loop pushes exactly one occurrence
-    // and then breaks on next.getTime() <= cursor.getTime()
     expect(result).toHaveLength(1);
     expect(result[0].getDate()).toBe(15);
   });
 
   it("uses freq=1 when subscription.frequency is 0 (covers || 1 fallback on line 71)", () => {
-    // frequency: 0 is falsy, so `sub.frequency || 1` evaluates to 1
     const result = getOccurrencesInMonth(
       getSubscription({ cycle: "monthly", frequency: 0, next_payment: "2026-03-15" }),
       2026,
       3,
       [{ id: "monthly", name: "Monthly" as const }],
     );
-    // With freq=1 and monthly cycle, exactly one occurrence in March
     expect(result).toHaveLength(1);
   });
 
   it("parses stored dates as local calendar days and rejects impossible ones", () => {
     expect(parseLocalDate("2026-03-15")).toEqual(new Date(2026, 2, 15));
-    // The stored form carries a time and a zone; only the calendar day matters.
     expect(parseLocalDate("2026-03-15 10:30:00.000Z")).toEqual(new Date(2026, 2, 15));
     expect(parseLocalDate("2026-03-15T10:30:00.000Z")).toEqual(new Date(2026, 2, 15));
 
-    // Date would roll these into the following month instead of failing.
     expect(parseLocalDate("2026-02-31")).toBe(null);
     expect(parseLocalDate("2026-13-01")).toBe(null);
     expect(parseLocalDate("2026-00-10")).toBe(null);
 
-    // Anything that is not the stored shape still goes through Date, but is
-    // flattened to local midnight so bounds stay comparable.
     expect(parseLocalDate("2026-3-15")).toEqual(new Date(2026, 2, 15));
 
     expect(parseLocalDate("not-a-date")).toBe(null);

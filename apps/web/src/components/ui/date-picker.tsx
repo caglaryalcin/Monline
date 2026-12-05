@@ -130,7 +130,6 @@ interface DatePickerProps {
   "aria-describedby"?: string;
 }
 
-/** Stores a local ISO date; calendar language follows the application, not the browser. */
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function DatePicker(
   { value, onChange, onBlur, label, name, id, disabled, required, min, max, ...props },
   ref,

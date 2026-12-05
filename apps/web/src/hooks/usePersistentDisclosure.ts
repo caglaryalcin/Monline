@@ -15,7 +15,6 @@ function readPreference<T>(
       if (valid(value)) return value;
     }
   } catch {
-    // A missing or unavailable preference must not block the page.
   }
   return fallback;
 }
@@ -46,7 +45,6 @@ function usePreference<T>(
     try {
       if (key) localStorage.setItem(key, JSON.stringify(next));
     } catch {
-      // Keep the current page usable when browser storage is disabled or full.
     }
   }, [key, fallback, valid]);
 

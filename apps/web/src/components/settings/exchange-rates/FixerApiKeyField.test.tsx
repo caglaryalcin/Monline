@@ -112,7 +112,6 @@ describe("FixerApiKeyField", () => {
         onRemoveStoredApiKey={vi.fn()}
       />,
     );
-    // The hint paragraph contains "fixer_api_key remove. save."
     const hints = document.querySelectorAll("p");
     const hintTexts = Array.from(hints).map((p) => p.textContent ?? "");
     expect(hintTexts.some((t) => t.includes("fixer_api_key") && t.includes("save"))).toBe(true);
@@ -146,7 +145,6 @@ describe("FixerApiKeyField", () => {
         onRemoveStoredApiKey={vi.fn()}
       />,
     );
-    // The input is type="password", not a textbox role - query by type
     const input = document.querySelector("input[type='password']") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "my-key" } });
     expect(onApiKeyChange).toHaveBeenCalledWith("my-key");

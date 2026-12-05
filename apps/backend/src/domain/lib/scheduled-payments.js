@@ -1,7 +1,5 @@
 const { DataRecord } = require("../../storage.cjs");
 
-// Called inside the schedule transaction. Existing records (including pending
-// ones) are authoritative: a retry must not overwrite their amount or status.
 function saveScheduledPayment(
   app,
   subscription,
@@ -53,8 +51,6 @@ function saveScheduledPayment(
       dueDate,
     ),
   );
-  // Automatic catch-up charges belong to their billing date, not the day the
-  // scheduler happened to run. Keep today's timestamp for an on-time charge.
   const now = new Date();
   const today = require("./date-helpers.js").formatLocalDate(now);
   record.set(

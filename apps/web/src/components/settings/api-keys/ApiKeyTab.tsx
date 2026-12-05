@@ -113,7 +113,6 @@ export function ApiKeyTab({ preferenceOwnerId }: { preferenceOwnerId?: string })
         })}
         confirmLabel={t("api_key_delete")}
         onConfirm={() => {
-          /* v8 ignore next */
           if (pendingDeleteId) {
             deleteMutation.mutate(pendingDeleteId);
           }

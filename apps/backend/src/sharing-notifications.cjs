@@ -86,7 +86,6 @@ async function notifyNewRecipients(
   previousRecipients,
   sender,
 ) {
-  // Sharing is an account event, separate from optional payment-reminder channels.
   const settings = repository.settings();
   if (!settings.smtp.enabled) return;
   const pending = [...subscriptionRecipients(repository, subscription)].filter(
@@ -99,8 +98,6 @@ async function notifyNewRecipients(
     while (cursor < pending.length) {
       const userId = pending[cursor++];
       try {
-        // Re-read access before each delivery; group membership may have changed
-        // while earlier SMTP requests were pending.
         const current = repository.findRecordById(
           "subscriptions",
           subscription.id,
@@ -123,7 +120,6 @@ async function notifyNewRecipients(
           }),
         );
       } catch {
-        // A mail failure must not undo saved access or disclose SMTP credentials.
         console.warn(
           "[Monline] Subscription sharing email could not be delivered",
         );

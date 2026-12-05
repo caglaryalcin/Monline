@@ -96,7 +96,6 @@ describe("ApiKeyListCard", () => {
         onDelete={vi.fn()}
       />,
     );
-    // Badge should not be rendered during loading
     const badge = screen.queryByText("0");
     expect(badge).not.toBeInTheDocument();
   });

@@ -46,7 +46,6 @@ beforeEach(() => {
     rate: 1,
   });
   cycle = create("cycles", { name: "Monthly" });
-  // No current-version creation hooks: this fixture represents a legacy row.
   sub = create("subscriptions", {
     user: user.id,
     currency: currency.id,

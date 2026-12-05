@@ -12,14 +12,12 @@ export interface DatabaseMaintenanceResult {
 }
 
 export const serverSettingsService = {
-  // ─── Settings ───────────────────────────────────────────────────────────────
 
   getSettings: () => api.get<AdminSettings>("/api/admin/settings"),
 
   updateSettings: (data: Partial<AdminSettings>) =>
     api.patch<AdminSettings>("/api/admin/settings", data),
 
-  // ─── SMTP ───────────────────────────────────────────────────────────────────
 
   getSmtp: () => api.get<Record<string, unknown>>("/api/admin/smtp"),
 
@@ -27,9 +25,7 @@ export const serverSettingsService = {
 
   testSmtp: () => api.post("/api/admin/smtp/test"),
 
-  // ─── Backup / Restore ───────────────────────────────────────────────────────
 
-  /** Returns a Response so callers can handle the binary blob themselves. */
   backupRaw: (password: string) =>
     fetch("/api/db/backup", {
       method: "POST",
@@ -43,7 +39,6 @@ export const serverSettingsService = {
   restore: (formData: FormData) =>
     api.postForm("/api/db/restore", formData, { timeoutMs: 600_000 }),
 
-  // ─── Maintenance ────────────────────────────────────────────────────────────
 
   deleteUnusedLogos: () => api.post<{ deleted: number }>("/api/admin/deleteunusedlogos"),
 

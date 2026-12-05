@@ -13,8 +13,6 @@ function registerDatabaseMaintenanceApi(app, repository, auth) {
       return res.status(409).json({ message: "database_maintenance_busy" });
     repository.databaseOperation = "maintenance";
     try {
-      // Use a separate thread so database checks and VACUUM do not block the
-      // HTTP event loop or health checks. SQLite manages concurrent access.
       const result = await new Promise((resolve, reject) => {
         const worker = new Worker(
           path.join(__dirname, "database-maintenance-worker.cjs"),

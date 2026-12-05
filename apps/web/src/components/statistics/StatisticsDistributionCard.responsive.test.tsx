@@ -21,7 +21,6 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  // Exercise the real ResponsiveContainer; only the browser's layout/observer APIs are supplied.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
     width: 800,
     height: 300,

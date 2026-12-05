@@ -110,7 +110,7 @@ export function PaymentMethodsTab() {
           if (v !== undefined) fd.append(k, String(v));
         }
         if (_file) fd.append("icon", _file);
-        if (_clearIcon) fd.append("icon-", "icon"); // Monline: "field-" to delete file
+        if (_clearIcon) fd.append("icon-", "icon");
         return paymentMethodsService.update(id, fd);
       }
       return paymentMethodsService.update(id, rest);
@@ -174,13 +174,11 @@ export function PaymentMethodsTab() {
     const [moved] = reordered.splice(sourceIndex, 1);
     reordered.splice(destinationIndex, 0, moved);
 
-    // Optimistic update
     qc.setQueryData<PaymentMethod[]>(
       queryKeys.paymentMethods.all(user?.id ?? ""),
       reordered.map((method, order) => ({ ...method, order })),
     );
 
-    // Persist only items whose order changed
     reordered.forEach((m, i) => {
       if (m.order !== i) {
         paymentMethodsService.update(m.id, { order: i }).catch(() => {

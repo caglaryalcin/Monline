@@ -38,7 +38,6 @@ export function SubscriptionLogoSection({
 }: Props) {
   const { t } = useTranslation();
 
-  /* v8 ignore next */
   const logoImgSrc = logoPreview || logoUrl;
 
   return (
@@ -63,7 +62,6 @@ export function SubscriptionLogoSection({
                 <div className="max-h-64 overflow-y-auto p-2">
                   <div className="grid grid-cols-3 gap-2">
                     {logoResults.map((result) => {
-                      /* v8 ignore next */
                       const ringClass = logoUrl === result.source ? "ring-2 ring-primary" : "";
                       return (
                         <button

@@ -38,7 +38,6 @@ describe("StatisticsBreakdownCard", () => {
     expect(screen.getByText("By Category")).toBeInTheDocument();
     expect(screen.getByText("Netflix")).toBeInTheDocument();
     expect(screen.getByText("Spotify")).toBeInTheDocument();
-    // percentage: 15/25 = 60.0%, 10/25 = 40.0%
     expect(screen.getByText("60.0%")).toBeInTheDocument();
     expect(screen.getByText("40.0%")).toBeInTheDocument();
   });

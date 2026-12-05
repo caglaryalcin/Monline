@@ -36,7 +36,6 @@ describe("useLogoSearch", () => {
     const { result } = renderHook(() => useLogoSearch());
 
     act(() => result.current.setLogoSearch("tiny"));
-    // The search runs after a 350 ms debounce and finishes almost instantly.
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalled();
       expect(result.current.searching).toBe(false);
@@ -48,8 +47,6 @@ describe("useLogoSearch", () => {
   });
 
   it("uses the authenticated download when CORS blocks fetching a provider image", async () => {
-    // Response.blob() can use the global Blob constructor on newer Node versions.
-    // Keep Blob and File in the same realm so file parts preserve their bytes.
     vi.stubGlobal("Blob", NodeBlob);
     vi.stubGlobal("File", NodeFile);
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h48v48H0z"/></svg>';

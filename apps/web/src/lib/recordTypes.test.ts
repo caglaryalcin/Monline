@@ -32,7 +32,6 @@ describe("record type helpers", () => {
   it("builds a zero-padded month cache key, defaulting to today", () => {
     expect(currentMonthKey(new Date(2026, 7, 15))).toBe("2026-08");
     expect(currentMonthKey(new Date(2026, 11, 1))).toBe("2026-12");
-    // The default argument is what useSummaryData relies on.
     expect(currentMonthKey()).toMatch(/^\d{4}-\d{2}$/);
   });
 });

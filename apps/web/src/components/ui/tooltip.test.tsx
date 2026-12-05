@@ -38,7 +38,6 @@ describe("Tooltip primitives", () => {
         </Tooltip>
       </TooltipProvider>,
     );
-    // When open=false the tooltip must not show its content
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 

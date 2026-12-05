@@ -1,4 +1,3 @@
-// Administrators manage shared connections; accounts own switches and reminder schedules.
 const channelFields = {
   email: [],
   discord: ["discord_webhook_url"],
@@ -51,7 +50,6 @@ function channels(repository) {
     [...credentialFields, "reminders"],
     { reminders: [{ days: 3, hour: 8 }] },
   );
-  // Bind previously saved, single-language templates once, before the admin changes language.
   if (
     value.templates &&
     Object.keys(value.templates).length &&

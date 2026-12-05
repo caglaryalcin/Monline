@@ -65,7 +65,6 @@ vi.mock("@/lib/toast", () => ({
   toast: { success: mockToastSuccess, error: mockToastError },
 }));
 
-// Capture ConfirmDialog props for each render
 const capturedConfirmProps: Array<{
   open: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -136,8 +135,7 @@ describe("CategoriesTab", () => {
     render(<CategoriesTab />);
     fireEvent.click(screen.getByText("add"));
     const formButtons = screen.getAllByRole("button");
-    // form row: check button (0), cancel button (1)
-    fireEvent.click(formButtons[1]); // cancel / X button
+    fireEvent.click(formButtons[1]);
     expect(screen.getByText("add")).toBeInTheDocument();
   });
 
@@ -147,7 +145,7 @@ describe("CategoriesTab", () => {
     const input = screen.getByPlaceholderText("category_name_placeholder");
     fireEvent.change(input, { target: { value: "New Category" } });
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[0]); // check button
+    fireEvent.click(formButtons[0]);
     expect(mockMutate).toHaveBeenCalledWith("New Category");
   });
 
@@ -155,7 +153,7 @@ describe("CategoriesTab", () => {
     render(<CategoriesTab />);
     fireEvent.click(screen.getByText("add"));
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[0]); // check button with empty input
+    fireEvent.click(formButtons[0]);
     expect(mockMutate).not.toHaveBeenCalled();
   });
 
@@ -171,18 +169,16 @@ describe("CategoriesTab", () => {
   it("shows edit form when edit button clicked on category list item", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    // "add" button (0), edit button (1), delete button (2)
-    fireEvent.click(buttons[1]); // edit button
+    fireEvent.click(buttons[1]);
     expect(screen.getByDisplayValue("Streaming")).toBeInTheDocument();
   });
 
   it("calls mutate with update args when edit form submitted via Enter key", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // edit button
+    fireEvent.click(buttons[1]);
     const input = screen.getByDisplayValue("Streaming");
     fireEvent.change(input, { target: { value: "Updated" } });
-    // use Enter key to submit since the input has onKeyDown handler
     fireEvent.keyDown(screen.getByDisplayValue("Updated"), { key: "Enter" });
     expect(mockMutate).toHaveBeenCalledWith({ id: "c1", name: "Updated" });
   });
@@ -190,10 +186,9 @@ describe("CategoriesTab", () => {
   it("does not call mutate when edit name is empty", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // edit button
+    fireEvent.click(buttons[1]);
     const input = screen.getByDisplayValue("Streaming");
     fireEvent.change(input, { target: { value: "" } });
-    // press Enter to trigger submit
     fireEvent.keyDown(input, { key: "Enter" });
     expect(mockMutate).not.toHaveBeenCalled();
   });
@@ -201,28 +196,24 @@ describe("CategoriesTab", () => {
   it("cancels edit when cancel button clicked", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // edit button - shows CategoryFormRow
-    // CategoryFormRow input is now visible
+    fireEvent.click(buttons[1]);
     expect(screen.getByDisplayValue("Streaming")).toBeInTheDocument();
-    // buttons after edit: [add, check, cancel]
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[2]); // cancel/X button (index 2, after "add" button)
-    // CategoryFormRow should be gone, back to CategoryListItem
+    fireEvent.click(formButtons[2]);
     expect(screen.queryByDisplayValue("Streaming")).not.toBeInTheDocument();
   });
 
   it("opens confirm dialog when delete button clicked", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[2]); // delete button
+    fireEvent.click(buttons[2]);
     expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
   });
 
   it("calls mutate with delete id when confirm dialog confirmed", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[2]); // delete button
-    // Get the onConfirm from the most recent ConfirmDialog render
+    fireEvent.click(buttons[2]);
     const lastProps = capturedConfirmProps[capturedConfirmProps.length - 1];
     lastProps.onConfirm?.();
     expect(mockMutate).toHaveBeenCalledWith("c1");
@@ -231,22 +222,18 @@ describe("CategoriesTab", () => {
   it("closes confirm dialog via onOpenChange(false)", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[2]); // delete button -> pendingDeleteId set
+    fireEvent.click(buttons[2]);
     expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
-    // Call onOpenChange(false) inside act to trigger React state update
     const props = capturedConfirmProps[capturedConfirmProps.length - 1];
     act(() => {
       props.onOpenChange?.(false);
     });
-    // Dialog should disappear since pendingDeleteId is now null
     expect(screen.queryByTestId("confirm-dialog")).not.toBeInTheDocument();
   });
 
-  // --- mutation callback tests ---
 
   it("createMut onSuccess calls toast.success with success_create", () => {
     render(<CategoriesTab />);
-    // createMut is index 0
     act(() => {
       capturedMutOpts[0].onSuccess?.();
     });
@@ -255,7 +242,6 @@ describe("CategoriesTab", () => {
 
   it("createMut onSuccess hides add form", () => {
     render(<CategoriesTab />);
-    // open the add form first
     fireEvent.click(screen.getByText("add"));
     expect(screen.queryByText("add")).not.toBeInTheDocument();
     act(() => {
@@ -274,7 +260,6 @@ describe("CategoriesTab", () => {
 
   it("updateMut onSuccess calls toast.success with success_update", () => {
     render(<CategoriesTab />);
-    // updateMut is index 1
     act(() => {
       capturedMutOpts[1].onSuccess?.();
     });
@@ -283,9 +268,8 @@ describe("CategoriesTab", () => {
 
   it("updateMut onSuccess clears editingId", () => {
     render(<CategoriesTab />);
-    // open edit form
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // edit button
+    fireEvent.click(buttons[1]);
     expect(screen.getByDisplayValue("Streaming")).toBeInTheDocument();
     act(() => {
       capturedMutOpts[1].onSuccess?.();
@@ -303,7 +287,6 @@ describe("CategoriesTab", () => {
 
   it("deleteMut onSuccess calls toast.success with success_delete", () => {
     render(<CategoriesTab />);
-    // deleteMut is index 2
     act(() => {
       capturedMutOpts[2].onSuccess?.();
     });
@@ -318,7 +301,6 @@ describe("CategoriesTab", () => {
     expect(mockToastError).toHaveBeenCalledWith("error");
   });
 
-  // --- mutationFn tests ---
 
   it("createMut mutationFn calls categoriesService.create with user id and name", async () => {
     const { categoriesService } = await import("@/services/categories");
@@ -341,7 +323,6 @@ describe("CategoriesTab", () => {
     expect(vi.mocked(categoriesService.delete)).toHaveBeenCalledWith("c1");
   });
 
-  // --- queryFn test ---
 
   it("queryFn calls categoriesService.list with user id", async () => {
     const { categoriesService } = await import("@/services/categories");
@@ -350,7 +331,6 @@ describe("CategoriesTab", () => {
     expect(vi.mocked(categoriesService.list)).toHaveBeenCalledWith("u1");
   });
 
-  // --- user?.id ?? "" fallback branches ---
 
   it("renders without crashing when user.id is undefined (covers ?? '' fallback in queryKey)", () => {
     mockAuthUser = { id: undefined };
@@ -370,29 +350,25 @@ describe("CategoriesTab", () => {
     act(() => {
       capturedMutOpts[2].onSuccess?.();
     });
-    // Confirms callbacks run without throwing when user is null
     expect(mockToastSuccess).toHaveBeenCalledTimes(3);
   });
 
-  // --- ConfirmDialog branch: onOpenChange(true) is a no-op ---
 
   it("ConfirmDialog onOpenChange(true) does not clear pendingDeleteId", () => {
     render(<CategoriesTab />);
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[2]); // delete button → pendingDeleteId = "c1"
+    fireEvent.click(buttons[2]);
     expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
     const props = capturedConfirmProps[capturedConfirmProps.length - 1];
     act(() => {
       props.onOpenChange?.(true);
-    }); // true → if(!open) is false → no-op
-    expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument(); // still open
+    });
+    expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
   });
 
-  // --- ConfirmDialog onConfirm early-return when pendingDeleteId is null ---
 
   it("ConfirmDialog onConfirm does nothing when pendingDeleteId is null", () => {
     render(<CategoriesTab />);
-    // pendingDeleteId starts as null → onConfirm guard fires and returns
     const props = capturedConfirmProps[capturedConfirmProps.length - 1];
     props.onConfirm?.();
     expect(mockMutate).not.toHaveBeenCalled();

@@ -9,9 +9,6 @@ const {
 const domainPath = __dirname;
 const { calendarNextPayment } = require("./lib/calendar-move.js");
 const { formatLocalDate } = require("./lib/date-helpers.js");
-// ================================================================
-// ROUTE: Calendar iCal Feed
-// GET /api/calendar/ical?key=wk_xxx  (requires calendar:read permission)
 routerAdd("GET", "/api/calendar/ical", function (e) {
   var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
   var calendarUtils = require(domainPath + "/lib/pure/calendar-utils.js");
@@ -26,7 +23,6 @@ routerAdd("GET", "/api/calendar/ical", function (e) {
     });
   }
 
-  // Resolve via the new multi-key system (inlined - Node.js scoping)
   if (!userId) {
     try {
       var keyHash = security.sha256(rawKey);
@@ -62,7 +58,6 @@ routerAdd("GET", "/api/calendar/ical", function (e) {
     } catch (_) {}
   }
 
-  // Legacy fallback: support the old single api_key field on users
   if (!userId) {
     try {
       var legacyUsers = repository.findRecordsByFilter(
@@ -94,7 +89,6 @@ routerAdd("GET", "/api/calendar/ical", function (e) {
     },
   );
 
-  // Build iCalendar output
   let ical = "BEGIN:VCALENDAR\r\n";
   ical += "VERSION:2.0\r\n";
   ical += "PRODID:-//Monline//Subscription Tracker//EN\r\n";
@@ -126,9 +120,6 @@ routerAdd("GET", "/api/calendar/ical", function (e) {
   return e.string(200, ical);
 });
 
-// ================================================================
-// ROUTE: Calendar Monthly Data
-// ================================================================
 routerAdd("GET", "/api/calendar/data", (e) => {
   const calendarUtils = require(domainPath + "/lib/pure/calendar-utils.js");
   if (!e.auth) throw new ForbiddenError("Authentication required");
@@ -138,7 +129,6 @@ routerAdd("GET", "/api/calendar/data", (e) => {
   const year =
     parseInt(e.request.url.query().get("year")) || new Date().getFullYear();
 
-  // Calculate date range for the month
   const range = calendarUtils.buildMonthRange(month, year);
   const subs = repository.findRecordsByFilter(
     "subscriptions",

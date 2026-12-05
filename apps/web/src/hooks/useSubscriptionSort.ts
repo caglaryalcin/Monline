@@ -30,8 +30,6 @@ export function useSubscriptionSort() {
     onError: () => toast.error(t("error_saving")),
   });
 
-  // Display the acknowledged account preference. While saving, the menu is
-  // disabled so rapid changes cannot overwrite one another out of order.
   return {
     sort,
     sortDir,

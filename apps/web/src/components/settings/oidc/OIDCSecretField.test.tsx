@@ -58,7 +58,7 @@ describe("OIDCSecretField", () => {
     const input = container.querySelector('input[type="password"]') as HTMLInputElement;
 
     await userEvent.click(input);
-    await userEvent.tab(); // Blur the input
+    await userEvent.tab();
     expect(defaultProps.onSave).toHaveBeenCalledWith("newsecret");
   });
 
@@ -67,7 +67,7 @@ describe("OIDCSecretField", () => {
     const input = container.querySelector('input[type="password"]') as HTMLInputElement;
 
     await userEvent.click(input);
-    await userEvent.tab(); // Blur the input
+    await userEvent.tab();
     expect(defaultProps.onSave).not.toHaveBeenCalled();
   });
 

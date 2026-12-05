@@ -78,7 +78,6 @@ describe("CurrencyListItem", () => {
         onSetMain={vi.fn()}
       />,
     );
-    // Only code and symbol should be rendered, not an extra name span
     expect(screen.queryByText("Dollar")).not.toBeInTheDocument();
   });
 
@@ -92,10 +91,8 @@ describe("CurrencyListItem", () => {
         onSetMain={vi.fn()}
       />,
     );
-    // Main currency does not render edit/delete buttons
     const buttons = screen.queryAllByRole("button");
-    // The star button should be present but not edit/delete
-    expect(buttons).toHaveLength(1); // only the star button
+    expect(buttons).toHaveLength(1);
   });
 
   it("calls onEdit when edit button clicked for non-main currency", () => {
@@ -109,7 +106,7 @@ describe("CurrencyListItem", () => {
       />,
     );
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // edit button (after star button)
+    fireEvent.click(buttons[1]);
     expect(onEdit).toHaveBeenCalled();
   });
 
@@ -124,7 +121,7 @@ describe("CurrencyListItem", () => {
       />,
     );
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[2]); // delete button
+    fireEvent.click(buttons[2]);
     expect(onDelete).toHaveBeenCalled();
   });
 });

@@ -28,7 +28,6 @@ export function ApiKeyRevealDialog({
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    /* v8 ignore next -- copy button only renders when dialog is open (created !== null) */
     if (!created) return;
 
     await navigator.clipboard.writeText(created.key);

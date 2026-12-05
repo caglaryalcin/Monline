@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import { ErrorBoundary } from "./ErrorBoundary";
 
-// A component that throws when shouldThrow is true
 function Bomb({ shouldThrow }: { shouldThrow?: boolean }) {
   if (shouldThrow) throw new Error("Test explosion");
   return <p>All good</p>;
@@ -54,8 +53,6 @@ describe("ErrorBoundary", () => {
     );
     expect(screen.getByText("Something went wrong")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    // After reset, boundary re-renders children - Bomb still throws, so error UI re-appears.
-    // The important thing is the reset method was invoked without crashing.
     expect(screen.getByText("Something went wrong")).toBeInTheDocument();
   });
 });

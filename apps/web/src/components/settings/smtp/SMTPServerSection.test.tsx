@@ -70,6 +70,6 @@ describe("SMTPServerSection", () => {
     const switchBtn = screen.getByRole("switch");
     await userEvent.click(switchBtn);
 
-    expect(setField).toHaveBeenCalledWith("tls", false); // toggled off
+    expect(setField).toHaveBeenCalledWith("tls", false);
   });
 });

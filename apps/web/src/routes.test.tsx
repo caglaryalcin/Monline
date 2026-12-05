@@ -67,7 +67,6 @@ const makeContext = (
   auth: { user: null, isLoading: false, isAdmin: false, ...overrides },
 });
 
-// ─── Router instantiation ──────────────────────────────────────────────────────
 
 describe("createAppRouter", () => {
   it("creates a router instance", () => {
@@ -78,7 +77,6 @@ describe("createAppRouter", () => {
   });
 });
 
-// ─── settingsRoute.validateSearch ─────────────────────────────────────────────
 
 describe("settingsRoute.validateSearch", () => {
   it("returns tab when search.tab is a string", () => {
@@ -103,7 +101,6 @@ describe("settingsRoute.validateSearch", () => {
   });
 });
 
-// ─── Route component rendering ─────────────────────────────────────────────────
 
 describe("route component rendering", () => {
   it("renders the router with RouterProvider and covers root route component", async () => {
@@ -111,7 +108,6 @@ describe("route component rendering", () => {
     const router = createAppRouter(makeContext({ user: null, isLoading: false }));
     await router.load();
     const { container } = render(<RouterProvider router={router} />);
-    // Root route component (line 72) renders AppTheme + Outlet + Toaster
     expect(container).toBeInTheDocument();
   });
 
@@ -177,7 +173,6 @@ describe("route component rendering", () => {
     expect(screen.getByText("password-reset")).toBeInTheDocument();
   });
 
-  // Line 20: lazy import of TotpPage
   it("renders totp page via router (covers TotpPage lazy import - line 20)", async () => {
     window.history.pushState({}, "", "/totp");
     const router = createAppRouter(makeContext({ user: null }));
@@ -196,7 +191,6 @@ describe("route component rendering", () => {
     expect(screen.getByText("oidc-callback")).toBeInTheDocument();
   });
 
-  // Line 23: lazy import of PasswordResetPage (explicit extra coverage)
   it("renders register page via router (covers RegisterPage lazy import)", async () => {
     window.history.pushState({}, "", "/register");
     const router = createAppRouter(makeContext({ user: null }));
@@ -207,7 +201,6 @@ describe("route component rendering", () => {
   });
 });
 
-// ─── Navigation / beforeLoad guards ───────────────────────────────────────────
 
 describe("route navigation guards", () => {
   const originalPath = window.location.pathname;

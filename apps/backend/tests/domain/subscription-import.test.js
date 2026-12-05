@@ -11,7 +11,6 @@ describe("src/domain/lib/pure/subscription-import.js", () => {
     expect(subscriptionImport.detectWallosFormat({ name: "Netflix" })).toBe(
       false,
     );
-    // covers `subscription || {}` fallback on lines 2-3
     expect(subscriptionImport.detectWallosFormat(null)).toBe(false);
   });
 
@@ -57,7 +56,6 @@ describe("src/domain/lib/pure/subscription-import.js", () => {
       symbol: "",
       price: 0,
     });
-    // covers `priceValue || "0"` (line 38) and `parseFloat("0") || 0` (line 45)
     expect(subscriptionImport.parseWallosPrice(null)).toEqual({
       symbol: "",
       price: 0,

@@ -5,8 +5,6 @@ import type { Subscription } from "@/types";
 type Match = { service: string; source: "catalog" | "account" | "provider"; possible: boolean };
 type AccountSubscription = Pick<Subscription, "name" | "url" | "record_type">;
 
-// Superchat is retained in the bank statement, but does not create a recurring
-// subscription or a subscription-backed calendar payment.
 export function isStatementOnlyTransaction(row: {
   merchant?: string;
   subscription_service?: string;
@@ -30,8 +28,6 @@ function phrase(text: string, value: string) {
   return ` ${text} `.includes(` ${value} `);
 }
 
-// Merchant descriptors are hints, never proof of a recurring contract. Broad
-// marketplaces/processors are intentionally absent from the recognized list.
 const SERVICES: [string, RegExp][] = [
   ["Netflix", /\bnetflix(?:com)?\b/],
   ["Spotify", /\bspotify\b/],
@@ -84,8 +80,6 @@ const SERVICES: [string, RegExp][] = [
   ["LinkedIn Premium", /\blinkedin\s*premium\b/],
 ];
 
-// These billing descriptors can also represent one-off purchases or usage.
-// They stay unselected until the user confirms that they are subscriptions.
 const PROVIDERS: [string, RegExp][] = [
   ["Apple", /\bapple\s*com\s*bill\b|\bitunes(?:\s*com\s*bill)?\b/],
   ["Google Play", /\bgoogle\s*(?:play|services)\b/],
@@ -164,7 +158,6 @@ function accountAliases(subscription: AccountSubscription) {
         );
       }
     } catch {
-      /* A malformed optional URL must not prevent statement extraction. */
     }
   }
   return aliases.filter((alias) => alias.length >= 4 && !GENERIC_NAMES.has(alias));
@@ -185,7 +178,6 @@ export function createSubscriptionMatcher(subscriptions: AccountSubscription[]) 
     const service = SERVICES.find(([, pattern]) => pattern.test(text));
     if (service) return { service: service[0], source: "catalog", possible: false };
     const provider = PROVIDERS.find(([, pattern]) => pattern.test(text));
-    // Do not let a generic account name make Apple/Google/other store purchases certain.
     if (provider) return { service: provider[0], source: "provider", possible: true };
     const account = accounts.find(({ aliases }) => aliases.some((alias) => phrase(text, alias)));
     if (account) return { service: account.subscription.name, source: "account", possible: true };

@@ -11,8 +11,6 @@ function extractImageUrlsFromPage(html, limit) {
   const srcRegex = /\bsrc=["']([^"']+)["']/i;
   const classRegex = /\bclass=["']([^"']+)["']/i;
 
-  // Hosts are compared on the parsed hostname, never as substrings: a query
-  // string or path can contain a trusted host name while pointing elsewhere.
   const isBlockedSource = function (parsed, lower) {
     if (lower.includes("favicon")) return true;
     if (lower.includes("brave-logo")) return true;
@@ -70,7 +68,6 @@ function extractImageUrlsFromPage(html, limit) {
       (classRegex.exec(tag) && classRegex.exec(tag)[1]) ||
       ""
     ).toLowerCase();
-    /* v8 ignore next -- srcMatch[1] capture group requires [^"']+ so is never empty */
     let src = srcMatch[1] || "";
     if (!src || shouldSkipUrl(src, className)) continue;
     if (src.startsWith("//")) src = "https:" + src;
@@ -88,9 +85,7 @@ function extractImageUrlsFromPage(html, limit) {
         (match = pattern.exec(html)) !== null &&
         imageUrls.length < limit
       ) {
-        /* v8 ignore next -- match[0] is always truthy when exec() returns non-null */
         const url = String(match[0] || "").replace(/&amp;/g, "&");
-        /* v8 ignore next -- url can never be empty here */
         if (!url) continue;
         const parsed = urlHost.parseHttpUrl(url);
         if (!parsed) continue;

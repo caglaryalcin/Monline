@@ -37,7 +37,6 @@ describe("SMTPAuthSection", () => {
     expect(screen.getByText("smtp_username")).toBeInTheDocument();
     expect(screen.getByText("smtp_password")).toBeInTheDocument();
 
-    // placeholder should be password when no existing password
     const pwdInput = screen.getByPlaceholderText("password");
     expect(pwdInput).toBeInTheDocument();
   });
@@ -56,7 +55,6 @@ describe("SMTPAuthSection", () => {
     await userEvent.clear(usernameInput);
     await userEvent.type(usernameInput, "newuser");
 
-    // clear calls it, type calls it for each char. Let's just check if it was called with "newuser"
     expect(setField).toHaveBeenCalledWith("username", expect.any(String));
   });
 

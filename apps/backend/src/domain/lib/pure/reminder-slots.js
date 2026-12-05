@@ -1,17 +1,3 @@
-/**
- * Normalises the `reminders` field stored in notifications_config.
- *
- * Accepts:
- *   - a JSON string  → parsed, then treated as below
- *   - a plain Array  → used directly
- *   - an array-like object (has numeric .length) → iterated
- *   - anything else  → returns the default fallback
- *
- * Each slot must have finite numeric `days` and `hour` values;
- * invalid slots are silently dropped.
- *
- * Always returns at least [{days:3, hour:8}].
- */
 function normalizeReminderSlots(raw) {
   const fallback = [
     {

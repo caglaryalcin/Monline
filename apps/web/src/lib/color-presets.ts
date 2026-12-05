@@ -5,13 +5,9 @@ export interface ColorPreset {
   id: string;
   label: string;
   hex: string;
-  /** HSL values for --primary in light mode */
   light: string;
-  /** HSL values for --primary in dark mode */
   dark: string;
-  /** Whether the primary-foreground should be dark (for bright colors like amber) */
   darkFg?: boolean;
-  /** A complete dark palette, in addition to the accent color. */
   darkSurfaces?: Partial<Record<
     | "background" | "foreground" | "card" | "card-foreground"
     | "popover" | "popover-foreground" | "secondary" | "secondary-foreground"
@@ -48,7 +44,7 @@ export const COLOR_PRESETS: ColorPreset[] = [
     dark: "41.052632 73.643411% 74.705882%",
     darkFg: true,
     darkSurfaces: {
-      background: "218.181818 20% 10.784314%", // #161a21
+      background: "218.181818 20% 10.784314%",
       foreground: "40 45% 92.156863%",
       card: "220 20% 14.705882%",
       "card-foreground": "var(--foreground)",
@@ -66,17 +62,14 @@ export const COLOR_PRESETS: ColorPreset[] = [
       "amount-marker-foreground": "var(--background)",
     },
   },
-  // Blues
   { id: "navy", label: "Navy", hex: "#1d4ed8", light: "224 72% 46%", dark: "224 72% 56%" },
   { id: "blue", label: "Blue", hex: "#3b82f6", light: "217 91% 58%", dark: "217 91% 64%" },
   { id: "sky", label: "Sky", hex: "#0ea5e9", light: "199 89% 48%", dark: "199 89% 56%" },
   { id: "teal", label: "Teal", hex: "#14b8a6", light: "173 80% 38%", dark: "173 76% 46%" },
-  // Purples
   { id: "indigo", label: "Indigo", hex: "#6366f1", light: "244 75% 59%", dark: "244 80% 66%" },
   { id: "violet", label: "Violet", hex: "#8b5cf6", light: "262 83% 58%", dark: "262 85% 66%" },
   { id: "lavender", label: "Lavender", hex: "#c084fc", light: "280 87% 72%", dark: "280 87% 76%" },
   { id: "fuchsia", label: "Fuchsia", hex: "#d946ef", light: "292 84% 61%", dark: "292 86% 67%" },
-  // Pinks & reds
   { id: "pink", label: "Pink", hex: "#ec4899", light: "330 81% 58%", dark: "330 81% 65%" },
   { id: "rose", label: "Rose", hex: "#f43f5e", light: "347 77% 60%", dark: "347 80% 66%" },
   { id: "red", label: "Red", hex: "#ef4444", light: "0 84% 60%", dark: "0 84% 66%" },
@@ -88,7 +81,6 @@ export const COLOR_PRESETS: ColorPreset[] = [
     dark: "20 96% 64%",
     darkFg: true,
   },
-  // Warm
   {
     id: "orange",
     label: "Orange",
@@ -121,7 +113,6 @@ export const COLOR_PRESETS: ColorPreset[] = [
     dark: "43 89% 50%",
     darkFg: true,
   },
-  // Greens
   {
     id: "lime",
     label: "Lime",
@@ -133,7 +124,6 @@ export const COLOR_PRESETS: ColorPreset[] = [
   { id: "green", label: "Green", hex: "#22c55e", light: "142 71% 40%", dark: "142 70% 48%" },
   { id: "forest", label: "Forest", hex: "#15803d", light: "143 69% 30%", dark: "143 69% 42%" },
   { id: "emerald", label: "Emerald", hex: "#10b981", light: "160 84% 36%", dark: "160 84% 44%" },
-  // Neutrals & earthy
   { id: "slate", label: "Slate", hex: "#64748b", light: "215 25% 47%", dark: "215 25% 58%" },
   { id: "copper", label: "Copper", hex: "#b45309", light: "28 73% 37%", dark: "28 73% 48%" },
   { id: "sage", label: "Sage", hex: "#6b8f71", light: "128 14% 48%", dark: "128 14% 58%" },
@@ -145,7 +135,6 @@ import { LS_KEYS } from "@/lib/constants";
 const LS_KEY = LS_KEYS.COLOR_THEME;
 
 export function getPreset(id: string | undefined): ColorPreset {
-  // Preserve existing saved selections under the renamed preset.
   const canonicalId = id === "coffer" ? "citrus" : id;
   return (
     COLOR_PRESETS.find((p) => p.id === canonicalId) ??
@@ -154,14 +143,12 @@ export function getPreset(id: string | undefined): ColorPreset {
 }
 
 export function saveColorToStorage(id: string) {
-  // Persist only a known preset id, never the raw value from the user record.
   const canonicalId = id === "coffer" ? "citrus" : id;
   const preset = COLOR_PRESETS.find((p) => p.id === canonicalId);
   if (preset) {
     try {
       localStorage.setItem(LS_KEY, preset.id);
     } catch {
-      /* Theme still works without storage. */
     }
   }
 }

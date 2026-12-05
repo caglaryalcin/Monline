@@ -17,7 +17,6 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: useAuthMock,
 }));
 
-// Capture IconPicker props so tests can trigger onFileChange / onClear
 type IconPickerProps = {
   currentSrc: string | null;
   hasUploadedIcon: boolean;
@@ -137,7 +136,6 @@ vi.mock("@/components/ui/confirm-dialog", () => ({
   },
 }));
 
-// Spy on URL.revokeObjectURL so we can assert it is called when an existing preview is cleared
 const mockRevokeObjectURL = vi.fn();
 Object.defineProperty(globalThis.URL, "revokeObjectURL", {
   value: mockRevokeObjectURL,
@@ -211,10 +209,8 @@ describe("PaymentMethodsTab", () => {
   it("cancels adding when cancel button clicked in form", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
-    // buttons in add form: [check, cancel] (add button is hidden)
     const formButtons = screen.getAllByRole("button");
-    // Find X/cancel button - it's the second icon button in the add form
-    fireEvent.click(formButtons[1]); // cancel button
+    fireEvent.click(formButtons[1]);
     expect(screen.getByText("add")).toBeInTheDocument();
   });
 
@@ -234,7 +230,7 @@ describe("PaymentMethodsTab", () => {
     const input = screen.getByPlaceholderText("payment_method_name_placeholder");
     fireEvent.change(input, { target: { value: "Mastercard" } });
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[0]); // check button
+    fireEvent.click(formButtons[0]);
     expect(mockMutate).toHaveBeenCalled();
     expect((mockMutate.mock.calls[0][0] as { name: string; file: null }).name).toBe("Mastercard");
   });
@@ -243,22 +239,21 @@ describe("PaymentMethodsTab", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[0]); // check button with empty input
+    fireEvent.click(formButtons[0]);
     expect(mockMutate).not.toHaveBeenCalled();
   });
 
   it("shows edit form when edit button clicked on method list item", () => {
     render(<PaymentMethodsTab />);
-    // buttons: [add, edit, delete]
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
     expect(screen.getByDisplayValue("Visa")).toBeInTheDocument();
   });
 
   it("calls mutate with update args when edit submitted via Enter", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
     const input = screen.getByDisplayValue("Visa");
     fireEvent.change(input, { target: { value: "Mastercard" } });
     fireEvent.keyDown(screen.getByDisplayValue("Mastercard"), { key: "Enter" });
@@ -268,12 +263,11 @@ describe("PaymentMethodsTab", () => {
   it("calls mutate with update args when edit check button clicked", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
     const input = screen.getByDisplayValue("Visa");
     fireEvent.change(input, { target: { value: "Amex" } });
-    // after edit: [add, check, cancel, icon-picker-upload]
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[1]); // check button in edit form
+    fireEvent.click(formButtons[1]);
     expect(mockMutate).toHaveBeenCalled();
     const callArg = mockMutate.mock.calls[0][0] as { id: string; data: { name: string } };
     expect(callArg.id).toBe("pm1");
@@ -283,7 +277,7 @@ describe("PaymentMethodsTab", () => {
   it("does not call mutate when edit name is empty", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
     const input = screen.getByDisplayValue("Visa");
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -293,26 +287,24 @@ describe("PaymentMethodsTab", () => {
   it("cancels edit when cancel button clicked", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
     expect(screen.getByDisplayValue("Visa")).toBeInTheDocument();
-    // after edit: buttons = [add, check, cancel, ...]
     const formButtons = screen.getAllByRole("button");
-    // find cancel button - it's after check button in the edit row
-    fireEvent.click(formButtons[2]); // cancel button (add, check, cancel)
+    fireEvent.click(formButtons[2]);
     expect(screen.queryByDisplayValue("Visa")).not.toBeInTheDocument();
   });
 
   it("opens confirm dialog when delete button clicked", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "delete" })); // delete button (add, edit, delete)
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
     expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
   });
 
   it("calls mutate with delete id when confirm dialog confirmed", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "delete" })); // delete button
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
     const props = capturedConfirmProps[capturedConfirmProps.length - 1];
     props.onConfirm?.();
     expect(mockMutate).toHaveBeenCalledWith("pm1");
@@ -321,7 +313,7 @@ describe("PaymentMethodsTab", () => {
   it("closes confirm dialog via onOpenChange(false)", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "delete" })); // delete button
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
     expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
     const props = capturedConfirmProps[capturedConfirmProps.length - 1];
     act(() => {
@@ -330,23 +322,19 @@ describe("PaymentMethodsTab", () => {
     expect(screen.queryByTestId("confirm-dialog")).not.toBeInTheDocument();
   });
 
-  // --- Mutation callback tests ---
 
   it("createMut onSuccess: calls toast.success and resets add form", async () => {
     const { toast } = await import("@/lib/toast");
     render(<PaymentMethodsTab />);
-    // Open add form
     fireEvent.click(screen.getByText("add"));
     expect(screen.getByPlaceholderText("payment_method_name_placeholder")).toBeInTheDocument();
 
-    // capturedMutOpts[0] is createMut
     const createOpts = capturedMutOpts[0];
     act(() => {
       createOpts.onSuccess?.();
     });
 
     expect(toast.success).toHaveBeenCalledWith("success_create");
-    // Add form should be gone, add button back
     expect(
       screen.queryByPlaceholderText("payment_method_name_placeholder"),
     ).not.toBeInTheDocument();
@@ -366,19 +354,16 @@ describe("PaymentMethodsTab", () => {
   it("updateMut onSuccess: calls toast.success and clears editing state", async () => {
     const { toast } = await import("@/lib/toast");
     render(<PaymentMethodsTab />);
-    // Open edit form
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
     expect(screen.getByDisplayValue("Visa")).toBeInTheDocument();
 
-    // capturedMutOpts[1] is updateMut
     const updateOpts = capturedMutOpts[1];
     act(() => {
       updateOpts.onSuccess?.();
     });
 
     expect(toast.success).toHaveBeenCalledWith("success_update");
-    // Edit form should be gone
     expect(screen.queryByDisplayValue("Visa")).not.toBeInTheDocument();
     expect(screen.getByText("Visa")).toBeInTheDocument();
   });
@@ -396,7 +381,6 @@ describe("PaymentMethodsTab", () => {
   it("deleteMut onSuccess: calls toast.success", async () => {
     const { toast } = await import("@/lib/toast");
     render(<PaymentMethodsTab />);
-    // capturedMutOpts[2] is deleteMut
     const deleteOpts = capturedMutOpts[2];
     act(() => {
       deleteOpts.onSuccess?.();
@@ -433,17 +417,14 @@ describe("PaymentMethodsTab", () => {
     expect(mockInvalidateQueries).toHaveBeenCalledTimes(3);
   });
 
-  // --- Icon upload / clear in add form ---
 
   it("add form: uploading icon sets file and preview via IconPicker onFileChange", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
 
-    // The first icon picker rendered is for the add form
     const uploadButtons = screen.getAllByTestId("icon-picker-upload");
     fireEvent.click(uploadButtons[0]);
 
-    // After upload, hasUploadedIcon should be true → clear button appears
     expect(screen.getByTestId("icon-picker-clear")).toBeInTheDocument();
   });
 
@@ -451,12 +432,10 @@ describe("PaymentMethodsTab", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
 
-    // Upload first
     const uploadButton = screen.getByTestId("icon-picker-upload");
     fireEvent.click(uploadButton);
     expect(screen.getByTestId("icon-picker-clear")).toBeInTheDocument();
 
-    // Clear
     fireEvent.click(screen.getByTestId("icon-picker-clear"));
     expect(screen.queryByTestId("icon-picker-clear")).not.toBeInTheDocument();
   });
@@ -468,10 +447,8 @@ describe("PaymentMethodsTab", () => {
     const input = screen.getByPlaceholderText("payment_method_name_placeholder");
     fireEvent.change(input, { target: { value: "PayPal" } });
 
-    // Upload an icon
     fireEvent.click(screen.getByTestId("icon-picker-upload"));
 
-    // Submit
     fireEvent.keyDown(input, { key: "Enter" });
     expect(mockMutate).toHaveBeenCalled();
     const callArg = mockMutate.mock.calls[0][0] as { name: string; file: File | null };
@@ -479,18 +456,15 @@ describe("PaymentMethodsTab", () => {
     expect(callArg.file).toBeInstanceOf(File);
   });
 
-  // --- Icon upload / clear in edit form ---
 
   it("edit form: uploading icon via IconPicker updates editIconFile", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // Find the icon picker upload button inside the edit form
     const uploadButton = screen.getByTestId("icon-picker-upload");
     fireEvent.click(uploadButton);
 
-    // hasUploadedIcon should now be true → clear button visible
     expect(screen.getByTestId("icon-picker-clear")).toBeInTheDocument();
   });
 
@@ -501,14 +475,12 @@ describe("PaymentMethodsTab", () => {
     };
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // method has icon, so hasUploadedIcon is true initially - clear button visible
     expect(screen.getByTestId("icon-picker-clear")).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("icon-picker-clear"));
 
-    // After clearing, editClearIcon=true, hasUploadedIcon becomes false
     expect(screen.queryByTestId("icon-picker-clear")).not.toBeInTheDocument();
   });
 
@@ -519,12 +491,10 @@ describe("PaymentMethodsTab", () => {
     };
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // Clear the icon
     fireEvent.click(screen.getByTestId("icon-picker-clear"));
 
-    // Submit
     const editInput = screen.getByDisplayValue("Visa");
     fireEvent.keyDown(editInput, { key: "Enter" });
 
@@ -541,9 +511,8 @@ describe("PaymentMethodsTab", () => {
   it("edit form: mutate receives _file when icon uploaded before submit", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // Upload icon
     fireEvent.click(screen.getByTestId("icon-picker-upload"));
 
     const editInput = screen.getByDisplayValue("Visa");
@@ -562,24 +531,21 @@ describe("PaymentMethodsTab", () => {
     mockIconUrl.mockReturnValue("https://cdn.example.com/visa.png");
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button (no preview uploaded)
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // Without an upload, editIconPreview is null → currentSrc = iconUrl(method)
     const lastProps = capturedIconPickerProps[capturedIconPickerProps.length - 1];
     expect(lastProps.currentSrc).toBe("https://cdn.example.com/visa.png");
   });
 
   it("edit form: hasUploadedIcon is false when method has no icon and editClearIcon is false", () => {
-    // method.icon="" (falsy), editIconFile=null, editClearIcon=false → hasUploadedIcon=false
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
     const lastProps = capturedIconPickerProps[capturedIconPickerProps.length - 1];
     expect(lastProps.hasUploadedIcon).toBe(false);
   });
 
-  // --- updateMut mutationFn: line 103 if (_file || _clearIcon) branch ---
 
   it("updateMut mutationFn: uses FormData when _file is provided (line 103 true branch via _file)", async () => {
     render(<PaymentMethodsTab />);
@@ -604,7 +570,6 @@ describe("PaymentMethodsTab", () => {
     await capturedMutOpts[1].mutationFn?.(payload);
     expect(mockPaymentMethodsUpdate).toHaveBeenCalledWith("pm1", expect.any(FormData));
     const fd = mockPaymentMethodsUpdate.mock.calls[0][1] as FormData;
-    // Monline uses "field-" to delete a file
     expect(fd.get("icon-")).toBe("icon");
   });
 
@@ -625,14 +590,12 @@ describe("PaymentMethodsTab", () => {
       data: { name: "Amex", _file: null, _clearIcon: true },
     };
     await capturedMutOpts[1].mutationFn?.(payload);
-    // _clearIcon is truthy → FormData branch taken
     expect(mockPaymentMethodsUpdate).toHaveBeenCalledWith("pm1", expect.any(FormData));
   });
 
   it("updateMut mutationFn: FormData skips undefined values in Object.entries loop", async () => {
     render(<PaymentMethodsTab />);
     const fakeFile = new File(["img"], "icon.png", { type: "image/png" });
-    // Include an undefined field to ensure the `if (v !== undefined)` guard fires
     const payload = {
       id: "pm1",
       data: { name: "Visa", order: undefined, _file: fakeFile, _clearIcon: false },
@@ -640,11 +603,9 @@ describe("PaymentMethodsTab", () => {
     await capturedMutOpts[1].mutationFn?.(payload);
     const fd = mockPaymentMethodsUpdate.mock.calls[0][1] as FormData;
     expect(fd.get("name")).toBe("Visa");
-    // "order" was undefined so it should NOT be in FormData
     expect(fd.get("order")).toBeNull();
   });
 
-  // --- createMut mutationFn: line 78 if (data.file) fd.append("icon", data.file) ---
 
   it("createMut mutationFn: appends icon to FormData when file is provided (line 78 true branch)", async () => {
     render(<PaymentMethodsTab />);
@@ -668,36 +629,29 @@ describe("PaymentMethodsTab", () => {
     expect(fd.get("name")).toBe("Cash");
   });
 
-  // --- line 340: if (editIconPreview) URL.revokeObjectURL in edit onFileChange ---
 
   it("edit form onFileChange: revokes existing editIconPreview before setting new one (line 340)", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // First upload sets editIconPreview to "blob:fake-url"
     const uploadBtn = screen.getByTestId("icon-picker-upload");
     fireEvent.click(uploadBtn);
 
-    // Second upload - editIconPreview is now "blob:fake-url" (truthy), so revoke fires
     fireEvent.click(uploadBtn);
 
-    // URL.revokeObjectURL should have been called with the previous preview URL
     expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:fake-url");
   });
 
-  // --- line 347: if (editIconPreview) URL.revokeObjectURL in edit onClear ---
 
   it("edit form onClear: revokes existing editIconPreview when clearing after upload (line 347)", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // Upload an icon so editIconPreview = "blob:fake-url"
     const uploadBtn = screen.getByTestId("icon-picker-upload");
     fireEvent.click(uploadBtn);
 
-    // Clear - editIconPreview is "blob:fake-url" (truthy) → revoke fires
     const clearBtn = screen.getByTestId("icon-picker-clear");
     fireEvent.click(clearBtn);
 
@@ -705,36 +659,29 @@ describe("PaymentMethodsTab", () => {
   });
 
   it("edit form onClear: does NOT revoke when editIconPreview is null (line 347 false branch)", () => {
-    // method has icon but no local preview uploaded - editIconPreview is null
     mockUseQueryData = {
       data: [{ id: "pm1", name: "Visa", icon: "visa.png", user: "u1", order: 0 }],
       isLoading: false,
     };
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // editIconPreview is null at this point (we haven't uploaded anything)
-    // The clear button is visible because method.icon is truthy
     const clearBtn = screen.getByTestId("icon-picker-clear");
     fireEvent.click(clearBtn);
 
-    // revokeObjectURL should NOT be called (editIconPreview was null)
     expect(mockRevokeObjectURL).not.toHaveBeenCalled();
   });
 
-  // --- line 125: resetAddForm URL.revokeObjectURL (newIconPreview) ---
 
   it("resetAddForm revokes newIconPreview when it is set (line 57 true branch)", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
 
-    // Upload an icon in the add form → newIconPreview = "blob:fake-url"
     fireEvent.click(screen.getByTestId("icon-picker-upload"));
 
-    // Now cancel the add form → resetAddForm() → revoke
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[1]); // cancel button
+    fireEvent.click(formButtons[1]);
 
     expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:fake-url");
   });
@@ -743,26 +690,22 @@ describe("PaymentMethodsTab", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
 
-    // No upload - newIconPreview is null
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[1]); // cancel button
+    fireEvent.click(formButtons[1]);
 
     expect(mockRevokeObjectURL).not.toHaveBeenCalled();
   });
 
-  // --- resetEditState URL.revokeObjectURL ---
 
   it("resetEditState revokes editIconPreview when it is set (cancel after upload)", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // Upload an icon
     fireEvent.click(screen.getByTestId("icon-picker-upload"));
 
-    // Cancel edit → resetEditState() → revoke
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[2]); // cancel button
+    fireEvent.click(formButtons[2]);
 
     expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:fake-url");
   });
@@ -770,40 +713,33 @@ describe("PaymentMethodsTab", () => {
   it("resetEditState does NOT revoke when editIconPreview is null (cancel without upload)", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "edit" })); // edit button
+    fireEvent.click(screen.getByRole("button", { name: "edit" }));
 
-    // No upload - editIconPreview is null
     const formButtons = screen.getAllByRole("button");
-    fireEvent.click(formButtons[2]); // cancel button
+    fireEvent.click(formButtons[2]);
 
     expect(mockRevokeObjectURL).not.toHaveBeenCalled();
   });
 
-  // --- add form onFileChange: if (newIconPreview) URL.revokeObjectURL (line 242) ---
 
   it("add form onFileChange: revokes existing newIconPreview before setting new one (line 242)", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
 
-    // First upload sets newIconPreview = "blob:fake-url"
     fireEvent.click(screen.getByTestId("icon-picker-upload"));
 
-    // Second upload - newIconPreview is "blob:fake-url" → revoke fires
     fireEvent.click(screen.getByTestId("icon-picker-upload"));
 
     expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:fake-url");
   });
 
-  // --- add form onClear: if (newIconPreview) URL.revokeObjectURL (line 247) ---
 
   it("add form onClear: revokes newIconPreview when set (line 247 true branch)", () => {
     render(<PaymentMethodsTab />);
     fireEvent.click(screen.getByText("add"));
 
-    // Upload → newIconPreview = "blob:fake-url"
     fireEvent.click(screen.getByTestId("icon-picker-upload"));
 
-    // Clear → revoke fires
     fireEvent.click(screen.getByTestId("icon-picker-clear"));
 
     expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:fake-url");
@@ -821,7 +757,6 @@ describe("PaymentMethodsTab", () => {
     expect(mockRevokeObjectURL).not.toHaveBeenCalled();
   });
 
-  // --- Drag-and-drop: handleDragEnd ---
 
   it("handleDragEnd: no-ops when destination is null", () => {
     render(<PaymentMethodsTab />);
@@ -873,7 +808,6 @@ describe("PaymentMethodsTab", () => {
     await act(async () => {
       dragPaymentMethod({ source: { index: 0 }, destination: { index: 1 } });
     });
-    // Both items' order values differ from new positions after swap
     expect(mockPaymentMethodsUpdate).toHaveBeenCalledWith("pm2", { order: 0 });
     expect(mockPaymentMethodsUpdate).toHaveBeenCalledWith("pm1", { order: 1 });
   });
@@ -933,7 +867,6 @@ describe("PaymentMethodsTab", () => {
     expect(mockInvalidateQueries).toHaveBeenCalled();
   });
 
-  // --- ConfirmDialog onConfirm guard when pendingDeleteId is null ---
 
   it("ConfirmDialog onConfirm does nothing when pendingDeleteId is null", () => {
     render(<PaymentMethodsTab />);
@@ -945,7 +878,7 @@ describe("PaymentMethodsTab", () => {
   it("ConfirmDialog onOpenChange(true) does not clear pendingDeleteId", () => {
     render(<PaymentMethodsTab />);
 
-    fireEvent.click(screen.getByRole("button", { name: "delete" })); // delete button
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
     expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
     const props = capturedConfirmProps[capturedConfirmProps.length - 1];
     act(() => {

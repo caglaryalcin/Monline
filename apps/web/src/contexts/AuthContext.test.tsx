@@ -8,7 +8,6 @@ function render(ui: React.ReactElement) {
   return renderUI(ui, { wrapper: Wrapper });
 }
 
-// --- Mocks ---
 const mockIsValid = vi.fn().mockReturnValue(false);
 const mockRefresh = vi.fn().mockResolvedValue(undefined);
 const mockRestoreSession = vi.fn().mockResolvedValue(null);
@@ -17,7 +16,7 @@ const mockGetModel = vi.fn().mockReturnValue(null);
 const mockClear = vi.fn();
 const mockLoginWithPassword = vi.fn();
 const mockStartTotpLoginChallenge = vi.fn();
-const mockOnChange = vi.fn().mockReturnValue(vi.fn()); // returns unsubscribe fn
+const mockOnChange = vi.fn().mockReturnValue(vi.fn());
 
 vi.mock("@/services/auth", () => ({
   authService: {
@@ -66,7 +65,6 @@ Object.defineProperty(window, "localStorage", {
   writable: true,
 });
 
-// Helper consumer component
 function Consumer() {
   const { user, isLoading, isAdmin, logout } = useAuth();
   return (
@@ -332,7 +330,6 @@ describe("AuthContext", () => {
 
   it("login throws TotpRequiredError for untrusted device with TOTP", async () => {
     mockLoginWithPassword.mockRejectedValue(new Error("totp_required"));
-    // Ensure no trusted entry
     mockGetItem.mockReturnValue(null);
 
     let loginFn: (email: string, password: string) => Promise<void>;
@@ -356,7 +353,6 @@ describe("AuthContext", () => {
   it("login skips TOTP check for trusted device", async () => {
     const fakeUser = { id: "u2", email: "trusted@test.com", totp_enabled: true };
     mockLoginWithPassword.mockResolvedValue({ record: fakeUser });
-    // Set trusted entry far in the future
     mockGetItem.mockReturnValue(String(Date.now() + 999999999));
     mockApiGet.mockResolvedValue({ isAdmin: false });
 
@@ -385,7 +381,7 @@ describe("AuthContext", () => {
   it("does not set user when refresh succeeds but getModel returns null", async () => {
     mockIsValid.mockReturnValue(true);
     mockRefresh.mockResolvedValue(undefined);
-    mockGetModel.mockReturnValue(null); // record is null
+    mockGetModel.mockReturnValue(null);
     render(
       <AuthProvider>
         <Consumer />
@@ -399,7 +395,6 @@ describe("AuthContext", () => {
 
   it("does not call refreshUser again when AuthProvider re-renders (didBootstrapRef guard)", async () => {
     mockIsValid.mockReturnValue(false);
-    // React StrictMode runs effects twice to help detect side effects
     render(
       <React.StrictMode>
         <AuthProvider>
@@ -410,12 +405,10 @@ describe("AuthContext", () => {
     await waitFor(() => {
       expect(screen.getByTestId("loading").textContent).toBe("false");
     });
-    // In StrictMode, effects run twice; the guard ensures refreshUser runs only once
     expect(screen.getByTestId("user").textContent).toBe("null");
   });
 
   it("login reuses cached isAdmin when already fetched (nextIsAdmin !== undefined)", async () => {
-    // First bootstrap: valid session with admin=true already cached in isAdminRef
     mockIsValid.mockReturnValue(true);
     mockGetModel.mockReturnValue({ id: "u3", email: "admin@test.com" });
     mockApiGet.mockResolvedValue({ isAdmin: true });
@@ -434,10 +427,8 @@ describe("AuthContext", () => {
         <LoginHelper />
       </AuthProvider>,
     );
-    // Wait for bootstrap to complete and populate isAdminRef
     await waitFor(() => expect(screen.getByTestId("admin").textContent).toBe("true"));
 
-    // Now call login - isAdminRef is already set so fetchIsAdmin should NOT be called again
     const callCount = mockApiGet.mock.calls.length;
     await act(async () => {
       screen.getByRole("button", { name: "Login" }).click();
@@ -445,7 +436,6 @@ describe("AuthContext", () => {
     await waitFor(() => {
       expect(screen.getByTestId("user").textContent).toBe("admin@test.com");
     });
-    // fetchIsAdmin not re-called because isAdminRef.current was defined
     expect(mockApiGet.mock.calls.length).toBe(callCount);
   });
 });

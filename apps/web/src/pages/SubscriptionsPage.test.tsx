@@ -571,7 +571,7 @@ describe("SubscriptionsPage", () => {
 
     await waitFor(() => {
       expect(mocks.toastError).toHaveBeenCalledWith("error_deleting_subscription");
-      expect(mocks.toastError).toHaveBeenCalledWith("unknown_error"); // maybe twice
+      expect(mocks.toastError).toHaveBeenCalledWith("unknown_error");
     });
   });
 
@@ -603,7 +603,6 @@ describe("SubscriptionsPage", () => {
     const btn = screen.getByRole("button", { name: "cycle-sort" });
     fireEvent.click(btn);
     fireEvent.click(btn);
-    // Verified implicitly as code path is walked since initial is `sort=name`.
   });
 
   it("switches between grid and compact list views", async () => {
@@ -621,11 +620,9 @@ describe("SubscriptionsPage", () => {
 
     await waitFor(() => screen.getByText("grid:1"));
 
-    // Open the form
     fireEvent.click(screen.getByRole("button", { name: "create-subscription" }));
     expect(screen.getByText("form:new")).toBeInTheDocument();
 
-    // Close via the onClose handler (line 258)
     fireEvent.click(screen.getByRole("button", { name: "close-form" }));
     expect(screen.queryByText("form:new")).not.toBeInTheDocument();
   });
@@ -636,11 +633,9 @@ describe("SubscriptionsPage", () => {
 
     await waitFor(() => screen.getByText("grid:1"));
 
-    // Open delete dialog
     fireEvent.click(screen.getByRole("button", { name: "delete-subscription" }));
     expect(screen.getByRole("button", { name: "confirm-delete" })).toBeInTheDocument();
 
-    // Close via the close-delete button which calls onOpenChange(false) → !false = true → setDeleteId(null)
     fireEvent.click(screen.getByRole("button", { name: "close-delete" }));
     expect(screen.queryByRole("button", { name: "confirm-delete" })).not.toBeInTheDocument();
   });
@@ -664,7 +659,6 @@ describe("SubscriptionsPage", () => {
     const { Wrapper } = createQueryClientWrapper();
     render(<SubscriptionsPage />, { wrapper: Wrapper });
 
-    // Page should still render (grid shows 0 items since queries are disabled with empty userId)
     expect(screen.getByRole("button", { name: "create-subscription" })).toBeInTheDocument();
   });
 });

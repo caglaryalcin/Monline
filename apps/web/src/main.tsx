@@ -8,7 +8,6 @@ import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { applyColorFromStorage } from "./lib/color-presets";
 
-// Apply saved accent color before first render to avoid flash
 applyColorFromStorage();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

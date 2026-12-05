@@ -41,8 +41,6 @@ describe("OIDCLoginButton", () => {
     });
   });
 
-  // jsdom is shared across the file, so the stub has to be handed back or it
-  // leaks into whatever runs next.
   afterEach(() => {
     if (realLocation) {
       Object.defineProperty(window, "location", realLocation);

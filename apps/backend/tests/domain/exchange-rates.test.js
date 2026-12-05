@@ -37,7 +37,6 @@ describe("src/domain/lib/pure/exchange-rates.js", () => {
   });
 
   it("treats a null eurRates argument as an empty map and still works when main is EUR", () => {
-    // covers the `eurRates || {}` fallback branch on line 2
     expect(normalizeRatesByMainCurrency(null, "EUR", ["EUR"])).toEqual({
       EUR: 1,
     });

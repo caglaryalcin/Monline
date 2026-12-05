@@ -15,7 +15,6 @@ interface Props {
   title?: string;
 }
 
-/** Statement dates always use day/month/year, independent of the browser locale. */
 export function StatementDateInput({ value, onChange, disabled, className, ...props }: Props) {
   const { t, i18n } = useTranslation();
   const textRef = useRef<HTMLInputElement>(null);
@@ -33,14 +32,11 @@ export function StatementDateInput({ value, onChange, disabled, className, ...pr
     : "";
 
   function edit(raw: string) {
-    // Accept a pasted ISO date as well as Turkish PDF day/month/year dates.
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
       onChange(raw);
       return;
     }
     const date = /^(\d{2})[./-]?(\d{2})[./-]?(\d{4})$/.exec(raw);
-    // Keep unfinished edits intact. They fail the page's date validation until
-    // complete, so an unfinished day/month edit cannot silently move a payment.
     onChange(date ? `${date[3]}-${date[2]}-${date[1]}` : raw);
   }
 

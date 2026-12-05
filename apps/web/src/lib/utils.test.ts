@@ -1,6 +1,5 @@
 import type { Currency, Subscription } from "@/types";
 
-// Mock Monline-dependent service before importing utils
 vi.mock("@/services/subscriptions", () => ({
   subscriptionsService: {
     logoUrl: vi.fn().mockReturnValue(null),
@@ -21,9 +20,6 @@ import {
   toMonthly,
 } from "./utils";
 
-// ---------------------------------------------------------------------------
-// cn
-// ---------------------------------------------------------------------------
 describe("cn", () => {
   it("merges class names", () => {
     expect(cn("foo", "bar")).toBe("foo bar");
@@ -38,9 +34,6 @@ describe("cn", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// toMainCurrency
-// ---------------------------------------------------------------------------
 describe("toMainCurrency", () => {
   const usd: Currency = {
     id: "1",
@@ -80,9 +73,6 @@ describe("toMainCurrency", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// formatPrice
-// ---------------------------------------------------------------------------
 describe("formatPrice", () => {
   it.each([
     ["USD", "$", "$30.00 USD"],
@@ -147,13 +137,11 @@ describe("formatPrice", () => {
 
   it("respects custom locale (pt-BR uses comma separator)", () => {
     const result = formatPrice(1000, "R$", "pt-BR");
-    // pt-BR uses period as thousands separator and comma as decimal
     expect(result).toContain("R$");
     expect(result).toMatch(/1[.,]000,00/);
   });
 
   it("falls back gracefully on invalid locale", () => {
-    // Invalid locale should not throw - fallback uses toFixed(2)
     const result = formatPrice(5.5, "X", "invalid-locale-xyz");
     expect(result).toContain("X");
   });
@@ -164,7 +152,6 @@ describe("formatPrice", () => {
   });
 
   it("falls back to two decimals when Intl reports no fraction digits", () => {
-    // A regular function (not an arrow) so the code under test can `new` it.
     const spy = vi.spyOn(Intl, "NumberFormat").mockImplementation(function () {
       return { resolvedOptions: () => ({}) } as unknown as Intl.NumberFormat;
     });
@@ -176,9 +163,6 @@ describe("formatPrice", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// toMonthly
-// ---------------------------------------------------------------------------
 describe("toMonthly", () => {
   it("converts daily price (frequency 1) to monthly", () => {
     expect(toMonthly(1, "Daily", 1)).toBeCloseTo(30.44);
@@ -194,7 +178,6 @@ describe("toMonthly", () => {
   });
 
   it("divides monthly price by frequency > 1", () => {
-    // Every 3 months → monthly cost is price / 3
     expect(toMonthly(30, "Monthly", 3)).toBeCloseTo(10);
   });
 
@@ -211,11 +194,8 @@ describe("toMonthly", () => {
   });
 
   it("spreads multi-month cycles over their months", () => {
-    // $90 every quarter (3 months) → $30/month
     expect(toMonthly(90, "Quarterly", 1)).toBe(30);
-    // $90 every 2 quarters (6 months) → $15/month
     expect(toMonthly(90, "Quarterly", 2)).toBe(15);
-    // $60 every half-year (6 months) → $10/month
     expect(toMonthly(60, "Half-Yearly", 1)).toBe(10);
   });
 
@@ -228,9 +208,6 @@ describe("toMonthly", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// formatDate
-// ---------------------------------------------------------------------------
 describe("formatDate", () => {
   it("formats a YYYY-MM-DD string", () => {
     const result = formatDate("2024-01-15", "en-US");
@@ -249,15 +226,11 @@ describe("formatDate", () => {
 
   it("respects locale (pt-BR shows day first)", () => {
     const result = formatDate("2024-06-01", "pt-BR");
-    // pt-BR format: "1 de jun. de 2024"
     expect(result).toContain("2024");
     expect(result).toMatch(/1/);
   });
 });
 
-// ---------------------------------------------------------------------------
-// sanitizeImageSrc
-// ---------------------------------------------------------------------------
 describe("sanitizeImageSrc", () => {
   it("allows http, https, and blob image URLs", () => {
     expect(sanitizeImageSrc("https://cdn.example.com/icon.png")).toBe(
@@ -287,9 +260,6 @@ describe("sanitizeImageSrc", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// sanitizeHref
-// ---------------------------------------------------------------------------
 describe("sanitizeHref", () => {
   it("allows https URLs", () => {
     expect(sanitizeHref("https://example.com")).toBe("https://example.com");
@@ -324,14 +294,10 @@ describe("sanitizeHref", () => {
   });
 
   it("returns null for relative paths", () => {
-    // Relative paths aren't valid absolute URLs - rejected for safety
     expect(sanitizeHref("/relative/path")).toBeNull();
   });
 });
 
-// ---------------------------------------------------------------------------
-// getColorForSub
-// ---------------------------------------------------------------------------
 describe("getColorForSub", () => {
   const makeSub = (id: string): Subscription =>
     ({
@@ -362,7 +328,6 @@ describe("getColorForSub", () => {
   it("different indexes produce different colors for the same sub", () => {
     const sub = makeSub("abc");
     const colors = Array.from({ length: 10 }, (_, i) => getColorForSub(sub, i));
-    // At least two distinct colors should appear across 10 indices
     expect(new Set(colors).size).toBeGreaterThan(1);
   });
 
@@ -373,14 +338,10 @@ describe("getColorForSub", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// daysUntil
-// ---------------------------------------------------------------------------
 describe("daysUntil", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    // Use local-time constructor to avoid UTC-midnight timezone shifts
-    vi.setSystemTime(new Date(2024, 5, 15, 12, 0, 0)); // June 15, 2024 noon local
+    vi.setSystemTime(new Date(2024, 5, 15, 12, 0, 0));
   });
 
   afterEach(() => {
@@ -400,14 +361,10 @@ describe("daysUntil", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// subscriptionProgress
-// ---------------------------------------------------------------------------
 describe("subscriptionProgress", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    // Use local-time constructor to avoid UTC-midnight timezone shifts
-    vi.setSystemTime(new Date(2024, 5, 15, 12, 0, 0)); // June 15, 2024 noon local
+    vi.setSystemTime(new Date(2024, 5, 15, 12, 0, 0));
   });
 
   afterEach(() => {
@@ -427,7 +384,6 @@ describe("subscriptionProgress", () => {
   });
 
   it("returns ~50% at midpoint between start and end", () => {
-    // start = June 1, end = June 29 → now (June 15) is roughly midpoint
     const progress = subscriptionProgress("2024-06-01", "2024-06-29");
     expect(progress).toBeGreaterThan(40);
     expect(progress).toBeLessThan(60);

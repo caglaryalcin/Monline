@@ -5,7 +5,6 @@ import type { Plugin } from "vite";
 
 const animationFile = /^savings-(?:banknote|credit-card|dollar|euro|gold|loans|price-tag|raise|receipt|wallet)(?:-(?:72|144|216))?\.(?:gif|webp)$/;
 
-/** Change only the loop count, preserving every frame and its timing. */
 function infiniteAnimation(filename: string): Buffer {
   const bytes = fs.readFileSync(filename);
   if (filename.endsWith(".webp")) {
@@ -33,7 +32,6 @@ function infiniteAnimation(filename: string): Buffer {
   throw new Error("Animation has no loop metadata: " + path.basename(filename));
 }
 
-/** Serve looping variants locally and emit the same files in production builds. */
 export function financeAnimationAssets(): Plugin {
   let directory = "";
   return {

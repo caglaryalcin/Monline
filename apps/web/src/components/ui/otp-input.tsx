@@ -3,7 +3,7 @@ import { type ClipboardEvent,type KeyboardEvent, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 interface OtpInputProps {
-  value: string;          // always 6 chars, empty slots are ""
+  value: string;
   onChange: (v: string) => void;
   length?: number;
   disabled?: boolean;
@@ -19,7 +19,6 @@ export function OtpInput({
 }: OtpInputProps) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
 
-  // Pad / trim value to exactly `length` slots
   const slots = Array.from({ length }, (_, i) => value[i] ?? "");
 
   const update = (index: number, char: string) => {
@@ -52,7 +51,6 @@ export function OtpInput({
   };
 
   const handleInput = (index: number, raw: string) => {
-    // Accept only digits
     const digit = raw.replace(/\D/g, "").slice(-1);
     if (!digit) return;
     update(index, digit);
@@ -65,7 +63,6 @@ export function OtpInput({
     if (!digits) return;
     const next = Array.from({ length }, (_, i) => digits[i] ?? "");
     onChange(next.join(""));
-    // Focus last filled slot or last slot
     focus(Math.min(digits.length, length - 1));
   };
 

@@ -180,12 +180,11 @@ describe("useStatisticsDerivedData", () => {
   });
 
   it("treats frequency of 0 as 1 when computing monthly cost (frequency || 1 branch)", () => {
-    // A subscription with frequency=0 should behave like frequency=1 (monthly)
     const sub = getSubscription({
       price: 12,
       frequency: 0,
       expand: {
-        currency: currencies[0], // USD, rate=1, is_main=true
+        currency: currencies[0],
         cycle: { id: "cycle-1", name: "Monthly" },
       },
     });
@@ -199,7 +198,6 @@ describe("useStatisticsDerivedData", () => {
       }),
     );
 
-    // frequency=0 → || 1 → monthly cost = price/1 = 12/1 = 12
     expect(result.current.totalMonthly).toBeCloseTo(12, 5);
   });
 
@@ -225,10 +223,8 @@ describe("useStatisticsDerivedData", () => {
       }),
     );
 
-    // No main currency → mainSymbol defaults to "$"
     expect(result.current.mainCode).toBeUndefined();
     expect(result.current.mainSymbol).toBe("$");
-    // mainRate defaults to 1 - price is unchanged
     expect(result.current.totalMonthly).toBeCloseTo(10, 5);
   });
 

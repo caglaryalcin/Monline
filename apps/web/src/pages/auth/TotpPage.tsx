@@ -69,7 +69,6 @@ async function verifyLogin(
   await refreshUser();
 }
 
-// ─── OTP screen ───────────────────────────────────────────────────────────────
 
 function OtpScreen({
   challenge,
@@ -146,7 +145,6 @@ function OtpScreen({
   );
 }
 
-// ─── Backup code screen ────────────────────────────────────────────────────────
 
 function BackupScreen({
   challenge,
@@ -221,7 +219,6 @@ function BackupScreen({
   );
 }
 
-// ─── Page shell ───────────────────────────────────────────────────────────────
 
 export function TotpPage() {
   const { t } = useTranslation();

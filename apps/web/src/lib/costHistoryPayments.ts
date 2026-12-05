@@ -18,7 +18,6 @@ export interface CostHistoryPaymentMonth {
 }
 export type CostHistoryPaymentDetails = Record<string, CostHistoryPaymentMonth>;
 
-/** Keep hover details and forecast amounts on the same dated payment sources. */
 export function costHistoryPayments(
   subscriptions: Subscription[],
   currencies: Currency[],
@@ -56,7 +55,6 @@ export function costHistoryPayments(
       date,
     )) {
       if (entry.status === "paid" || !Number.isFinite(entry.amount) || entry.amount < 0) continue;
-      // Older months show saved unpaid charges, never inferred historical debt.
       if (month < currentMonth && !savedPending.has(entry.id)) continue;
       if (
         upcoming &&

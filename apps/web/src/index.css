@@ -106,7 +106,6 @@
   }
 }
 
-/* Prevent form focus from zooming the page on mobile browsers. */
 @media (max-width: 639px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   textarea,
@@ -119,7 +118,7 @@
   :root {
     color-scheme: light;
     --background: 50 21% 95%;
-    --light-text: 93.333333 6.766917% 26.078431%; /* #42473E */
+    --light-text: 93.333333 6.766917% 26.078431%;
     --foreground: var(--light-text);
     --card: 0 0% 100%;
     --card-foreground: var(--light-text);
@@ -155,10 +154,8 @@
 
   .dark {
     color-scheme: dark;
-    /* Stable palette: page background, raised cards, then secondary surfaces. */
     --background: 200 6% 10%;
     --foreground: 0 0% 98%;
-    /* slightly lighter for cards and popovers */
     --card: 200 5% 13%;
     --card-foreground: 0 0% 98%;
     --popover: 200 5% 13%;
@@ -166,7 +163,6 @@
     --primary: 75.496689 100% 70.392157%;
     --primary-text: var(--primary);
     --primary-foreground: 222.2 47.4% 11.2%;
-    /* secondary, muted, accent */
     --secondary: 90 5% 19%;
     --secondary-foreground: 0 0% 98%;
     --muted: 90 5% 19%;
@@ -175,7 +171,6 @@
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 50.6%;
     --destructive-foreground: 0 0% 98%;
-    /* borders and inputs */
     --border: 90 4% 25%;
     --input: 90 4% 28%;
     --ring: 75.496689 100% 70.392157%;
@@ -207,7 +202,6 @@
   samp {
     @apply font-mono;
   }
-  /* Set the fill before autofill is committed so password previews inherit it too. */
   input,
   textarea {
     -webkit-text-fill-color: hsl(var(--foreground));
@@ -260,7 +254,6 @@
   }
 }
 
-/* Sidebar surfaces follow the same light/dark preference as the page. */
 .settings-content {
   container-type: inline-size;
 }
@@ -419,7 +412,6 @@ html[data-theme-changing] *::after {
   outline-offset: 3px;
 }
 
-/* Muted theme colors stay visible on the spending cards. */
 .summary-card {
   border-color: rgb(var(--summary-accent) / 0.3);
   transition:
@@ -538,7 +530,6 @@ html[data-theme-changing] *::after {
   );
   background-size: 300% 100%;
   background-repeat: no-repeat;
-  /* Start with the highlight inside the bar so it is visible while filling. */
   animation:
     subscription-billing-reveal 1.2s cubic-bezier(0.22, 1, 0.36, 1) backwards,
     subscription-billing-flow 2s linear -0.75s infinite;
@@ -646,7 +637,6 @@ html[data-theme-changing] *::after {
   }
 }
 
-/* Cyan history line stays readable in both themes. */
 .history-chart-card {
   --history-line: #0891b2;
 }
@@ -654,7 +644,6 @@ html[data-theme-changing] *::after {
   --history-line: #22d3ee;
 }
 
-/* Custom scrollbar - thinner and sleeker */
 ::-webkit-scrollbar {
   width: 4px;
   height: 4px;
@@ -666,7 +655,6 @@ html[data-theme-changing] *::after {
   @apply bg-muted-foreground/20 rounded-full transition-colors;
 }
 
-/* Native wheel/drag scrolling with a quiet, rounded thumb and no arrow buttons. */
 .monline-scroll {
   scrollbar-width: auto;
   scrollbar-color: auto;
@@ -699,7 +687,6 @@ html[data-theme-changing] *::after {
   }
 }
 
-/* Fit five- and six-week months into the available desktop viewport. */
 @media (min-width: 1024px) and (min-height: 800px) {
   .monline-calendar-content {
     padding: 16px 24px !important;
@@ -760,7 +747,6 @@ html[data-theme-changing] *::after {
   }
 }
 
-/* Light-mode accents; dark mode keeps the original switch and provider styles. */
 :root:not(.dark) .monline-switch {
   border-width: 1px;
   border-color: color-mix(in srgb, hsl(var(--primary)) 60%, hsl(var(--foreground)) 40%);
@@ -801,7 +787,6 @@ html[data-theme-changing] *::after {
 }
 
 
-/* Shared rightward emerald accent for enabled settings and notification channels. */
 .settings-active-highlight {
   --channel-highlight-rgb: 5 150 105;
   --channel-highlight-fill: 0.1;

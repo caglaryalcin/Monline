@@ -39,7 +39,6 @@ export async function readStatementPdf(file: File, password: string, onProgress:
       const items = content.items.flatMap((item) => "str" in item && item.str.trim()
         ? [{ text: item.str, x: item.transform[4] as number, y: item.transform[5] as number,
           width: Math.abs(item.width), height: Math.abs(item.height) }] : []);
-      // PDF reading order is not necessarily visual row order.
       items.sort((a, b) => b.y - a.y || a.x - b.x);
       const rows: { y: number; items: typeof items }[] = [];
       for (const item of items) {

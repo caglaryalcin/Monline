@@ -63,8 +63,6 @@ export function useMonthlyBudgetData(
   const entries = period.entries;
   const paymentCosts = useMemo(() => {
     const totals = new Map<string, { year: number; month: number; total: number }>();
-    // A paused subscription still has real paid history. Share conversion and
-    // deduplication with statistics instead of estimating from its current price.
     for (const payment of recordedPayments(
       subscriptions.data ?? [],
       currencies.data ?? [],

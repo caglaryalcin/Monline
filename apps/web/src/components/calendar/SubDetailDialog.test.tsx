@@ -113,11 +113,6 @@ function getSubscription(overrides: Partial<Subscription> = {}): Subscription {
 }
 
 describe("SubDetailDialog", () => {
-  // The component derives isOverdue from the real clock, so every date in
-  // this file is only meaningful relative to a fixed "today". Without this
-  // the suite quietly rotted: the dates were chosen when today was
-  // 2026-03-24, and once real time passed them the future-dated cases
-  // started reading as overdue.
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-24T12:00:00Z"));
@@ -238,7 +233,6 @@ describe("SubDetailDialog", () => {
     expect(screen.getByText("N")).toBeInTheDocument();
   });
 
-  // Line 143: frequency > 1 produces "Every N" cycle label
   it("renders cycle label with Every N when frequency > 1 (line 143)", () => {
     mocks.daysUntil.mockReturnValue(5);
     render(
@@ -255,11 +249,9 @@ describe("SubDetailDialog", () => {
         t={(key) => key}
       />,
     );
-    // Monthly × 5 matches no preset, so it gets the "every N months" label
     expect(screen.getByText("billing_every_n_months")).toBeInTheDocument();
   });
 
-  // Line 159: payment record with amount shown in paid status
   it("shows paid_at date and amount in paid status (line 159)", () => {
     const paymentRecord: PaymentRecord = {
       id: "pr-2",
@@ -284,11 +276,9 @@ describe("SubDetailDialog", () => {
       />,
     );
     expect(screen.getByText("paid")).toBeInTheDocument();
-    // mocked formatPrice returns "15 $"
     expect(screen.getAllByText(/15 \$/)).toHaveLength(2);
   });
 
-  // Lines 176-206: currency conversion row when cur !== mainCurrency
   it("renders currency conversion when cur differs from mainCurrency (lines 127-131)", () => {
     const mainCur = getCurrency({ id: "cur-main", symbol: "€", code: "EUR" });
     const subCur = getCurrency({ id: "cur-1", symbol: "$", code: "USD" });
@@ -306,11 +296,9 @@ describe("SubDetailDialog", () => {
         t={(key) => key}
       />,
     );
-    // "≈" conversion line should be present
     expect(screen.getByText(/≈/)).toBeInTheDocument();
   });
 
-  // Lines 176-206: daysUntil === 0 shows "today" badge
   it("shows today badge when daysUntil is 0 (line 206)", () => {
     mocks.daysUntil.mockReturnValue(0);
     render(
@@ -330,10 +318,8 @@ describe("SubDetailDialog", () => {
     expect(screen.getByText("today")).toBeInTheDocument();
   });
 
-  // Lines 176-206: pending_payment status when not paid and not overdue
   it("shows pending_payment when paymentTracking=true, not paid, not overdue (line 176+)", () => {
     mocks.daysUntil.mockReturnValue(3);
-    // After the pinned today, so isOverdue is false.
     const futureDate = new Date("2026-04-01T00:00:00Z");
     render(
       <SubDetailDialog
@@ -502,11 +488,9 @@ describe("SubDetailDialog", () => {
     );
 
     expect(screen.getByText("credit_income")).toBeInTheDocument();
-    // Cycle reads "one-time", and the date is a received date, not a due date.
     expect(screen.getByText("one_time")).toBeInTheDocument();
     expect(screen.getByText("received_on")).toBeInTheDocument();
     expect(screen.queryByText("next_payment")).not.toBeInTheDocument();
-    // Income is never something to "mark as paid".
     expect(screen.queryByText("mark_as_paid")).not.toBeInTheDocument();
     expect(
       screen.getByText(

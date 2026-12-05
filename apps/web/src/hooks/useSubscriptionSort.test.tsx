@@ -50,7 +50,6 @@ it("keeps payment-date sorting and direction after saving and reopening the page
   await waitFor(() => expect(first.result.current.isSaving).toBe(false));
   first.unmount();
 
-  // Authentication on reload supplies the saved server record, not the old component state.
   mocks.user = { ...persisted.get("first")! };
   const reopened = renderHook(() => useSubscriptionSort(), { wrapper: createQueryClientWrapper().Wrapper });
   expect(reopened.result.current.sort).toBe("date");

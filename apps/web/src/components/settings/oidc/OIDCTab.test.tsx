@@ -64,7 +64,6 @@ describe("OIDCTab", () => {
       expect(switchBtn).toBeChecked();
     });
 
-    // Check fields are loaded
     const providerInput = container.querySelector(
       'input[value="TestProvider"]',
     ) as HTMLInputElement;
@@ -161,7 +160,6 @@ describe("OIDCTab", () => {
     const providerInput = container.querySelector(
       'input[placeholder="oidc_provider_placeholder"]',
     ) as HTMLInputElement;
-    // clear first just in case
     await userEvent.clear(providerInput);
     await userEvent.type(providerInput, "New Provider");
     fireEvent.blur(providerInput);

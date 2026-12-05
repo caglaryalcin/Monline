@@ -255,7 +255,6 @@ describe("src/domain/lib/pure/oidc-core.js", () => {
       expect(oidc.canClaimExistingAccount({ emailVerified: false })).toBe(
         false,
       );
-      // A provider that stays silent is not an endorsement.
       expect(oidc.canClaimExistingAccount({ emailVerified: null })).toBe(false);
       expect(oidc.canClaimExistingAccount(null)).toBe(false);
     });
@@ -346,7 +345,6 @@ describe("src/domain/lib/pure/oidc-core.js", () => {
 
     it("accepts a token minted by the discovered issuer for this client", () => {
       expect(validate({})).toBe(null);
-      // The issuer is compared normalized, so a trailing slash is not a mismatch.
       expect(validate({ expectedIssuer: "https://idp.example.com/" })).toBe(
         null,
       );
@@ -363,7 +361,6 @@ describe("src/domain/lib/pure/oidc-core.js", () => {
           claims: { ...validClaims, iss: "https://evil.example.com" },
         }),
       ).toBe("id_token issuer mismatch");
-      // No discovered issuer means nothing to compare against, so nothing to trust.
       expect(validate({ expectedIssuer: "" })).toBe("id_token issuer mismatch");
     });
 

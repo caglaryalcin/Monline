@@ -12,17 +12,6 @@ function applyScheduledPrices(segments, changes) {
   });
 }
 
-/**
- * Database-facing half of the subscription history feature.
- *
- * The hooks in domain/subscription_history.js call in here on every
- * subscription write; `/api/subscription/history` calls in here to read the
- * log back. All money math lives in lib/pure/subscription-history.js.
- *
- * Every write path is failure-tolerant on purpose: the log is bookkeeping, so
- * a broken history write must never roll back the subscription save that
- * triggered it.
- */
 
 function relatedName(app, collection, id, field) {
   if (!id) return "";
@@ -33,7 +22,6 @@ function relatedName(app, collection, id, field) {
   }
 }
 
-/** The five values a history event is diffed on, resolved to plain data. */
 function snapshotFromRecord(app, record) {
   if (!record) return null;
   return {
@@ -68,13 +56,6 @@ function writeEvents(app, subscription, events) {
   }
 }
 
-/**
- * Opens the timeline for a freshly created subscription.
- *
- * The event is dated from start_date when there is one, so a subscription
- * entered after the fact still totals the payments it already made. Otherwise
- * the first scheduled payment is the earliest date any money could move.
- */
 function logCreated(app, record) {
   try {
     var startDate = historyLimits.dateOnly(record.get("start_date"));
@@ -92,11 +73,6 @@ function logCreated(app, record) {
   }
 }
 
-/**
- * Logs whatever changed between the record as loaded and the record as saved.
- * `before` comes from snapshotFromRecord() called on record.original() *before*
- * the save, which is the only point the previous values are still readable.
- */
 function logChanges(app, record, before) {
   try {
     var events = historyMath.diffSubscriptionSnapshot(
@@ -114,7 +90,6 @@ function logChanges(app, record, before) {
   }
 }
 
-/** History is meaningless without its subscription, so it goes with it. */
 function deleteForSubscription(app, subscriptionId) {
   try {
     var events = app.findRecordsByFilter(
@@ -196,15 +171,6 @@ function paidRecordsFor(app, subscriptionId, userId) {
   }
 }
 
-/**
- * Everything `/api/subscription/history` returns: the raw log, plus the two
- * totals the log makes possible.
- *
- * `estimated` replays the schedule against the price timeline; `paid` sums the
- * payments the user confirmed. They are reported side by side rather than
- * merged because they answer different questions, and only the first one
- * exists when payment tracking is off.
- */
 function buildHistoryResponse(app, subscription) {
   var events = listForSubscription(app, subscription.id);
   var snapshot = snapshotFromRecord(app, subscription);
@@ -243,8 +209,6 @@ function buildHistoryResponse(app, subscription) {
     });
   }
 
-  // A cancelled subscription stopped charging on its cancellation date; every
-  // other one is charged up to today.
   var until =
     cancellationDate && cancellationDate < todayStr
       ? cancellationDate
@@ -255,8 +219,6 @@ function buildHistoryResponse(app, subscription) {
     until: until,
     endDate: endDate,
     paymentLimit: subscription.get("payment_limit"),
-    // A subscription is not billed while it is paused, so those stretches are
-    // skipped instead of being replayed as payments that never happened.
     pausedRanges: [...historyMath.buildPausedRanges(events), ...(subscription.get("billing_pauses") || [])],
     advanceDate: (date, cycle, frequency, anchor) => historyDates.advanceDate(date, cycle, frequency, anchor, subscription.get("billing_calendar")),
   });

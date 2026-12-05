@@ -112,7 +112,6 @@ describe("useDashboardDerivedData", () => {
       }),
     );
 
-    // There is nothing to be "over": the user never set a ceiling.
     expect(result.current.remaining).toBe(-120);
     expect(result.current.isOverBudget).toBe(false);
   });

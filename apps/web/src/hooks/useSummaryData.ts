@@ -15,8 +15,6 @@ import type { Subscription } from "@/types";
 export function useSummaryData(userId: string) {
   const monthKey = currentMonthKey();
   const today = localToday();
-  // Share the source queries with subscriptions, calendar and budget. A saved
-  // change must update every total, rather than leave a second summary cache stale.
   const subscriptions = useQuery({
     queryKey: queryKeys.subscriptions.all(userId),
     queryFn: () => subscriptionsService.list(userId),
@@ -92,8 +90,6 @@ export function useSummaryData(userId: string) {
       totalCredits,
       mainSymbol,
       mainCode,
-      // Credits are income, not subscriptions: counting them here would
-      // disagree with every total on the same card, which excludes them.
       count: expenseCount,
       mostExpensive,
     };

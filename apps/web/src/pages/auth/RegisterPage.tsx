@@ -55,10 +55,6 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
 
-  // The page is reachable by url even when the login page hides the link, so
-  // a closed instance turns visitors away here too. The server refuses the
-  // create request regardless; this only saves someone filling in a form
-  // that was always going to be rejected.
   useEffect(() => {
     setupService
       .status()
@@ -122,7 +118,6 @@ export function RegisterPage() {
       const authData = await authService.loginWithPassword(data.email, data.password);
       const userId = authData.record.id;
 
-      // Apply chosen currency preference (onboarding defaults to EUR)
       if (data.currency !== "EUR") {
         try {
           const currencies = await currenciesService.list(userId);
@@ -134,7 +129,6 @@ export function RegisterPage() {
             await usersService.update(userId, { main_currency: preferred.id });
           }
         } catch {
-          // non-fatal: user can change main currency in settings
         }
       }
 

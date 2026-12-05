@@ -40,9 +40,7 @@ describe("ApiKeyEndpointsReference", () => {
   it("copies authorization header when copy button is clicked", async () => {
     render(<ApiKeyEndpointsReference />);
     fireEvent.click(screen.getByText("api_key_endpoints_title"));
-    // Find copy button next to the Authorization header code
     const copyButtons = screen.getAllByRole("button");
-    // The first copy button in the auth header section
     const authCopyButton = copyButtons.find((btn) =>
       btn.closest(".space-y-2")?.querySelector("code")?.textContent?.includes("Authorization"),
     );
@@ -81,7 +79,6 @@ describe("ApiKeyEndpointsReference", () => {
     fireEvent.click(screen.getByText("subscriptions"));
     const bodyToggle = screen.getAllByText("api_key_show_body_schema")[0];
     fireEvent.click(bodyToggle);
-    // After expanding, the pre element with the schema should be visible
     expect(screen.getAllByText("api_key_show_body_schema").length).toBeGreaterThan(0);
   });
 
@@ -110,10 +107,8 @@ describe("ApiKeyEndpointsReference", () => {
     fireEvent.click(screen.getByText("subscriptions"));
     const bodyToggles = screen.getAllByText("api_key_show_body_schema");
     fireEvent.click(bodyToggles[0]);
-    // Schema pre should be visible
     const preElements = document.querySelectorAll("pre");
     expect(preElements.length).toBeGreaterThan(0);
-    // Click again to collapse
     fireEvent.click(bodyToggles[0]);
   });
 
@@ -132,7 +127,6 @@ describe("ApiKeyEndpointsReference", () => {
     fireEvent.click(screen.getByText("subscriptions"));
     const bodyToggles = screen.getAllByText("api_key_show_body_schema");
     fireEvent.click(bodyToggles[0]);
-    // Find the copy schema button
     const copyButtons = screen.getAllByTitle("Copy schema");
     if (copyButtons.length > 0) {
       fireEvent.click(copyButtons[0]);
@@ -147,7 +141,6 @@ describe("ApiKeyEndpointsReference", () => {
     fireEvent.click(screen.getByText("subscriptions"));
     const copyButtons = screen.getAllByLabelText("Copy URL");
     fireEvent.click(copyButtons[0]);
-    // Flush the clipboard promise and run the 1500ms setTimeout callback
     await vi.runAllTimersAsync();
     vi.useRealTimers();
   });

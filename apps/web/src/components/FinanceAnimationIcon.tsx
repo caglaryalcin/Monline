@@ -2,7 +2,6 @@ import { type ReactNode, useId, useMemo } from "react";
 
 import { useAnimationPreferences } from "@/hooks/useAnimationPreferences";
 
-// Restart after reload or remount, but keep playback stable during React updates.
 const playbackSession = Date.now().toString(36);
 let playbackSequence = 0;
 

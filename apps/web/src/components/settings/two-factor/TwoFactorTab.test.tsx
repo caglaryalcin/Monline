@@ -223,7 +223,6 @@ describe("TwoFactorTab", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("invalid code"));
   });
 
-  // Line 74: err not an Error → t("error") fallback in verifyAndEnable catch
   it("shows t('error') when verifyAndEnable fails with non-Error (line 74 false branch)", async () => {
     totpSetup.mockResolvedValue({
       secret: "ABCDEFGH",
@@ -249,7 +248,6 @@ describe("TwoFactorTab", () => {
     render(<TwoFactorTab />);
     fireEvent.click(screen.getByText("enable_2fa"));
     await waitFor(() => screen.getByTestId("qr-code"));
-    // Find the copy button near the secret code display
     const buttons = screen.getAllByRole("button");
     const copyBtn = buttons.find((b) => b.querySelector("svg"));
     if (copyBtn) {
@@ -388,7 +386,6 @@ describe("TwoFactorTab", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("regen failed"));
   });
 
-  // Line 90: err not an Error → t("error") fallback in regenBackup catch
   it("shows t('error') when regenBackup fails with non-Error (line 90 false branch)", async () => {
     useAuthMock.mockReturnValue(enabledUser);
     totpRegenerateBackup.mockRejectedValue(42);
@@ -402,10 +399,8 @@ describe("TwoFactorTab", () => {
   it("renders reenable OtpDialog with correct title (lines 292-299)", () => {
     useAuthMock.mockReturnValue(disabledUser);
     render(<TwoFactorTab />);
-    // Toggle the switch to open "reenable" dialog
     const switchEl = screen.getByRole("switch");
     fireEvent.click(switchEl);
-    // OtpDialog for reenable should show
     expect(screen.getByTestId("otp-dialog")).toBeInTheDocument();
     expect(screen.getByTestId("otp-title")).toHaveTextContent("enable_2fa");
   });
@@ -426,18 +421,15 @@ describe("TwoFactorTab", () => {
     fireEvent.change(screen.getByTestId("setup-otp-input"), { target: { value: "123456" } });
     fireEvent.click(screen.getByText("regenerate"));
     await waitFor(() => expect(screen.getByTestId("backup-codes-grid")).toBeInTheDocument());
-    // After regen, regenerate button should be gone (newBackup is set)
     expect(screen.queryByText("regenerate_backup_codes")).not.toBeInTheDocument();
   });
 
   it("closes disable dialog via onClose (line 285, dialog=null branch)", () => {
     useAuthMock.mockReturnValue(enabledUser);
     render(<TwoFactorTab />);
-    // Open disable dialog
     const switches = screen.getAllByRole("switch");
     fireEvent.click(switches[0]);
     expect(screen.getByTestId("otp-title")).toHaveTextContent("confirm_disable_2fa");
-    // Close it
     fireEvent.click(screen.getByTestId("otp-close"));
     expect(screen.queryByTestId("otp-dialog")).not.toBeInTheDocument();
   });
@@ -467,35 +459,28 @@ describe("TwoFactorTab", () => {
     totpDelete.mockResolvedValue(undefined);
     render(<TwoFactorTab />);
 
-    // Generate backup codes so newBackup is set
     fireEvent.click(screen.getByText("regenerate_backup_codes"));
     fireEvent.change(screen.getByTestId("setup-otp-input"), { target: { value: "123456" } });
     fireEvent.click(screen.getByText("regenerate"));
     await waitFor(() => expect(screen.getByTestId("backup-codes-grid")).toBeInTheDocument());
 
-    // Now delete 2FA - handleDelete sets setNewBackup(null) so grid disappears
     fireEvent.click(screen.getByText("delete_2fa_setup"));
     fireEvent.click(screen.getByTestId("otp-confirm"));
     await waitFor(() => expect(totpDelete).toHaveBeenCalled());
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("2fa_deleted"));
-    // newBackup is cleared
     expect(screen.queryByTestId("backup-codes-grid")).not.toBeInTheDocument();
   });
 
   it("renders disable OtpDialog (open=true) and null for others when dialog=disable", () => {
     useAuthMock.mockReturnValue(enabledUser);
     render(<TwoFactorTab />);
-    // Initially no dialog open
     expect(screen.queryByTestId("otp-dialog")).not.toBeInTheDocument();
-    // Open disable
     const switches = screen.getAllByRole("switch");
     fireEvent.click(switches[0]);
     expect(screen.getByTestId("otp-dialog")).toBeInTheDocument();
-    // Only one dialog rendered at a time
     expect(screen.getAllByTestId("otp-dialog")).toHaveLength(1);
   });
 
-  // Line 99: if (user?.id) clearTrustedDevice - true branch (user.id is set)
   it("calls clearTrustedDevice with user id when disable succeeds (line 99 true branch)", async () => {
     const { clearTrustedDevice } = await import("@/components/settings/two-factor/helpers");
     useAuthMock.mockReturnValue(enabledUser);
@@ -507,10 +492,8 @@ describe("TwoFactorTab", () => {
     await waitFor(() => expect(clearTrustedDevice).toHaveBeenCalledWith("u1"));
   });
 
-  // Line 99: if (user?.id) - false branch (user.id is falsy / user is null)
   it("does NOT call clearTrustedDevice when user.id is falsy during disable (line 99 false branch)", async () => {
     const { clearTrustedDevice } = await import("@/components/settings/two-factor/helpers");
-    // Use a user with no id - totp_enabled=true so the switch shows, but user?.id is falsy
     useAuthMock.mockReturnValue({
       user: { id: "", totp_enabled: true, totp_configured: true },
       refreshUser,
@@ -521,11 +504,9 @@ describe("TwoFactorTab", () => {
     fireEvent.click(switches[0]);
     fireEvent.click(screen.getByTestId("otp-confirm"));
     await waitFor(() => expect(totpDisable).toHaveBeenCalled());
-    // clearTrustedDevice should NOT be called (user?.id is falsy)
     expect(clearTrustedDevice).not.toHaveBeenCalled();
   });
 
-  // Line 114: if (user?.id) clearTrustedDevice - true branch (user.id is set)
   it("calls clearTrustedDevice with user id when delete succeeds (line 114 true branch)", async () => {
     const { clearTrustedDevice } = await import("@/components/settings/two-factor/helpers");
     useAuthMock.mockReturnValue(enabledUser);
@@ -536,7 +517,6 @@ describe("TwoFactorTab", () => {
     await waitFor(() => expect(clearTrustedDevice).toHaveBeenCalledWith("u1"));
   });
 
-  // Line 114: if (user?.id) - false branch (user.id is falsy)
   it("does NOT call clearTrustedDevice when user.id is falsy during delete (line 114 false branch)", async () => {
     const { clearTrustedDevice } = await import("@/components/settings/two-factor/helpers");
     useAuthMock.mockReturnValue({
@@ -554,7 +534,6 @@ describe("TwoFactorTab", () => {
   it("renders enabled state UI elements (switch checked true, delete button)", () => {
     useAuthMock.mockReturnValue(enabledUser);
     render(<TwoFactorTab />);
-    // Switch should be checked (enabled)
     const switchEl = screen.getAllByRole("switch")[0];
     expect(switchEl).toBeInTheDocument();
     expect(screen.getByText("regenerate_backup_codes")).toBeInTheDocument();
@@ -567,24 +546,18 @@ describe("TwoFactorTab", () => {
     expect(screen.getByText("delete_2fa_setup")).toBeInTheDocument();
   });
 
-  // Lines 33-34: user?.totp_enabled ?? false and user?.totp_configured ?? false when user is null
   it("defaults isEnabled and isConfigured to false when user is null (lines 33-34 ?? false branch)", () => {
-    // When user is null, user?.totp_enabled ?? false → false, user?.totp_configured ?? false → false
     useAuthMock.mockReturnValue({ user: null, refreshUser });
     render(<TwoFactorTab />);
-    // Falls into "not configured" state (isEnabled=false, isConfigured=false)
     expect(screen.getByText("enable_2fa")).toBeInTheDocument();
   });
 
-  // Line 65: verifyAndEnable - setupData is null → early return (no totpVerify call)
   it("verifyAndEnable returns early when setupData is null (line 65 false branch)", async () => {
     render(<TwoFactorTab />);
-    // Don't start setup - just verify the verify button isn't accessible
     expect(screen.queryByText("verify")).not.toBeInTheDocument();
     expect(totpVerify).not.toHaveBeenCalled();
   });
 
-  // Line 123: state ternary - isEnabled=false, isConfigured=false → "not_configured"
   it("renders not_configured state - enable button shown, no switch (line 123 not_configured branch)", () => {
     useAuthMock.mockReturnValue(notConfiguredUser);
     render(<TwoFactorTab />);
@@ -592,17 +565,13 @@ describe("TwoFactorTab", () => {
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
-  // setupLoading branch: button shows "loading" text when setup is in progress
   it("shows loading text on enable button while setup is in progress (setupLoading=true branch)", async () => {
-    // Make setup hang indefinitely
     totpSetup.mockReturnValue(new Promise(() => {}));
     render(<TwoFactorTab />);
     fireEvent.click(screen.getByText("enable_2fa"));
-    // During loading, the button text should change to "loading"
     await waitFor(() => expect(screen.getByText("loading")).toBeInTheDocument());
   });
 
-  // verify button: setupLoading=true shows "loading" text
   it("shows loading text on verify button while verification is in progress", async () => {
     totpSetup.mockResolvedValue({
       secret: "ABCDEFGH",
@@ -618,7 +587,6 @@ describe("TwoFactorTab", () => {
     await waitFor(() => expect(screen.getByText("loading")).toBeInTheDocument());
   });
 
-  // regenerate button: regenLoading=true shows "loading" text
   it("shows loading text on regenerate button while regen is in progress", async () => {
     useAuthMock.mockReturnValue(enabledUser);
     totpRegenerateBackup.mockReturnValue(new Promise(() => {}));
@@ -629,15 +597,10 @@ describe("TwoFactorTab", () => {
     await waitFor(() => expect(screen.getByText("loading")).toBeInTheDocument());
   });
 
-  // !showRegen && !newBackup condition: regen button visible when showRegen=false AND newBackup=null
   it("shows regenerate button only when showRegen=false and newBackup=null (line 247 condition)", () => {
     useAuthMock.mockReturnValue(enabledUser);
     render(<TwoFactorTab />);
-    // Initially showRegen=false and newBackup=null → regen button (role=button) visible
-    // Use role+name to specifically target the <Button> element (not the h3 heading)
     expect(screen.getByRole("button", { name: /regenerate_backup_codes/i })).toBeInTheDocument();
-    // After clicking the regen button, showRegen becomes true → regen button hidden
-    // (the heading inside the regen form also says "regenerate_backup_codes" but is not a button)
     fireEvent.click(screen.getByRole("button", { name: /regenerate_backup_codes/i }));
     expect(
       screen.queryByRole("button", { name: /regenerate_backup_codes/i }),

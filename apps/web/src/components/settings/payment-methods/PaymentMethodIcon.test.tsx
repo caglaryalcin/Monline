@@ -42,7 +42,6 @@ describe("PaymentMethodIcon", () => {
     const img = screen.getByAltText("Visa");
     fireEvent.error(img);
 
-    // After error, image is gone and initials are shown
     expect(screen.queryByAltText("Visa")).not.toBeInTheDocument();
     expect(screen.getByText("V")).toBeInTheDocument();
   });

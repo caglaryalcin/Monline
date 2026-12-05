@@ -396,7 +396,6 @@ describe("src/domain/lib/pure/subscription-history.js", () => {
     });
 
     it("does not charge occurrences that fall inside a pause", () => {
-      // February and March are unbilled; the resume day is billed again.
       expect(
         totalFor({ pausedRanges: [{ from: "2026-02-01", to: "2026-04-01" }] }),
       ).toMatchObject({
@@ -406,12 +405,10 @@ describe("src/domain/lib/pure/subscription-history.js", () => {
         lastDate: "2026-06-01",
       });
 
-      // A pause that was never resumed runs to the end of the window.
       expect(
         totalFor({ pausedRanges: [{ from: "2026-03-01", to: "" }] }),
       ).toMatchObject({ payments: 2, total: 20, lastDate: "2026-02-01" });
 
-      // A pause dated after the window never applies.
       expect(
         totalFor({ pausedRanges: [{ from: "2026-09-01", to: "" }] }).payments,
       ).toBe(6);

@@ -484,7 +484,6 @@ describe("SubscriptionCard", () => {
     const paymentImg = screen.getByAltText("My Card");
     expect(paymentImg).toBeInTheDocument();
 
-    // Simulate load error to trigger the initials fallback
     fireEvent.error(paymentImg);
 
     expect(screen.queryByAltText("My Card")).not.toBeInTheDocument();
@@ -513,7 +512,6 @@ describe("SubscriptionCard", () => {
   });
 
   it("uses sub.price directly when the billing period display is selected", () => {
-    // priceDisplay="billing" → rawPrice = sub.price (not toMonthly)
     render(
       <SubscriptionCard
         sub={getSubscription({ price: 99 })}
@@ -528,9 +526,7 @@ describe("SubscriptionCard", () => {
         onDelete={vi.fn()}
       />,
     );
-    // toMonthly should NOT have been called
     expect(mocks.toMonthly).not.toHaveBeenCalled();
-    // formatPrice called with raw price 99
     expect(mocks.formatPrice).toHaveBeenCalledWith(99, expect.any(String), {
       currencyCode: "USD",
       showCurrencyCode: false,
@@ -577,7 +573,6 @@ describe("SubscriptionCard", () => {
   });
 
   it("uses rawPrice directly when shouldConvert is false (line 102 false branch)", () => {
-    // convertCurrency=false → shouldConvert=false → price = rawPrice
     render(
       <SubscriptionCard
         sub={getSubscription({ price: 50 })}
@@ -592,7 +587,6 @@ describe("SubscriptionCard", () => {
         onDelete={vi.fn()}
       />,
     );
-    // toMainCurrency should NOT have been called
     expect(mocks.toMainCurrency).not.toHaveBeenCalled();
   });
 
@@ -764,7 +758,6 @@ describe("SubscriptionCard", () => {
         "https://cdn.example.com/netflix.png",
       );
       expect(screen.getByText("Streaming")).toBeInTheDocument();
-      // toMonthly halves 20 → 10, then conversion doubles it → 20.
       expect(screen.getByText("20.00 $")).toBeInTheDocument();
       expect(screen.getByText("monthly", { selector: "p" })).toBeInTheDocument();
       expect(screen.getByText("next_payment")).toBeInTheDocument();
@@ -792,7 +785,6 @@ describe("SubscriptionCard", () => {
       );
 
       expect(screen.getByText("billing_preset_triennial")).toBeInTheDocument();
-      // Without category, payer, or payment method the row uses its fallbacks.
       expect(screen.getByText("category")).toBeInTheDocument();
       expect(screen.queryByText("Daniel")).not.toBeInTheDocument();
     });
@@ -826,7 +818,6 @@ describe("SubscriptionCard", () => {
       expect(screen.getByText("one_time")).toBeInTheDocument();
       expect(screen.queryByText("received_on")).not.toBeInTheDocument();
 
-      // A custom record without a website or image keeps a visible initial.
       rerender(
         <SubscriptionCard
           sub={getSubscription({

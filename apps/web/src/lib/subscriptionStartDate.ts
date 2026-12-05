@@ -1,6 +1,5 @@
 import { type BusinessCalendar, lastWeekdayOfMonth } from "@/lib/lastWeekday";
 
-/** Shift by one billing period, clamping to the target month's last day. */
 function shiftPaymentDate(
   nextPayment: string,
   cycle: string,

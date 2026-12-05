@@ -2,7 +2,6 @@ import { isCalendarHoliday } from "./business-calendar.mjs";
 
 export const LAST_WEEKDAY_CYCLE = "Last-Weekday";
 
-/** Last Monday-Friday outside the account's public/bank holiday calendar. */
 export function lastWeekdayOfMonth(value, calendar) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
   const date = new Date(value + "T12:00:00Z");
@@ -19,7 +18,6 @@ export function lastWeekdayOfMonth(value, calendar) {
   return date.toISOString().slice(0, 10);
 }
 
-/** The first allowed charge on or after a trial ends. */
 export function weekdayBillingOnOrAfter(value, calendar) {
   const last = lastWeekdayOfMonth(value, calendar);
   if (!last || last >= value) return last;

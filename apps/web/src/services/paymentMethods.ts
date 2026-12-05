@@ -8,7 +8,6 @@ export const paymentMethodsService = {
       sort: "order,name",
     }),
 
-  /** Returns a sorted list for use in forms (sort by order). */
   listForForm: (userId: string) =>
     client.collection("payment_methods").getFullList<PaymentMethod>({
       filter: client.filter("user = {:userId}", { userId }),

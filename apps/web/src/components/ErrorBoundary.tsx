@@ -9,10 +9,6 @@ interface State {
   error: Error | null;
 }
 
-/**
- * Catches unhandled React render errors and shows a fallback UI instead of
- * crashing the whole application.
- */
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 

@@ -20,8 +20,6 @@ export function OIDCCallbackPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
-  // The provider redirects here only once - guard against the effect running
-  // twice (StrictMode) and consuming the stored state a second time.
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -33,8 +31,6 @@ export function OIDCCallbackPage() {
       navigate({ to: "/login", replace: true });
     };
 
-    // The redirect URL is owned by the provider, so the query string is read
-    // straight from the browser instead of the router search params.
     const params = new URLSearchParams(window.location.search);
     const providerError = params.get("error");
     const code = params.get("code");

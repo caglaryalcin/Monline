@@ -16,7 +16,6 @@ describe("CurrencyInput", () => {
   it("shows a formatted value when not focused and value > 0", () => {
     render(<CurrencyInput value={10} onChange={() => {}} />);
     const input = screen.getByRole("textbox");
-    // formatNumber(10) → non-empty, e.g. "10.00"
     expect(input.getAttribute("value")).not.toBe("");
     expect(input.getAttribute("value")).toMatch(/10/);
   });
@@ -72,7 +71,6 @@ describe("CurrencyInput", () => {
 
   it("calls onChange with 0 on blur when the input is cleared", () => {
     const onChange = vi.fn();
-    // Fully controlled wrapper to keep value in sync with onChange
     function ControlledInput() {
       const [val, setVal] = React.useState<number>(10);
       return (
@@ -92,13 +90,11 @@ describe("CurrencyInput", () => {
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.blur(input);
     expect(onChange).toHaveBeenCalledWith(0);
-    // After blur with value=0, the formatted display is empty
     expect(input).toHaveValue("");
   });
 
   it("calls onChange with the parsed float on blur after typing", () => {
     const onChange = vi.fn();
-    // Fully controlled wrapper to keep value in sync with onChange
     function ControlledInput() {
       const [val, setVal] = React.useState<number>(0);
       return (
@@ -118,7 +114,6 @@ describe("CurrencyInput", () => {
     fireEvent.change(input, { target: { value: "19.99" } });
     fireEvent.blur(input);
     expect(onChange).toHaveBeenCalledWith(19.99);
-    // After blur the raw stays "19.99" because focused=false and formatNumber(19.99) is shown
     expect(input.getAttribute("value")).toMatch(/19\.99|19,99/);
   });
 
@@ -142,7 +137,6 @@ describe("CurrencyInput", () => {
     const onChange = vi.fn();
     render(<CurrencyInput value={0} onChange={onChange} />);
     const input = screen.getByRole("textbox");
-    // "1.000,50" → last separator is comma → 1000.50
     fireEvent.change(input, { target: { value: "1.000,50" } });
     expect(onChange).toHaveBeenCalledWith(1000.5);
   });
@@ -159,11 +153,8 @@ describe("CurrencyInput", () => {
     const input = screen.getByRole("textbox");
     fireEvent.focus(input);
     vi.runAllTimers();
-    // Shows raw "10" while focused
     expect(input).toHaveValue("10");
-    // External value changes while focused
     rerender(<CurrencyInput value={20} onChange={() => {}} />);
-    // Raw stays at "10" (useEffect skipped because !focused is false)
     expect(input).toHaveValue("10");
   });
 
@@ -173,13 +164,11 @@ describe("CurrencyInput", () => {
   });
 
   it("treats a non-numeric string value as 0 and shows empty display", () => {
-    // typeof value === "string" → parseFloat("abc") = NaN → || 0 → numeric = 0
     render(<CurrencyInput value="abc" onChange={() => {}} />);
     expect(screen.getByRole("textbox")).toHaveValue("");
   });
 
   it("treats string '0' as 0 and shows empty display", () => {
-    // typeof value === "string" → parseFloat("0") = 0 → || 0 keeps 0 → numeric = 0
     render(<CurrencyInput value="0" onChange={() => {}} />);
     expect(screen.getByRole("textbox")).toHaveValue("");
   });

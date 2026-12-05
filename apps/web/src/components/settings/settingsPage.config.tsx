@@ -57,7 +57,6 @@ export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabKey, ComponentType> = {
   theme: ThemeTab,
   notifications: NotificationsTab,
   delete: DeleteAccountTab,
-  // Legacy links redirect in SettingsPage; these entries never expose server controls.
   api_key: ProfileTab,
   exchange_rates: ProfileTab,
   registration: SecurityTab,

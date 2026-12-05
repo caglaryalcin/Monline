@@ -46,7 +46,7 @@ describe("HouseholdMemberFormRow", () => {
       />,
     );
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // cancel button
+    fireEvent.click(buttons[1]);
     expect(onCancel).toHaveBeenCalled();
   });
 

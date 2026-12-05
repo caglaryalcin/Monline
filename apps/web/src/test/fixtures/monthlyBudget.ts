@@ -1,7 +1,6 @@
 import type { MonthlyBudgetEntry } from "@/lib/monthlyBudget";
 import type { Subscription } from "@/types";
 
-// Test-only fixture, never imported by the application.
 export function monthlyBudgetFixture(now = new Date()) {
   const subscription: Subscription = {
     id: "test-subscription",

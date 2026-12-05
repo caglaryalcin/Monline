@@ -122,8 +122,6 @@ describe("src/domain/lib/pure/subscription-limits.js", () => {
   });
 
   it("never reactivates a paused subscription that the caller passes through", () => {
-    // /api/subscription/renew feeds the record's real `inactive` back in. A
-    // paused schedule must come back untouched rather than silently resuming.
     expect(advance({ today: "2026-06-01", inactive: true })).toEqual({
       nextPayment: "2026-01-01",
       paymentsCompleted: 0,
@@ -131,7 +129,6 @@ describe("src/domain/lib/pure/subscription-limits.js", () => {
       processed: 0,
     });
 
-    // Paused mid-schedule: still no advancement, and the tally is preserved.
     expect(
       advance({
         today: "2026-06-01",
@@ -148,8 +145,6 @@ describe("src/domain/lib/pure/subscription-limits.js", () => {
   });
 
   it("counts elapsed payments for date-bounded schedules too", () => {
-    // payments_completed is meaningful in both modes, so the API and the
-    // calendar can rely on it regardless of which bound was configured.
     expect(
       advance({ today: "2026-03-01", endDate: "2026-12-31" }),
     ).toMatchObject({

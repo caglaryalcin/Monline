@@ -20,8 +20,6 @@ routerAdd("POST", "/api/payments/{id}/mark-unpaid", (e) => {
     if (record.getString("user") !== e.auth.id) throw new NotFoundError();
     const subscriptionId = record.getString("subscription_id");
     const dueDate = record.getString("due_date").slice(0, 10);
-    // Old backups may contain several records for one calendar occurrence.
-    // Clear them together so a duplicate cannot keep that occurrence paid.
     const records =
       subscriptionId && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
         ? tx.findRecordsByFilter(

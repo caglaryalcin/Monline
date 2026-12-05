@@ -10,7 +10,6 @@ import type { PaymentRecord, Subscription } from "@/types";
 import { StatisticsDistributionCard } from "./StatisticsDistributionCard";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-// Give the real chart a measured size; jsdom has no browser layout engine.
 vi.mock("recharts", async (importOriginal) => {
   const actual = await importOriginal<typeof Recharts>();
   const { cloneElement } = await import("react");

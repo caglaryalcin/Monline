@@ -1,7 +1,5 @@
 const { Record, cronAdd, repository } = require("../runtime.cjs");
 const domainPath = __dirname;
-// ================================================================
-// CRON 1: Update Next Payment Dates
 cronAdd("updateNextPayment", "0 0 * * *", () => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const schedule = require(domainPath + "/lib/subscription-schedule.js");
@@ -16,9 +14,6 @@ cronAdd("updateNextPayment", "0 0 * * *", () => {
   );
 });
 
-// ================================================================
-// CRON 4: Send Payment Notifications (hourly, granular reminders)
-// ================================================================
 cronAdd("sendNotifications", "0 * * * *", async () => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const recordTypes = require(domainPath + "/lib/pure/record-types.js");
@@ -31,7 +26,6 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
   const currentHour = now.getHours();
   const todayStr = dateHelpers.formatLocalDate(today);
 
-  // Cleanup old notification_log entries once a day at midnight
   if (currentHour === 0) {
     try {
       const cutoff = new Date(today.getTime());
@@ -73,7 +67,6 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
         configs[0],
       );
 
-    // Parse reminders array - default to [{days:3, hour:8}] if absent
     let reminders = [
       {
         days: 3,
@@ -104,7 +97,6 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
     for (const reminder of dueReminders) {
       const days = Number(reminder.days);
       if (!isFinite(days)) continue;
-      // target: subscriptions whose next_payment is exactly `days` days from now
       const targetDate = new Date(today.getTime());
       targetDate.setDate(targetDate.getDate() + days);
       const targetDateStr = dateHelpers.formatLocalDate(targetDate);
@@ -116,7 +108,6 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
         const nextPayment = require("./lib/pure/subscription-pauses.mjs").nextUnpausedBillingDate(sub, cycleName);
         if (nextPayment !== targetDateStr) continue;
 
-        // Dedup: skip if already sent for this slot today
         try {
           const existing = repository.findRecordsByFilter(
             "notification_log",
@@ -182,7 +173,6 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
           { event: "payment", payer: payerName, days },
         );
 
-        // Log each sent subscription so we don't re-send
         for (const sub of subList) {
           try {
             const log = new Record(logCol);
@@ -201,9 +191,6 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
   console.log("[Monline] sendNotifications: completed for hour " + currentHour);
 });
 
-// ================================================================
-// CRON 5: Send Cancellation Notifications (hourly, granular reminders)
-// ================================================================
 cronAdd("sendCancellationNotifications", "0 * * * *", async () => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const recordTypes = require(domainPath + "/lib/pure/record-types.js");
@@ -223,7 +210,6 @@ cronAdd("sendCancellationNotifications", "0 * * * *", async () => {
     0,
   );
 
-  // Group by user
   const byUser = {};
   for (const sub of allSubs) {
     if (!recordTypes.isExpense(sub.get("record_type"))) continue;
@@ -335,11 +321,6 @@ cronAdd("sendCancellationNotifications", "0 * * * *", async () => {
   );
 });
 
-// ================================================================
-// CRON 7: Retry Due Payment Recording
-// ================================================================
-// Retry schedules that could not be saved at midnight. Recording and advancing
-// share one transaction; only opted-in subscriptions are confirmed paid.
 cronAdd("autoMarkPaid", "5 0 * * *", () => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const paymentTracking = require(domainPath + "/lib/auto-mark-paid.js");
@@ -350,9 +331,6 @@ cronAdd("autoMarkPaid", "5 0 * * *", () => {
   console.log("[Monline] autoMarkPaid: processed " + created + " schedules");
 });
 
-// ================================================================
-// CRON 8: Overdue Payment Reminders
-// ================================================================
 cronAdd("overduePaymentReminders", "0 9 * * *", async () => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const recordTypes = require(domainPath + "/lib/pure/record-types.js");
@@ -361,7 +339,6 @@ cronAdd("overduePaymentReminders", "0 9 * * *", async () => {
   today.setHours(0, 0, 0, 0);
   const todayStr = dateHelpers.formatLocalDate(today);
 
-  // Find active subscriptions whose next_payment is in the past
   const subs = repository.findRecordsByFilter(
     "subscriptions",
     "inactive = false && next_payment < {:today}",
@@ -383,7 +360,6 @@ cronAdd("overduePaymentReminders", "0 9 * * *", async () => {
 
       if (require("./lib/pure/subscription-pauses.mjs").isBillingPaused(sub, dueDate)) continue;
 
-      // Check if already paid
       const paid = repository.findRecordsByFilter(
         "payment_records",
         "subscription_id = {:sid} && due_date = {:date}",
@@ -397,7 +373,6 @@ cronAdd("overduePaymentReminders", "0 9 * * *", async () => {
       );
       if (paid.length > 0) continue;
 
-      // Check dedup in notification_log (don't send more than once per day)
       const reminderKey = "overdue_" + dueDate;
       const alreadySent = repository.findRecordsByFilter(
         "notification_log",
@@ -414,7 +389,6 @@ cronAdd("overduePaymentReminders", "0 9 * * *", async () => {
       );
       if (alreadySent.length > 0) continue;
 
-      // Get notification config
       let notifConfig;
       try {
         const configs = repository.findRecordsByFilter(
@@ -455,7 +429,6 @@ cronAdd("overduePaymentReminders", "0 9 * * *", async () => {
         message,
       );
 
-      // Log to prevent duplicate
       try {
         const logCol = repository.findCollectionByNameOrId("notification_log");
         const logRec = new Record(logCol);

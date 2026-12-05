@@ -14,10 +14,6 @@ export function buildBudgetPeriod(
   const first = new Date(now.getFullYear(), now.getMonth(), 1);
   const after = new Date(now.getFullYear(), now.getMonth() + count, 1);
   const day = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-  // A non-renewing subscription forecasts its saved next payment only.
-  // Stored records still enter the budget at their actual dates.
-  // The dashboard budget covers active subscriptions. Historical payment
-  // queries still retain disabled subscriptions and their recorded charges.
   const scheduled = subscriptions.filter((sub) => !sub.inactive).map((sub) => {
     if (sub.auto_renew || !sub.next_payment) return sub;
     const end = [sub.end_date, sub.next_payment].filter(Boolean).map((date) => date!.slice(0, 10)).sort()[0];

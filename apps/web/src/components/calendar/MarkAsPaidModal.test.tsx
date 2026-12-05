@@ -321,10 +321,8 @@ describe("MarkAsPaidModal", () => {
       subscription_id: "sub-1",
       user: "user-1",
       due_date: "2026-03-20",
-      // no amount field - existingRecord.amount is undefined (nullish)
     });
 
-    // The amount input should be pre-filled with sub.price (49.9)
     expect(screen.getByLabelText("amount")).toHaveValue(49.9);
   });
 
@@ -337,22 +335,18 @@ describe("MarkAsPaidModal", () => {
       user: "user-1",
       due_date: "2026-03-20",
       paid_at: "2026-03-20T10:00:00.000Z",
-      // no proof field → proofUrl returns null, isViewOnly is true
     });
 
     expect(screen.getByText("no_proof")).toBeInTheDocument();
-    // Should not show the upload section or the proof link
     expect(screen.getByRole("button", { name: "upload_proof" })).toBeInTheDocument();
   });
 
   it("shows saving label while mutation is pending (line 268 isPending branch)", async () => {
-    // Make save never resolve so isPending stays true
     create.mockImplementation(() => new Promise(() => {}));
     renderComponent();
 
     await userEvent.click(screen.getByRole("button", { name: "confirm_payment" }));
 
-    // While pending, the button label changes to t("saving")
     expect(screen.getByRole("button", { name: "saving" })).toBeInTheDocument();
   });
 
@@ -360,30 +354,19 @@ describe("MarkAsPaidModal", () => {
     renderComponent();
     const file = new File(["dummy"], "dummy.png", { type: "image/png" });
 
-    // Click the placeholder to trigger click on hidden input
     const uploadButton = screen.getByRole("button", { name: "upload_proof" });
     const clickSpy = vi.spyOn(HTMLElement.prototype, "click");
     await userEvent.click(uploadButton);
     expect(clickSpy).toHaveBeenCalled();
     clickSpy.mockRestore();
 
-    // Upload file
     await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file);
 
-    // Verify file name is shown
     expect(screen.getByText("dummy.png")).toBeInTheDocument();
 
-    // Remove file (clear button)
-    // Actually we can just find it by svg inside it or something, but let's click the button that appears besides the file name
-    // It's the button inside the same div as the filename. We can find by querying all buttons and clicking the 2nd (since 1st is dialog close)
-    // Actually simpler:
     const allButtons = screen.getAllByRole("button");
-    // "Close", "Remove file (X)", "Confirm payment"
-    // Wait, Dialog has a close button. Then we have "X" for file. Then "close" and "confirm_payment" at the bottom.
-    // The "X" button for file is the only one with no text inside.
     await fireEvent.click(allButtons.find((b) => b.textContent === "") || allButtons[1]);
 
-    // upload_proof button should return
     expect(screen.getByRole("button", { name: "upload_proof" })).toBeInTheDocument();
   });
 

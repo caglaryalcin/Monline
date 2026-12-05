@@ -253,7 +253,6 @@ describe("src/domain/lib/totp.js::direct helpers", () => {
   it("verifyTOTP accepts an explicit nowMs option instead of Date.now() (line 153 false branch)", () => {
     const now = 120_000;
     const { otp } = generateTotpWithNode(RFC6238_SECRET_BASE32, now);
-    // passes options.nowMs explicitly → settings.nowMs !== undefined → uses it directly
     expect(verifyTOTP(RFC6238_SECRET_BASE32, otp, { nowMs: now })).toBe(true);
     expect(verifyTOTP(RFC6238_SECRET_BASE32, "000000", { nowMs: now })).toBe(
       false,

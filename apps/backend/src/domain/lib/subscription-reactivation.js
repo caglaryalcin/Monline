@@ -3,8 +3,6 @@ const { isExpense } = require("./pure/record-types.js");
 const { projectedOccurrence } = require("./calendar-move.js");
 const { saveScheduledPayment } = require("./scheduled-payments.js");
 
-// Restore only this month when reactivation would otherwise leave its calendar
-// empty. Saved payments, including moved ones, and projected dates take priority.
 function restoreReactivatedMonth(app, subscription, today) {
   if (!validDate(today) || subscription.getBool("inactive") ||
       !isExpense(subscription.getString("record_type"))) return 0;

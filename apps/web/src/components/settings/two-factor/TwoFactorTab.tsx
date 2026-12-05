@@ -30,21 +30,17 @@ export function TwoFactorTab() {
   const isEnabled    = user?.totp_enabled ?? false;
   const isConfigured = user?.totp_configured ?? false;
 
-  // Setup flow state
   const [setupData, setSetupData]   = useState<SetupData | null>(null);
   const [setupCode, setSetupCode]   = useState("");
   const [setupLoading, setSetupLoading] = useState(false);
 
-  // Regen state
   const [showRegen, setShowRegen]   = useState(false);
   const [regenCode, setRegenCode]   = useState("");
   const [regenLoading, setRegenLoading] = useState(false);
   const [newBackup, setNewBackup]   = useState<string[] | null>(null);
 
-  // Active dialog
   const [dialog, setDialog] = useState<Dialog2FA>(null);
 
-  // ── Setup ──────────────────────────────────────────────────────────────────
   const startSetup = async () => {
     setSetupLoading(true);
     try {
@@ -59,7 +55,6 @@ export function TwoFactorTab() {
   };
 
   const verifyAndEnable = async () => {
-    /* v8 ignore next */
     if (!setupData) return;
     setSetupLoading(true);
     try {
@@ -75,7 +70,6 @@ export function TwoFactorTab() {
     }
   };
 
-  // ── Regen ──────────────────────────────────────────────────────────────────
   const regenBackup = async () => {
     setRegenLoading(true);
     try {
@@ -91,7 +85,6 @@ export function TwoFactorTab() {
     }
   };
 
-  // ── Dialog actions ─────────────────────────────────────────────────────────
   const handleDisable = async (code: string) => {
     await totpService.disable(code);
     if (user?.id) clearTrustedDevice(user.id);
@@ -116,7 +109,6 @@ export function TwoFactorTab() {
     setNewBackup(null);
   };
 
-  // ── Determine UI state ─────────────────────────────────────────────────────
   const state: "not_configured" | "disabled" | "enabled" =
     isEnabled ? "enabled" : isConfigured ? "disabled" : "not_configured";
 
@@ -126,9 +118,6 @@ export function TwoFactorTab() {
       <div className="space-y-6">
 
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
-        {/* STATE: not configured                                               */}
-        {/* ════════════════════════════════════════════════════════════════════ */}
         {state === "not_configured" && !setupData && (
           <Button onClick={startSetup} disabled={setupLoading} className="w-full rounded-xl">
             <Shield className="w-4 h-4 mr-2" />
@@ -136,9 +125,6 @@ export function TwoFactorTab() {
           </Button>
         )}
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
-        {/* Setup flow (inline)                                                 */}
-        {/* ════════════════════════════════════════════════════════════════════ */}
         {setupData && (
           <div className="space-y-6 rounded-2xl border bg-muted/30 p-6">
             <div>
@@ -178,9 +164,6 @@ export function TwoFactorTab() {
           </div>
         )}
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
-        {/* STATE: disabled (configured but off)                                */}
-        {/* ════════════════════════════════════════════════════════════════════ */}
         {state === "disabled" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-4">
@@ -198,17 +181,12 @@ export function TwoFactorTab() {
           </div>
         )}
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
-        {/* STATE: enabled                                                       */}
-        {/* ════════════════════════════════════════════════════════════════════ */}
         {state === "enabled" && (
           <div className="space-y-4">
-            {/* New backup codes shown after regen */}
             {newBackup && (
               <BackupCodesGrid codes={newBackup} title={t("new_backup_codes")} />
             )}
 
-            {/* Enable/disable switch */}
             <div className="flex items-center justify-between rounded-xl border bg-muted/30 p-4">
               <div>
                 <p className="text-sm font-medium">{t("two_factor_auth")}</p>
@@ -217,7 +195,6 @@ export function TwoFactorTab() {
               <Switch checked={true} onCheckedChange={() => setDialog("disable")} />
             </div>
 
-            {/* Regen backup codes */}
             {!showRegen && !newBackup && (
               <Button variant="outline" className="w-full rounded-xl" onClick={() => { setShowRegen(true); setRegenCode(""); }}>
                 <RefreshCw className="w-4 h-4 mr-2" />
@@ -243,7 +220,6 @@ export function TwoFactorTab() {
               </div>
             )}
 
-            {/* Delete */}
             <Button variant="outline" className="w-full rounded-xl text-destructive border-destructive/30 " onClick={() => setDialog("delete")}>
               <Trash2 className="w-4 h-4 mr-2" />
               {t("delete_2fa_setup")}
@@ -252,7 +228,6 @@ export function TwoFactorTab() {
         )}
       </div>
 
-      {/* ── Dialogs ── */}
 
       <OtpDialog
         open={dialog === "disable"}

@@ -7,7 +7,6 @@ import { isTrialDate, nextTrialPaymentDate } from "@/lib/subscriptionTrial";
 import { subscriptionsService } from "@/services/subscriptions";
 import type { Currency, Cycle, PaymentRecord, Subscription } from "@/types";
 
-// ─── Sub-types ───────────────────────────────────────────────────────────────
 
 export interface DayEntry {
   sub: Subscription;
@@ -21,7 +20,6 @@ export const PAYMENT_COLORS = {
   upcoming: "bg-muted/50 text-foreground border-border",
 };
 
-// ─── Category colors ─────────────────────────────────────────────────────────
 
 export const EVENT_COLORS = [
   "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
@@ -36,7 +34,6 @@ export const EVENT_COLORS = [
   "bg-teal-500/15 text-teal-700 dark:text-teal-400 border-teal-500/30",
 ];
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 export function toDateStr(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -63,9 +60,7 @@ export function getPaymentRecord(
   const paid = matches
     .filter((r) => !!r.paid_at)
     .sort(
-      /* v8 ignore start */
       (a, b) => new Date(b.paid_at ?? 0).getTime() - new Date(a.paid_at ?? 0).getTime(),
-      /* v8 ignore stop */
     );
 
   return paid[0] ?? matches[0];
@@ -73,10 +68,6 @@ export function getPaymentRecord(
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/**
- * Parses a stored date (date-only or ISO datetime) as a local calendar date so
- * comparisons stay in the user's timezone instead of drifting through UTC.
- */
 export function parseLocalDate(value: string | undefined | null): Date | null {
   if (!value) return null;
 
@@ -87,9 +78,6 @@ export function parseLocalDate(value: string | undefined | null): Date | null {
     const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
     const parsed = new Date(year, month - 1, day);
 
-    // Date silently rolls impossible days into the next month (Feb 31 becomes
-    // Mar 3), which would move a projection bound without anyone noticing, so
-    // only a value that round-trips unchanged is a real date.
     if (
       parsed.getFullYear() !== year ||
       parsed.getMonth() !== month - 1 ||
@@ -104,7 +92,6 @@ export function parseLocalDate(value: string | undefined | null): Date | null {
   const fallback = new Date(value);
   if (isNaN(fallback.getTime())) return null;
 
-  // Every bound is compared as a local calendar day, whatever shape it arrived in.
   return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate());
 }
 
@@ -129,7 +116,6 @@ export function getOccurrencesInMonth(
   return projectedDatesInMonth(sub, year, month, cycles).filter((date) => {
     const day = toDateStr(date);
     if (moved.has(day) || isBillingPaused(sub, day)) return false;
-    // A saved occurrence keeps its date when the owner's holiday preferences change.
     return cycleName !== "Last-Weekday" || isTrialDate(sub, day) || !records.some((record) => {
       const origin = record.scheduled_date || toDateOnly(record.due_date);
       return record.subscription_id === sub.id && origin !== day &&
@@ -156,12 +142,8 @@ function projectedDatesInMonth(
   const anchor = parseLocalDate(sub.next_payment);
   if (!anchor) return [];
   const projectionFrom = parseLocalDate(sub.calendar_projection_from);
-  // Clearing completed history must not recreate a finished schedule.
   if (projectionFrom && sub.inactive) return [];
 
-  // Credits are single dated payouts. Ignore any stale finite-schedule fields
-  // from older clients: the backend clears them, and they must never turn a
-  // one-time income record into a recurring calendar series.
   if (isCredit(sub) || cycleName === "One-Time") {
     if (sub.inactive || anchor < monthStart || anchor > monthEnd ||
         (projectionFrom && anchor < projectionFrom)) return [];
@@ -170,23 +152,15 @@ function projectedDatesInMonth(
 
   let cursor = anchor;
 
-  // Occurrences only exist inside the subscription's own lifetime: never before
-  // its start date and never after a cancellation or finite-schedule bound.
   const startDate = parseLocalDate(sub.start_date);
   const endDate = parseLocalDate(sub.cancellation_date);
   const scheduleEndDate = parseLocalDate(sub.end_date);
   const paymentLimit = Math.max(0, Math.floor(sub.payment_limit ?? 0));
   const paymentsCompleted = Math.max(0, Math.floor(sub.payments_completed ?? 0));
 
-  // Normally next_payment is the *upcoming* occurrence, so its index equals the
-  // number already elapsed. A completed count-bounded schedule is the exception:
-  // advanceFiniteSchedule parks next_payment on the final payment rather than
-  // advancing past it, so there the anchor is the last valid index instead.
   const countBoundReached = paymentLimit > 0 && paymentsCompleted >= paymentLimit;
   let occurrenceIndex = countBoundReached ? paymentLimit - 1 : paymentsCompleted;
 
-  // The current schedule starts at next_payment. Earlier dates must come from
-  // saved payment records, so deleting history cannot recreate unpaid charges.
   const rangeStart = new Date(
     Math.max(monthStart.getTime(), startDate?.getTime() ?? 0, anchor.getTime(), projectionFrom?.getTime() ?? 0),
   );
@@ -207,9 +181,6 @@ function projectedDatesInMonth(
 
   if (rangeStart > rangeEnd) return [];
 
-  // Preserve the intended day-of-month so month arithmetic never overflows.
-  // e.g. a subscription on the 30th must land on the 30th (or last day of
-  // shorter months), not silently drift when setMonth() wraps around.
   const originalDay = sub.billing_anchor_day || cursor.getDate();
 
   const addMonths = (d: Date, n: number): Date => {
@@ -242,14 +213,6 @@ function projectedDatesInMonth(
     return new Date(d);
   };
 
-  // An inactive subscription is normally hidden. The exception is one that went
-  // inactive by *finishing* its finite schedule: those payments really happened,
-  // so their history stays on the calendar (the bounds below already stop the
-  // projection at the final occurrence). A merely paused schedule still has
-  // payments ahead of it and must not project them, so "has a bound" is not
-  // enough - the bound has to have been reached. Both checks mirror the backend
-  // completion rules in src/domain/lib/pure/subscription-limits.js so the calendar
-  // and the cron agree on when a schedule is done.
   if (sub.inactive) {
     const dateBoundReached = !!scheduleEndDate && add(anchor) > scheduleEndDate;
     if (!countBoundReached && !dateBoundReached) return [];
@@ -269,7 +232,6 @@ function projectedDatesInMonth(
   return results;
 }
 
-/** price_in_main = price / currency.rate  (Wallos formula) */
 export function toMain(price: number, cur: Currency | undefined): number {
   if (!cur || !cur.rate || cur.is_main) return price;
   return price / cur.rate;

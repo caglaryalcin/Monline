@@ -105,7 +105,6 @@ it("retains an unconfirmed due date before advancing, independently of payment t
   expect(app.findRecordById("subscriptions", sub.id).get("next_payment")).toBe(
     "2026-11-23",
   );
-  // Neither retrying nor a later price change can replace the saved amount.
   sub = app.findRecordById("subscriptions", sub.id);
   sub.set("price", 99.9);
   app.save(sub);

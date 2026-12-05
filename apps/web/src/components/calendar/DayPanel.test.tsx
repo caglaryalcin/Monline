@@ -185,7 +185,7 @@ describe("DayPanel", () => {
       />,
     );
 
-    expect(screen.getByText("10 $")).toBeInTheDocument(); // Currency symbol from currencies list fallback
+    expect(screen.getByText("10 $")).toBeInTheDocument();
   });
 
   it("shows overdue badge and circledot in no-logo div when isOverdue is true", () => {
@@ -241,7 +241,6 @@ describe("DayPanel", () => {
       />,
     );
 
-    // today badge appears in the price section (diffDays === 0)
     const todayBadges = screen.getAllByText("today");
     expect(todayBadges.length).toBeGreaterThanOrEqual(1);
   });
@@ -351,15 +350,12 @@ describe("DayPanel", () => {
       />,
     );
 
-    // Monthly × 3 matches no preset, so it gets the "every N months" label
     expect(screen.getByText("billing_every_n_months")).toBeInTheDocument();
   });
 
   it("shows overdue CircleDot in logo-image div when isOverdue is true and logo exists", () => {
-    // getLogoUrl returns a URL (set in beforeEach to "https://cdn.example.com/netflix.png")
     const entry = {
       sub: getSubscription({ id: "sub-1" }),
-      // date is in the past relative to now, making isOverdue true
       date: new Date(2026, 2, 5),
     };
 
@@ -381,14 +377,11 @@ describe("DayPanel", () => {
       />,
     );
 
-    // Both "overdue" badge (in info section) and CircleDot (in logo-image div) are rendered
     expect(screen.getByText("payment_confirmation_pending")).toBeInTheDocument();
-    // The logo img must be present (getLogoUrl returned a URL)
     expect(screen.getByAltText("Netflix")).toBeInTheDocument();
   });
 
   it("uses the dollar sign fallback when cur is undefined (cur?.symbol ?? '$')", () => {
-    // sub has no expand, and its currency id doesn't match any currency in the list
     const entry = {
       sub: {
         ...getSubscription({ id: "sub-1", currency: "nonexistent-cur" }),
@@ -415,7 +408,6 @@ describe("DayPanel", () => {
       />,
     );
 
-    // formatPrice is called with "$" (the fallback symbol) because cur is undefined
     expect(mocks.formatPrice).toHaveBeenCalledWith(expect.any(Number), "$", {
       currencyCode: undefined,
     });
@@ -486,7 +478,6 @@ describe("DayPanel", () => {
     );
 
     expect(screen.getByText("credit_income")).toBeInTheDocument();
-    // Income reads as "+500 $", never as an amount owed.
     expect(screen.getByText(/\+/)).toBeInTheDocument();
   });
 });

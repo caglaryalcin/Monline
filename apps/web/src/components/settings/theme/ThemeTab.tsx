@@ -17,7 +17,6 @@ export function ThemeTab() {
   const { user } = useAuth();
   const mut = useUserSettingsMutation();
 
-  // Optimistic: use user's saved color, fallback to localStorage, fallback to default
   const [activeColor, setActiveColor] = useState<string>(
     () => getPreset(user?.color_theme ?? storedColor()).id,
   );
@@ -26,7 +25,6 @@ export function ThemeTab() {
     const preset = getPreset(id);
     setActiveColor(id);
     saveColorToStorage(id);
-    // Immediately update the CSS so the whole app reflects the change
     let el = document.getElementById("color-theme") as HTMLStyleElement | null;
     if (!el) {
       el = document.createElement("style");
@@ -52,7 +50,6 @@ export function ThemeTab() {
 
         <Separator />
 
-        {/* Custom CSS */}
         <div className="space-y-2">
           <Label className="text-base font-semibold">{t("custom_css")}</Label>
           <p className="text-sm text-muted-foreground">{t("custom_css_desc")}</p>

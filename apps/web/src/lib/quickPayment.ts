@@ -19,7 +19,6 @@ export interface QuickPaymentActions {
   select: (subscription: Subscription, date?: string) => void;
 }
 
-/** Saved pending charges remain payable after the scheduler advances next_payment. */
 export function quickPaymentTarget(
   subscription: Subscription,
   records: PaymentRecord[],

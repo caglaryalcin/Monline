@@ -1,15 +1,10 @@
-/** Shared by inline previews, saved subscription logos and the manual logo search.
- * These are visual name aliases only; they do not classify statement payments.
- */
 interface LogoService {
   domain: string;
   iconSlug: string;
   logoUrl?: string;
 }
 
-// domain, pipe-separated names/aliases, optional Simple Icons slug and bundled logo
 const SERVICES: [string, string, string?, string?][] = [
-  // Hosting, cloud and developer tools
   ["vercel.com", "Vercel"],
   ["netlify.com", "Netlify"],
   ["cloudflare.com", "Cloudflare|Cloudflare Workers"],
@@ -59,7 +54,6 @@ const SERVICES: [string, string, string?, string?][] = [
   ["squarespace.com", "Squarespace"],
   ["wix.com", "Wix"],
   ["shopify.com", "Shopify"],
-  // Browsers, privacy and security
   [
     "firefox.com",
     "Firefox|Firefox Browser|Mozilla Firefox|Firefox Nightly|Firefox Developer Edition",
@@ -83,7 +77,6 @@ const SERVICES: [string, string, string?, string?][] = [
   ["adguard.com", "AdGuard|AdGuard VPN", "adguard"],
   ["norton.com", "Norton|Norton 360", "norton"],
   ["malwarebytes.com", "Malwarebytes"],
-  // Streaming, music and communities
   ["kick.com", "Kick"],
   ["twitch.tv", "Twitch|Twitch Turbo", "twitch"],
   [
@@ -117,7 +110,6 @@ const SERVICES: [string, string, string?, string?][] = [
   ["patreon.com", "Patreon"],
   ["substack.com", "Substack"],
   ["medium.com", "Medium"],
-  // Google, Apple, Microsoft and storage
   ["google.com", "Google"],
   ["one.google.com", "Google One|Google Storage", "google"],
   ["drive.google.com", "Google Drive", "googledrive"],
@@ -142,7 +134,6 @@ const SERVICES: [string, string, string?, string?][] = [
   ["backblaze.com", "Backblaze"],
   ["idrive.com", "IDrive"],
   ["wetransfer.com", "WeTransfer"],
-  // Design, productivity and communication
   [
     "adobe.com",
     "Adobe|Adobe Creative Cloud|Creative Cloud|Photoshop|Illustrator|Adobe Acrobat",
@@ -184,7 +175,6 @@ const SERVICES: [string, string, string?, string?][] = [
   ["elevenlabs.io", "ElevenLabs", "elevenlabs"],
   ["runwayml.com", "Runway|RunwayML", "runway"],
   ["suno.com", "Suno"],
-  // Games, education and other common memberships
   ["faceit.com", "FACEIT|FACEIT Premium|FACEIT Plus", "faceit", "/assets/logos/faceit.svg"],
   ["store.supercell.com", "Supercell Store|Supercell", "supercell"],
   ["steampowered.com", "Steam", "steam"],
@@ -235,8 +225,6 @@ export function findLogoService(name: string): LogoService | undefined {
   const normalized = normalizeLogoName(name);
   const exact = byName.get(normalized);
   if (exact) return exact;
-  // Match plan labels and storage capacities without guessing company.com addresses or
-  // matching part of a different company name (e.g. Kick vs Kickstarter).
   let candidate = normalized;
   for (let step = 0; step < 3; step++) {
     const withoutPlan = candidate.replace(

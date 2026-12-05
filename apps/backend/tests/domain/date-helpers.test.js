@@ -73,7 +73,6 @@ describe("src/domain/lib/date-helpers.js", () => {
         1,
       ).toISOString(),
     ).toBe("2026-02-28T00:00:00.000Z");
-    // Quarterly: 1 quarter = 3 months
     expect(
       advanceDate(
         new Date("2026-01-01T00:00:00.000Z"),
@@ -81,7 +80,6 @@ describe("src/domain/lib/date-helpers.js", () => {
         1,
       ).toISOString(),
     ).toBe("2026-04-01T00:00:00.000Z");
-    // Quarterly with frequency=2: 2 quarters = 6 months
     expect(
       advanceDate(
         new Date("2026-01-01T00:00:00.000Z"),
@@ -89,7 +87,6 @@ describe("src/domain/lib/date-helpers.js", () => {
         2,
       ).toISOString(),
     ).toBe("2026-07-01T00:00:00.000Z");
-    // Half-Yearly: 1 half-year = 6 months
     expect(
       advanceDate(
         new Date("2026-01-01T00:00:00.000Z"),
@@ -114,11 +111,6 @@ describe("src/domain/lib/date-helpers.js", () => {
       else process.env.TZ = realTZ;
     });
 
-    // These legacy dates are stored as UTC instants. Advancing them
-    // with local accessors reads a different calendar day west of Greenwich,
-    // which then overflows short months and lands a day late. Pinning the
-    // timezone here makes the regression reproducible on any machine rather
-    // than only on the maintainer's.
     it.each([
       ["UTC", "UTC"],
       ["a negative offset", "America/Sao_Paulo"],
@@ -190,9 +182,6 @@ describe("src/domain/lib/date-helpers.js", () => {
       expect(formatLocalDate(new Date(2026, 11, 31))).toBe("2026-12-31");
     });
 
-    // The whole point of the helper: an evening west of Greenwich, or any
-    // late hour east of it, is a different calendar day in UTC. Serialising
-    // with toISOString() there returns the neighbouring day.
     it("reports the local calendar day, not the UTC one", () => {
       process.env.TZ = "America/Sao_Paulo";
       const brazilEvening = new Date("2026-08-22T01:30:00.000Z");
@@ -210,15 +199,10 @@ describe("src/domain/lib/date-helpers.js", () => {
     expect(getPricePerMonth(10, "Daily", 1, 1)).toBeCloseTo(304.4);
     expect(getPricePerMonth(21, "Weekly", 3, 1)).toBeCloseTo(30.33, 2);
     expect(getPricePerMonth(24, "Monthly", 2, 1)).toBe(12);
-    // Quarterly: $90 every quarter (3 months) → $30/month
     expect(getPricePerMonth(90, "Quarterly", 1, 1)).toBe(30);
-    // Quarterly with frequency=2: $90 every 2 quarters (6 months) → $15/month
     expect(getPricePerMonth(90, "Quarterly", 2, 1)).toBe(15);
-    // Half-Yearly: $60 every half-year (6 months) → $10/month
     expect(getPricePerMonth(60, "Half-Yearly", 1, 1)).toBe(10);
     expect(getPricePerMonth(120, "Yearly", 2, 1)).toBe(5);
-    // One-Time is a single dated payout: it contributes nothing to a
-    // recurring monthly total, however large the amount is.
     expect(getPricePerMonth(2000, "One-Time", 1, 1)).toBe(0);
   });
 

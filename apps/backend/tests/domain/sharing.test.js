@@ -274,7 +274,6 @@ it("emails only newly granted recipients and deduplicates direct/group overlaps 
   });
   expect(send).toHaveBeenCalledTimes(3);
   expect(send.mock.lastCall[0].to).toEqual([{ address: "user3@example.test" }]);
-  // A direct edit grant remains effective even if the group's permission is read.
   await share(
     ["user1@example.test"],
     { "user1@example.test": "edit" },
@@ -426,7 +425,6 @@ it("requires explicit email approval before direct access and confirms the perso
   expect(review.response.status).toBe(200);
   expect(review.html).toContain("HBO");
   expect(review.response.headers.get("referrer-policy")).toBe("strict-origin");
-  // Following the mail link (including by a scanner) never approves a request.
   expect(
     (await request("/api/sharing/shared-subscriptions", viewer)).data,
   ).toEqual([]);
@@ -477,7 +475,6 @@ it("activates group invitations on approval and removes subscription access when
   expect(
     (await request("/api/sharing/shared-subscriptions", viewer)).data,
   ).toEqual([]);
-  // Removing the association retains the reusable group and approved contact.
   expect((await request("/api/sharing/groups")).data).toHaveLength(1);
   expect(
     (await request("/api/data/household")).data.items.find(

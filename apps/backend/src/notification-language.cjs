@@ -35,7 +35,6 @@ function amountLabel(sub, language) {
         currency: sub.currency_code,
       }).format(Number(sub.price));
     } catch {
-      /* Custom currencies retain their configured symbol. */
     }
   }
   return (

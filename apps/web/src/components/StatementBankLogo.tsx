@@ -4,8 +4,6 @@ import { useState } from "react";
 import type { StatementBank } from "@/lib/statements";
 import { cn } from "@/lib/utils";
 
-// Bundled from the banks' official website header logos. The PDF itself stays
-// on the user's device; its detected bank selects the corresponding asset.
 const BANK_LOGOS: Record<StatementBank, string> = {
   enpara: "/assets/logos/banks/enpara.svg",
   denizbank: "/assets/logos/banks/denizbank.svg",

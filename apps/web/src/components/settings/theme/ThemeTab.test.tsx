@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-// ── Hoisted mocks ─────────────────────────────────────────────────────────────
 
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
 
@@ -51,7 +50,6 @@ import { DEFAULT_COLOR } from "@/lib/color-presets";
 
 import { ThemeTab } from "./ThemeTab";
 
-// ── Local localStorage stub ───────────────────────────────────────────────────
 
 const localStorageStore: Record<string, string> = {};
 const localStorageMock = {
@@ -69,7 +67,6 @@ const localStorageMock = {
 
 vi.stubGlobal("localStorage", localStorageMock);
 
-// ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("ThemeTab", () => {
   beforeEach(() => {

@@ -59,7 +59,6 @@ describe("ProfileAvatarCard", () => {
       />,
     );
 
-    // buttons: [0] = avatar circle, [1] = camera overlay, [2] = change_avatar
     const buttons = screen.getAllByRole("button");
     await userEvent.click(buttons[1]);
 

@@ -71,8 +71,8 @@ describe("RegistrationTab", () => {
     expect(switches).toHaveLength(3);
 
     await waitFor(() => {
-      expect(switches[0]).toBeChecked(); // open_registrations
-      expect(switches[1]).not.toBeChecked(); // require_email_validation
+      expect(switches[0]).toBeChecked();
+      expect(switches[1]).not.toBeChecked();
     });
   });
 
@@ -87,7 +87,7 @@ describe("RegistrationTab", () => {
     renderComponent(data);
 
     const switchBtn = await screen.findAllByRole("switch");
-    fireEvent.click(switchBtn[0]); // open_registrations
+    fireEvent.click(switchBtn[0]);
 
     await waitFor(() => {
       expect(serverSettingsService.updateSettings).toHaveBeenCalledWith({

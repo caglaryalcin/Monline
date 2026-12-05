@@ -2,7 +2,6 @@ function field(subscription, key) {
   return typeof subscription?.get === "function" ? subscription.get(key) : subscription?.[key];
 }
 
-/** Prices are retained as a timeline; reaching a date never rewrites the base price. */
 export function subscriptionPrice(subscription, date) {
   let price = Number(field(subscription, "price") || 0);
   let latest = "";

@@ -11,18 +11,15 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Convert a price to the main currency using exchange rates. */
 export function toMainCurrency(price: number, cur: Currency | undefined): number {
   if (!cur || !cur.rate || cur.is_main) return price;
   return price / cur.rate;
 }
 
-/** Get the full URL for a subscription logo, or null. */
 export function getLogoUrl(sub: Subscription): string | null {
   return subscriptionsService.logoUrl(sub) ?? automaticLogoUrls(sub)[0] ?? null;
 }
 
-/** Color palette for calendar chips and charts. */
 export const EVENT_COLORS = [
   "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
   "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
@@ -36,7 +33,6 @@ export const EVENT_COLORS = [
   "bg-teal-500/15 text-teal-700 dark:text-teal-400 border-teal-500/30",
 ];
 
-/** Stable color for a subscription based on its ID hash. */
 export function getColorForSub(sub: Subscription, index: number): string {
   const hash = sub.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
   return EVENT_COLORS[(hash + index) % EVENT_COLORS.length];
@@ -45,11 +41,9 @@ export function getColorForSub(sub: Subscription, index: number): string {
 interface PriceFormatOptions {
   currencyCode?: string;
   locale?: string;
-  /** Render as "$30.00 USD": symbol before the amount, ISO code after it. */
   showCurrencyCode?: boolean;
 }
 
-/** Return the number of fraction digits defined for an ISO 4217 currency. */
 export function getCurrencyFractionDigits(currencyCode?: string): number {
   if (!currencyCode) return 2;
 
@@ -65,13 +59,11 @@ export function getCurrencyFractionDigits(currencyCode?: string): number {
   }
 }
 
-/** Format a price with a currency symbol and the currency's natural precision. */
 export function formatPrice(
   price: number,
   symbol: string,
   options: PriceFormatOptions | string = {},
 ): string {
-  // Keep accepting a locale string for backwards compatibility.
   const opts = typeof options === "string" ? {} : options;
   const locale = typeof options === "string" ? options : (options.locale ?? resolveNumberLocale());
   const fractionDigits = getCurrencyFractionDigits(opts.currencyCode);
@@ -86,14 +78,10 @@ export function formatPrice(
     amount = price.toFixed(fractionDigits);
   }
 
-  // Ambiguous symbols such as "$" are clearer with the ISO code beside them.
   const code = opts.showCurrencyCode ? opts.currencyCode?.trim().toUpperCase() : undefined;
   return code ? `${symbol}${amount} ${code}` : `${amount} ${symbol}`;
 }
 
-/**
- * Convert a price to monthly based on cycle name and frequency.
- */
 export function toMonthly(price: number, cycleName: string, frequency: number): number {
   const f = frequency || 1;
   switch (cycleName) {
@@ -111,16 +99,12 @@ export function toMonthly(price: number, cycleName: string, frequency: number): 
     case "Yearly":
       return price / (f * 12);
     case "One-Time":
-      // A single dated payout has no recurring monthly equivalent.
       return 0;
     default:
       return price;
   }
 }
 
-/**
- * Format a date string as localized short date.
- */
 export function formatDate(dateStr: string, locale = i18n.resolvedLanguage ?? "en-US"): string {
   if (!dateStr) return "";
   try {
@@ -134,16 +118,11 @@ export function formatDate(dateStr: string, locale = i18n.resolvedLanguage ?? "e
   }
 }
 
-/** Parse a "YYYY-MM-DD" string as local midnight (avoids UTC shift). */
 function parseLocalDate(dateStr: string): Date {
   const [y, m, d] = dateStr.slice(0, 10).split("-").map(Number);
   return new Date(y, m - 1, d);
 }
 
-/**
- * Returns a URL only if it uses http or https protocol.
- * Returns null for javascript:, data:, vbscript:, or any other unsafe protocol.
- */
 export function sanitizeHref(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
@@ -152,15 +131,10 @@ export function sanitizeHref(url: string | null | undefined): string | null {
       return url;
     }
   } catch {
-    // Not a valid absolute URL - could be relative or malformed; reject
   }
   return null;
 }
 
-/**
- * Return an image URL only when it uses a scheme safe to render (http, https,
- * or a local blob preview). Relative paths resolve against the current origin.
- */
 export function sanitizeImageSrc(src: string | null | undefined): string | null {
   if (!src) return null;
   try {
@@ -169,14 +143,10 @@ export function sanitizeImageSrc(src: string | null | undefined): string | null 
       return parsed.href;
     }
   } catch {
-    // Unparseable - reject
   }
   return null;
 }
 
-/**
- * Days until a date.
- */
 export function daysUntil(dateStr: string): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -184,9 +154,6 @@ export function daysUntil(dateStr: string): number {
   return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-/**
- * Progress percentage between start date and next payment.
- */
 export function subscriptionProgress(startDate: string, nextPayment: string): number {
   if (!startDate || !nextPayment) return 0;
   const start = parseLocalDate(startDate).getTime();

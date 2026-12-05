@@ -3,7 +3,6 @@ import { isCredit } from "@/lib/recordTypes";
 import { paymentOwnerId, withStandalonePayments } from "@/lib/standalonePayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
-/** Confirmed charges, shared by the monthly and category statistics. */
 export function recordedPayments(
   subscriptions: Subscription[],
   currencies: Currency[],
@@ -33,8 +32,6 @@ export function recordedPayments(
       typeof record.amount === "number" && Number.isFinite(record.amount) && record.amount >= 0;
     return {
       subscription,
-      // Also correct legacy automatic catch-up records stamped on the renewal
-      // day. Manually confirmed payments retain their actual payment date.
       paidAt: record.auto_paid ? (parseLocalDate(record.due_date) ?? paidAt) : paidAt,
       amount: validAmount
         ? Number(((record.amount! / (currency?.rate || 1)) * mainRate).toFixed(2))

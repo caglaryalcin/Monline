@@ -17,7 +17,6 @@ export interface MonthlyBudgetEntry {
   status: "paid" | "overdue" | "pending" | "scheduled";
 }
 
-/** Charges due this calendar month, rather than monthly equivalents of annual prices. */
 export function buildMonthlyBudget(
   subscriptions: Subscription[],
   currencies: Currency[],
@@ -44,7 +43,6 @@ export function buildMonthlyBudget(
         toDateStr,
       ),
     );
-    // Keep saved charges, including unconfirmed ones, after the schedule advances.
     for (const record of subscriptionRecords) {
       dates.add(toDateOnly(record.due_date));
     }

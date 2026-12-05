@@ -54,7 +54,6 @@ function localDay(date, formatter) {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-/** Public/bank closures include partial days and every day of multi-day holidays. */
 export function isCalendarHoliday(day, value) {
   const calendar = calendarFor(value);
   if (!calendar) return false;

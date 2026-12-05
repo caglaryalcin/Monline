@@ -128,7 +128,6 @@ describe("ApiKeyFormDialog", () => {
     expect(onSubmit).toHaveBeenCalledWith("My Key", ["subscriptions:read"]);
   });
 
-  // Line 108: guard - does not call onSubmit when name is empty (even if button click forced)
   it("does not call onSubmit when name is empty (line 108 guard)", () => {
     const onSubmit = vi.fn();
     render(
@@ -143,13 +142,11 @@ describe("ApiKeyFormDialog", () => {
         initialPermissions={["subscriptions:read"]}
       />,
     );
-    // Button is disabled when name is empty, but we force click via Enter key with empty name
     const nameInput = screen.getByPlaceholderText("api_key_name_placeholder");
     fireEvent.keyDown(nameInput, { key: "Enter" });
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  // Line 108: guard - does not call onSubmit when permissions are empty
   it("does not call onSubmit when permissions are empty (line 108 guard)", () => {
     const onSubmit = vi.fn();
     render(
@@ -165,7 +162,6 @@ describe("ApiKeyFormDialog", () => {
     );
     const nameInput = screen.getByPlaceholderText("api_key_name_placeholder");
     fireEvent.change(nameInput, { target: { value: "My Key" } });
-    // No permissions selected - submit is disabled but also handleSubmit guard fires
     fireEvent.keyDown(nameInput, { key: "Enter" });
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -241,7 +237,6 @@ describe("ApiKeyFormDialog", () => {
         initialName="My Key"
       />,
     );
-    // The spinner div should be present
     expect(screen.getByText("Creating...")).toBeInTheDocument();
   });
 
@@ -257,10 +252,8 @@ describe("ApiKeyFormDialog", () => {
         nameInputId="key-name"
       />,
     );
-    // Find the first Read button (subscriptions:read)
     const readButtons = screen.getAllByText("Read");
     fireEvent.click(readButtons[0]);
-    // Should now be selected - click again to deselect
     fireEvent.click(readButtons[0]);
   });
 
@@ -278,11 +271,9 @@ describe("ApiKeyFormDialog", () => {
     );
     const writeButtons = screen.getAllByText("Write");
     fireEvent.click(writeButtons[0]);
-    // Write for subscriptions should also enable subscriptions:read
     const nameInput = screen.getByPlaceholderText("api_key_name_placeholder");
     fireEvent.change(nameInput, { target: { value: "My Key" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    // subscriptions:write selected means subscriptions:read is also added
   });
 
   it("submits write-only permission without auto-adding read when group has no read permission", () => {
@@ -324,7 +315,6 @@ describe("ApiKeyFormDialog", () => {
     );
     const writeButtons = screen.getAllByText("Write");
     fireEvent.click(writeButtons[0]);
-    // After deselect, write should be gone
   });
 
   it("resets form state when dialog is reopened", () => {
@@ -388,7 +378,6 @@ describe("ApiKeyFormDialog", () => {
     expect(screen.getByTestId("custom-icon")).toBeInTheDocument();
   });
 
-  // Line 121: dialog onOpenChange triggers handleClose when dialog is closed externally
   it("calls onClose via dialog onOpenChange when dialog is closed with Escape (line 121)", () => {
     const onClose = vi.fn();
     render(
@@ -402,7 +391,6 @@ describe("ApiKeyFormDialog", () => {
         nameInputId="key-name"
       />,
     );
-    // Pressing Escape triggers onOpenChange(false) which calls handleClose -> onClose
     fireEvent.keyDown(document, { key: "Escape", code: "Escape" });
     expect(onClose).toHaveBeenCalled();
   });
@@ -420,7 +408,6 @@ describe("CreateApiKeyDialog", () => {
     render(
       <CreateApiKeyDialog open={true} onClose={vi.fn()} onSubmit={vi.fn()} isPending={false} />,
     );
-    // The fallback helper text is rendered when translation doesn't have a second sentence
     expect(screen.getByText("new_api_key")).toBeInTheDocument();
   });
 });

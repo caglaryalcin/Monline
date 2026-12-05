@@ -6,8 +6,6 @@ const {
 } = require("./pure/subscription-limits.js");
 const { saveScheduledPayment } = require("./scheduled-payments.js");
 
-// Non-renewing subscriptions still need their due occurrence recorded, but
-// their next_payment stays unchanged until explicitly renewed.
 const DUE_FILTER =
   "inactive = false && next_payment != '' && (auto_renew = true || next_payment >= {:today}) && " +
   "(next_payment < {:tomorrow} || (end_date != '' && end_date < {:today}))";
@@ -69,8 +67,6 @@ function advanceDueSubscriptions(app, today) {
   let processed = 0;
   for (const sub of subs) {
     if (!isExpense(sub.get("record_type"))) continue;
-    // Failure rolls back the records and date together. Other subscriptions
-    // can proceed; this one can be retried without losing or duplicating days.
     try {
       advanceSubscription(app, sub.id, today, !!sub.get("auto_renew"));
       processed++;

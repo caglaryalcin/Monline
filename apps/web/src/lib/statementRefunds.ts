@@ -1,6 +1,5 @@
 import { type ReviewTransaction, validStatementDate } from "@/lib/statements";
 
-/** Keep the merchant identity; remove refund labels, not product/channel names. */
 export function refundMerchantName(value: string) {
   return value
     .replace(/ı/g, "i")
@@ -17,7 +16,6 @@ export function refundMerchantName(value: string) {
     .trim();
 }
 
-/** Match full refunds within one PDF, consuming each charge/refund only once. */
 export function matchStatementRefunds(rows: ReviewTransaction[]) {
   const cancelledIds = new Set<string>();
   const pending = new Map<string, ReviewTransaction[]>();
@@ -31,7 +29,6 @@ export function matchStatementRefunds(rows: ReviewTransaction[]) {
     );
 
   for (const { row } of ordered) {
-    // An ambiguous PDF amount must stay available for manual review.
     if (
       row.uncertain ||
       !validStatementDate(row.date) ||
@@ -47,8 +44,6 @@ export function matchStatementRefunds(rows: ReviewTransaction[]) {
       charges.push(row);
       pending.set(key, charges);
     } else {
-      // The most recent matching charge on/before the refund date. PDF row
-      // order may run backwards, and a refund may appear on a later page.
       const charge = charges.pop();
       if (charge) {
         cancelledIds.add(charge.id);

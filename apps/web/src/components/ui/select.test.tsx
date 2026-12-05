@@ -12,12 +12,10 @@ import {
   SelectValue,
 } from "./select";
 
-// Radix Select uses pointer capture APIs not available in JSDOM
 beforeAll(() => {
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.setPointerCapture = () => {};
   Element.prototype.releasePointerCapture = () => {};
-  // Radix Select also calls scrollIntoView when opening the dropdown
   Element.prototype.scrollIntoView = () => {};
 });
 

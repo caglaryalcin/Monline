@@ -12,11 +12,6 @@ interface OIDCLoginButtonProps {
   remember?: boolean;
 }
 
-/**
- * Starts the OIDC authorization code flow: asks the backend for the provider
- * URL, remembers the issued state so the callback can validate it, then hands
- * the browser over to the provider.
- */
 export function OIDCLoginButton({ providerName, remember = false }: OIDCLoginButtonProps) {
   const { t } = useTranslation();
   const [isRedirecting, setIsRedirecting] = useState(false);

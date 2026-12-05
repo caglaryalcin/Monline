@@ -154,8 +154,6 @@ describe("SubscriptionHistoryDialog", () => {
       .map((item) => item.querySelector("p")?.textContent);
     expect(labels).toEqual(["history_event_price_changed", "history_event_created"]);
 
-    // The raise renders both sides plus its percentage; the old price also
-    // appears as the opening price on the created event.
     expect(screen.getAllByText("10.00 $")).toHaveLength(2);
     expect(screen.getByText("12.00 $")).toBeInTheDocument();
     expect(screen.getByText(/\+20/)).toBeInTheDocument();
@@ -212,7 +210,6 @@ describe("SubscriptionHistoryDialog", () => {
     renderDialog(getSubscription({ record_type: "credit" }));
 
     expect(await screen.findByText("total_received")).toBeInTheDocument();
-    // No start date to report - only the payment count is captioned.
     expect(screen.getByText("history_payments:8")).toBeInTheDocument();
     expect(screen.getByText("date(2026-01-01) · history_backfilled")).toBeInTheDocument();
   });

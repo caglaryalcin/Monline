@@ -80,7 +80,6 @@ export function Layout() {
         } as CSSProperties
       }
     >
-      {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm lg:hidden transition-all duration-300"
@@ -88,7 +87,6 @@ export function Layout() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         id="monline-sidebar"
         className={cn(
@@ -100,7 +98,6 @@ export function Layout() {
         )}
       >
         <div className="flex h-full flex-col">
-          {/* Logo Area */}
           <div className="relative flex h-[var(--monline-header-height)] shrink-0 items-center justify-between border-b border-border px-4 pt-2">
             <Link
               to="/dashboard"
@@ -132,7 +129,6 @@ export function Layout() {
             </Button>
           </div>
 
-          {/* Desktop collapse toggle */}
           <button
             type="button"
             onClick={() => {
@@ -160,7 +156,6 @@ export function Layout() {
             </svg>
           </button>
 
-          {/* Navigation */}
           <nav className="flex-1 overflow-y-auto px-3 py-6 space-y-2 overflow-x-hidden">
             <TooltipProvider delayDuration={0}>
               {navItems.map(({ key, path, icon: Icon }) => {
@@ -215,7 +210,6 @@ export function Layout() {
         )}
       </aside>
 
-      {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden relative">
         <header className="flex h-[var(--monline-header-height)] shrink-0 items-center justify-between border-b border-border bg-background px-4 md:px-8 lg:px-10">
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
@@ -268,7 +262,6 @@ export function Layout() {
           </div>
         </header>
 
-        {/* Page content */}
         <main
           className={cn(
             "monline-page min-h-0 min-w-0 flex-1 overflow-y-auto w-full max-w-[1600px] mx-auto p-4 md:p-8 lg:p-10",

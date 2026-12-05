@@ -59,8 +59,6 @@ export function DashboardPage() {
     : "";
 
   useEffect(() => {
-    // Refresh the current month's stored cost after changes, including zero
-    // after the last deletion. Older months remain historical snapshots.
     if (
       snapshotKey &&
       snapshotKey !== lastSnapshot.current &&

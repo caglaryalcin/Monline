@@ -58,7 +58,6 @@ export function DayPanel({
   return (
     <Card className="animate-in slide-in-from-top-2 duration-200">
       <CardContent className="p-0">
-        {/* Panel header */}
         <div className="flex items-center justify-between px-4 py-3">
           <div>
             <p className="font-semibold">
@@ -87,7 +86,6 @@ export function DayPanel({
           </Button>
         </div>
 
-        {/* Subscription list */}
         {entries.length > 0 && (
           <div className="divide-y">
             {entries.map((entry) => {
@@ -118,7 +116,6 @@ export function DayPanel({
                     colorClass,
                   )}
                 >
-                  {/* Logo */}
                   <div className="relative h-11 w-11 shrink-0 overflow-visible">
                     {logo ? (
                       <div className="h-full w-full overflow-hidden rounded-xl border bg-background p-1.5">
@@ -134,7 +131,6 @@ export function DayPanel({
                         {sub.name[0]?.toUpperCase()}
                       </div>
                     )}
-                    {/* Keep the status badge outside the clipped logo frame. */}
                     {isAwaitingConfirmation && (
                       <span
                         aria-hidden="true"
@@ -145,7 +141,6 @@ export function DayPanel({
                     )}
                   </div>
 
-                  {/* Main info */}
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm truncate">{sub.name}</p>
                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -180,7 +175,6 @@ export function DayPanel({
                     </div>
                   </div>
 
-                  {/* Price + badge */}
                   <div className="shrink-0 text-right">
                     <p className="font-semibold text-sm">
                       {credit ? "+" : ""}

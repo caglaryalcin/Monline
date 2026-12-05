@@ -45,14 +45,12 @@ describe("src/domain/lib/pure/logo-utils.js", () => {
 
   it("does not enter the fallback block when img tags already fill the limit (line 55 false branch)", () => {
     const html = `<img src="https://cdn.example.com/logo.png" />`;
-    // limit=1 is filled by the img tag → imageUrls.length === limit → fallback never entered
     expect(extractImageUrlsFromPage(html, 1)).toEqual([
       "https://cdn.example.com/logo.png",
     ]);
   });
 
   it("fallback pattern 3 processes plain image URLs in text (lines 69-80)", () => {
-    // no img tags → fallback runs; pattern 3 matches a plain .png URL, parses it, adds it
     const html = "https://cdn.example.com/product-logo.png?v=2";
     expect(extractImageUrlsFromPage(html, 5)).toEqual([
       "https://cdn.example.com/product-logo.png?v=2",
@@ -154,7 +152,6 @@ describe("src/domain/lib/pure/logo-utils.js", () => {
 
   it("works without a global URL parser", () => {
     const originalUrl = globalThis.URL;
-    // goja exposes no URL constructor; the parser must not rely on it.
     delete globalThis.URL;
     try {
       const html = [

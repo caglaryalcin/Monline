@@ -1,11 +1,3 @@
-/**
- * Reads a single query-string parameter off a Monline request event.
- *
- * Monline exposes the query twice and the two are not always both
- * usable, so the parsed URL is tried first and requestInfo() is used as a
- * fallback. Either accessor can throw depending on how the request was
- * built, so both are guarded and a missing parameter simply reads as "".
- */
 function getQueryParam(e, key) {
   let value = "";
   try {

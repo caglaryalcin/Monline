@@ -20,7 +20,7 @@ describe("CategoryFormRow", () => {
       <CategoryFormRow name="Test" onCancel={vi.fn()} onNameChange={vi.fn()} onSubmit={onSubmit} />,
     );
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[0]); // check button
+    fireEvent.click(buttons[0]);
     expect(onSubmit).toHaveBeenCalled();
   });
 
@@ -30,7 +30,7 @@ describe("CategoryFormRow", () => {
       <CategoryFormRow name="Test" onCancel={onCancel} onNameChange={vi.fn()} onSubmit={vi.fn()} />,
     );
     const buttons = screen.getAllByRole("button");
-    fireEvent.click(buttons[1]); // cancel button
+    fireEvent.click(buttons[1]);
     expect(onCancel).toHaveBeenCalled();
   });
 

@@ -1,25 +1,9 @@
 var trialHelpers = require("./subscription-trial.mjs");
 var limits = require("./subscription-limits.js");
 
-/**
- * Pure history logic: diffing a subscription write, replaying the resulting
- * events into a price timeline, and totalling what that timeline cost.
- *
- * Everything here is deliberately free of Monline APIs so the money math
- * can be exercised directly. The DB-facing half lives in
- * lib/subscription-history.js.
- */
 
-/**
- * Ceiling on how many occurrences a single total may walk.
- *
- * The walk is bounded by `until` and by the cycle advancing, but a corrupt row
- * (a daily cycle with a start date decades back, say) should not be able to
- * spin a request for minutes. 20k daily payments is ~55 years of history.
- */
 var MAX_OCCURRENCES = 20000;
 
-/** Event types that describe a change to the money math. */
 var TIMELINE_EVENTS = ["created", "price_changed", "cycle_changed"];
 function toNumber(value) {
   var parsed = Number(value);
@@ -54,9 +38,6 @@ function changeEvent(type, from, to, effectiveDate) {
   };
 }
 
-/**
- * The opening event of a timeline: no "old" side, because there was none.
- */
 function createdEvent(snapshot, effectiveDate) {
   var to = normalizeSnapshot(snapshot);
   var empty = {
@@ -71,14 +52,6 @@ function createdEvent(snapshot, effectiveDate) {
   return event;
 }
 
-/**
- * Diffs two subscription snapshots into the events worth logging.
- *
- * A single save can change several things at once (a plan upgrade usually
- * moves price *and* cycle), so this returns every change it finds rather than
- * collapsing them into one "updated" row: the timeline needs the price events
- * on their own to reprice past payments correctly.
- */
 function diffSubscriptionSnapshot(before, after, effectiveDate) {
   var from = normalizeSnapshot(before);
   var to = normalizeSnapshot(after);
@@ -111,19 +84,6 @@ function byEffectiveDate(a, b) {
   return 0;
 }
 
-/**
- * Folds the stored events into the price segments they describe.
- *
- * Each segment is "from this date on, the subscription cost `price` every
- * `frequency` `cycleName`". A segment inherits whatever the previous one had
- * for any value the event did not carry, which is what makes a price-only
- * change keep the cycle it was billed on.
- *
- * `fallback` supplies the current subscription state, used when the log has no
- * timeline events at all (a subscription created before the log existed and
- * never backfilled) - the only price we can honestly attribute to the past is
- * the one it has now.
- */
 function buildPriceTimeline(events, fallback) {
   var current = normalizeSnapshot(fallback);
   var relevant = (events || [])
@@ -175,7 +135,6 @@ function buildPriceTimeline(events, fallback) {
   return segments;
 }
 
-/** The segment in force on `date`, or null when the timeline had not started. */
 function segmentAt(segments, date) {
   var day = limits.dateOnly(date);
   var found = null;
@@ -185,14 +144,6 @@ function segmentAt(segments, date) {
   return found;
 }
 
-/**
- * The stretches during which the subscription was inactive.
- *
- * A paused subscription is not billed, so replaying its schedule straight
- * through a pause would invent payments that never happened. A range with an
- * empty `to` was never resumed: the subscription is still paused, and every
- * date from `from` onwards is unbilled.
- */
 function buildPausedRanges(events) {
   var relevant = (events || [])
     .filter(function (event) {
@@ -228,26 +179,12 @@ function buildPausedRanges(events) {
 }
 function isPausedOn(ranges, date) {
   for (var i = 0; i < ranges.length; i++) {
-    // The pause day itself is unbilled; the day it resumes is billed again.
     if (ranges[i].from > date) continue;
     if (!ranges[i].to || date < ranges[i].to) return true;
   }
   return false;
 }
 
-/**
- * Replays the schedule from the start of the timeline up to `until`, charging
- * whichever price was in force on each occurrence.
- *
- * This is an estimate and is labelled as one in the UI: it assumes the
- * subscription was actually paid on schedule. Monline only records real payments
- * when payment tracking is enabled, so for everyone else this is the only
- * number available - and for a subscription that never changed price it is
- * exactly `price × elapsed cycles`.
- *
- * A cycle that cannot advance (One-Time, or an unrecognised name) charges once
- * and stops, which is what a one-off payout should contribute.
- */
 function computeSpendTotal(options) {
   var config = options || {};
   var segments = config.segments || [];
@@ -274,8 +211,6 @@ function computeSpendTotal(options) {
     if (endDate && date > endDate) break;
     if (paymentLimit && result.payments >= paymentLimit) break;
 
-    // Always resolves: the walk starts on the first segment's date and only
-    // ever moves forward, so at least that segment is in force.
     var segment = segmentAt(segments, date);
     if (!isPausedOn(pausedRanges, date)) {
       result.total += trialHelpers.subscriptionAmount({ ...config.trial, price: segment.price }, date);
@@ -299,13 +234,6 @@ function computeSpendTotal(options) {
   return result;
 }
 
-/**
- * Totals the payments the user actually confirmed.
- *
- * Older payment records were written without an amount, so those fall back to
- * the price the timeline says was in force on their due date rather than being
- * silently counted as zero.
- */
 function summarizePaidRecords(records, segments, trial) {
   var result = {
     total: 0,
@@ -317,7 +245,6 @@ function summarizePaidRecords(records, segments, trial) {
     var paidAt = limits.dateOnly(record.paid_at);
     if (!String(record.paid_at || "")) continue;
     var amount = Number(record.amount);
-    // Zero is an explicit payment amount, even after trial settings are edited.
     if (record.amount == null || record.amount === "" || !isFinite(amount)) {
       var segment = segmentAt(segments, record.due_date);
       amount = segment ? trialHelpers.subscriptionAmount({ ...trial, price: segment.price }, record.due_date) : 0;

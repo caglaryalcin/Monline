@@ -15,8 +15,6 @@ let child,
   subscription,
   category;
 const password = "Monline-test-password-2026";
-// Seed previously approved contacts in the isolated integration database.
-// Invitation creation and acceptance are exercised in sharing.test.js.
 async function approvedPerson(name, isMain) {
   const fixture = new Repository(directory);
   try {
@@ -759,7 +757,6 @@ it("requires an owned category for all subscription writes and prevents deleting
   expect(imported.data.imported).toBe(0);
   expect(imported.data.skipped).toBe(1);
 
-  // Simulate an old uncategorized record without weakening production validation.
   const db = new (require("node:sqlite").DatabaseSync)(
     path.join(directory, "monline.db"),
   );
@@ -935,7 +932,6 @@ it("records independent past payments without creating subscriptions and validat
       token: owner.token,
       method: "DELETE",
     });
-  // Restore just these payments and their currency, independently of unrelated file attachments.
   for (const name of Object.keys(backup.data)) {
     if (name === "payment_records") backup.data[name] = saved;
     else if (name !== "currencies") backup.data[name] = [];
@@ -2059,7 +2055,6 @@ it("keeps the monthly calendar data and iCal feed available", async () => {
 it.each(["payments"])(
   "clears all calendar records and projections while keeping subscriptions and other accounts (%s)",
   async (scope) => {
-    // Reset only this test account's calendar using the individual owned endpoints.
     for (const record of (
       await request("/api/data/payment_records", { token: other.token })
     ).data.items)
@@ -2104,8 +2099,6 @@ it.each(["payments"])(
       });
       expect(result.status).toBe(201);
       if (credit) {
-        // Income can still exist in legacy backups, although subscription writes
-        // now enforce expenses. Seed that legacy case only in this temporary DB.
         const db = new (require("node:sqlite").DatabaseSync)(
           path.join(directory, "monline.db"),
         );
@@ -2137,7 +2130,6 @@ it.each(["payments"])(
       expect(result.status).toBe(201);
       records.push(result.data);
     }
-    // A single historical deletion is also owner-scoped and leaves the subscription.
     expect(
       (
         await request(`/api/data/payment_records/${records[0].id}`, {
@@ -2191,7 +2183,6 @@ it.each(["payments"])(
       },
     });
     expect(legacyPayment.status).toBe(201);
-    // A failed delete must roll back earlier deletions in the same clear request.
     const db = new (require("node:sqlite").DatabaseSync)(
       path.join(directory, "monline.db"),
     );
@@ -2388,8 +2379,6 @@ it("imports category and payment method selections, preserves omitted values, an
     { category: "missing-category" },
     { payment_method: 17 },
   ]) {
-    // The first group changes an owned subscription; an invalid second group
-    // must roll that change back together with every payment write.
     const rejected = await submit([
       { ...existing, category: replacement, payment_method: "" },
       {
@@ -2699,7 +2688,6 @@ it("reverses a paid occurrence atomically, preserves its details and permits pay
       (await request(endpoint, { token: other.token, method: "POST" })).status,
     ).toBe(404);
 
-    // A failure on one legacy duplicate must leave the entire occurrence paid.
     const { DatabaseSync } = require("node:sqlite");
     const db = new DatabaseSync(path.join(directory, "monline.db"));
     db.exec(

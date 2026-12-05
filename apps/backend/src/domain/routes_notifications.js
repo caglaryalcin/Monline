@@ -25,9 +25,6 @@ const providerFields = {
   webhook: ["webhook_url"],
   serverchan: ["serverchan_send_key"],
 };
-// ================================================================
-// ROUTE: POST /api/notifications/test - send a test notification
-// ================================================================
 routerAdd("POST", "/api/notifications/test", async (e) => {
   if (!e.auth)
     return e.json(401, {
@@ -56,7 +53,6 @@ routerAdd("POST", "/api/notifications/test", async (e) => {
       )
     )
       return e.json(400, { error: "Invalid notification test configuration" });
-    // A supplied draft is authoritative. Never mix it with saved secrets or save it.
     config = {
       getString: (key) =>
         key === "email_to"

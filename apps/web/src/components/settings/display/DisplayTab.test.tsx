@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 
 import { DISPLAY_TOGGLES } from "@/components/settings/display/display.config";
 
-// ── Hoisted mocks ─────────────────────────────────────────────────────────────
 
 const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
 
@@ -42,7 +41,6 @@ vi.mock("@/components/settings/display/DisplayToggleCard", () => ({
 
 import { DisplayTab } from "./DisplayTab";
 
-// ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("DisplayTab", () => {
   beforeEach(() => {
