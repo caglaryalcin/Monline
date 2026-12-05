@@ -18,8 +18,6 @@ async function referenceRates({ force = false } = {}) {
   const configured = !!settings.enabled && !!String(settings.api_key || "").trim();
   const cached = exchange.cachedLatestRates(repository);
   if (configured && Date.now() >= retryAfter) {
-    // Display a usable saved quote immediately while an expired snapshot refreshes.
-    // Only first-time loading and an explicit refresh wait for the provider.
     const age = cached ? Date.now() - Date.parse(cached.fetched_at) : Infinity;
     const refresh = force && age >= 60000;
     if (refresh || age >= exchange.RATE_CACHE_TTL) {
@@ -27,12 +25,9 @@ async function referenceRates({ force = false } = {}) {
       if (force || !cached || !parseRates(cached)) await pending;
     }
   }
-  // An explicit refresh also waits when the quote was saved just before its
-  // background task finished clearing the in-flight flag.
   if (force && configured && refreshPromise) await refreshPromise;
   const configNow = require("../../server-config.cjs").exchange(repository);
   const stillConfigured = !!configNow.enabled && !!String(configNow.api_key || "").trim();
-  // Reading again also handles connection changes during an awaited request.
   const snapshot = stillConfigured ? exchange.cachedLatestRates(repository) : null;
   const value = snapshot ? parseRates(snapshot) : null;
   return {

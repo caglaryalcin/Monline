@@ -9,8 +9,6 @@ const sources = (payment) => Array.isArray(payment.get("statement_sources")) ? p
 const digest = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const fail = (message) => { throw new Error(message); };
 
-// Statement charges verify one subscription payment per month. A subscription's
-// expected price is compared with the statement total, never added to that total.
 function reconcileMemberships({ tx, owner, statement, group, rows, currency, subscription, cycle, config,
   payments, decisions, linkedPayments, defaultPayer, reviews, indexPayment, result, today }) {
   const months = new Map();
@@ -43,8 +41,6 @@ function reconcileMemberships({ tx, owner, statement, group, rows, currency, sub
     if ((!subscription || entries.length > 1 || cents(total) !== cents(expectedPrice)) && !confirmation)
       fail("statement_import_membership_amount");
 
-    // Include saved pending occurrences and differently dated/amounted payments:
-    // either can be the subscription payment that this statement verifies.
     const candidates = payments.filter((payment) => {
       if (payment.getString("due_date").slice(0, 7) !== period) return false;
       const paymentCurrency = payment.getString("currency") || (payment.getString("subscription_id") === subscription?.id ? currency.id : "");
@@ -119,8 +115,6 @@ function reconcileMemberships({ tx, owner, statement, group, rows, currency, sub
     for (const candidate of candidates) {
       linkedPayments.add(candidate.id);
       if (candidate.id === target.id) continue;
-      // Explicit monthly reconciliation keeps the selected record, merges its
-      // provenance and notes, and redirects existing ledger references to it.
       for (const ledger of tx.findRecordsByFilter("finance_entries", "user = {:owner} && source_payment = {:id}", "", 0, 0, { owner, id: candidate.id })) {
         ledger.set("source_payment", target.id);
         tx.save(ledger);
@@ -141,8 +135,6 @@ function reconcileMemberships({ tx, owner, statement, group, rows, currency, sub
     if (plan.target) result.payments_matched = (result.payments_matched || 0) + 1;
     else result.payments_imported++;
   }
-  // The latest selected month determines the edited subscription price. Actual
-  // payment totals for earlier months remain on their own monthly records.
   subscription.set("price", plans.at(-1).total);
   subscription.set("statement_imported", true);
   for (const field of ["category", "payment_method"])

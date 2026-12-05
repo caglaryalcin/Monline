@@ -11,8 +11,6 @@ type Archive = {
   FileIndex: { name: string; content?: Uint8Array; size: number }[];
   FullPaths: string[];
 };
-// SheetJS exposes its ZIP container API. Using it retains formulas, cached
-// values and numeric formats while adding standard OOXML presentation parts.
 const zip = CFB as {
   read: (data: Uint8Array, options: { type: string }) => Archive;
   find: (archive: Archive, name: string) => { content: Uint8Array } | null;
@@ -28,9 +26,6 @@ export function writeSpreadsheet(
   workbook: WorkBook,
   theme: "dark" | "light" = "dark",
 ): Uint8Array<ArrayBuffer> {
-  // Literal strings belong in the shared-string table. `t="str"` is a
-  // formula-string result, and some Office importers drop literal cells that
-  // use it. Keep formula caches and editable numeric cells as their own types.
   const original = new Uint8Array(
     write(workbook, { type: "array", bookType: "xlsx", compression: true, bookSST: true }),
   );
@@ -133,16 +128,12 @@ export function writeSpreadsheet(
       size: 10.5,
       bold: true,
     },
-    // Match finance-sheet.css: received income = gray, settled expense =
-    // muted foreground, pending expense = amber, expected income = blue.
     ledgerReceived: { fg: "BFBFBF", bg: dark ? "262626" : "FFFFFF", size: 10.5 },
     ledgerPaid: { fg: "BFBFBF", bg: dark ? "262626" : "FFFFFF", size: 10.5 },
     ledgerUnpaid: { fg: "DE8400", bg: dark ? "262626" : "FFFFFF", size: 10.5 },
     ledgerPartial: { fg: "DE8400", bg: dark ? "262626" : "FFFFFF", size: 10.5 },
     ledgerExpected: { fg: dark ? "93C5FD" : "2563EB", bg: dark ? "262626" : "FFFFFF", size: 10.5 },
   };
-  // Content status/tag colors are font-only on every worksheet, including
-  // static previews. Section headers and completed-card shading stay intact.
   for (const tone of [
     "paid",
     "pending",
@@ -162,9 +153,6 @@ export function writeSpreadsheet(
       const look = looks[tone];
       return `<font><name val="${xml(family)}"/><b val="${look.bold ? 1 : 0}"/>${look.underline ? '<u val="single"/>' : ""}<sz val="${size ?? look.size ?? 11}"/><color rgb="FF${looks[colorTone].fg}"/></font>`;
     };
-  // Reserve font zero for Normal. Give every explicitly styled cell a
-  // non-zero font ID, including the plain numeric/formula cells. Importers
-  // that treat fontId=0 as the application default must not turn them black.
   const fontDefinitions = ['<font><name val="Arial"/><sz val="10"/><scheme val="minor"/></font>'];
   const fontMap = new Map<string, number>();
   const fontIndex = (tone: SheetTone, colorTone?: SheetTone, size?: number, family?: string) => {
@@ -247,8 +235,6 @@ export function writeSpreadsheet(
     }
     return formatMap.get(key)!;
   };
-  // Readers can fall back to Normal instead of the column style for unused
-  // cells. Both must use the standard canvas, including in light exports.
   const normalFont = fontIndex("body"),
     normalFill = tones.indexOf("canvas") + 2;
   formats.push(
@@ -316,8 +302,6 @@ export function writeSpreadsheet(
           drawingRelations.push(
             `<Relationship Id="rId${i + 1}" Type="${rel}/chart" Target="/xl/charts/chart${number}.xml"/>`,
           );
-          // Match the working Synology export: default drawing namespace,
-          // oneCellAnchor and package-absolute chart/drawing relationships.
           return `<oneCellAnchor><from><col>${chart.column}</col><colOff>0</colOff><row>${chart.row}</row><rowOff>0</rowOff></from><ext cx="${chart.width * 9525}" cy="${chart.height * 9525}"/><graphicFrame><nvGraphicFramePr><cNvPr id="${i + 1}" name="${xml(chart.title)}"/><cNvGraphicFramePr/></nvGraphicFramePr><xfrm><a:off x="0" y="0"/><a:ext cx="${chart.width * 9525}" cy="${chart.height * 9525}"/></xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="${rel}" r:id="rId${i + 1}"/></a:graphicData></a:graphic></graphicFrame><clientData/></oneCellAnchor>`;
         })
         .join("");
@@ -348,8 +332,6 @@ export function writeSpreadsheet(
     1,
   );
   replace("cellXfs", formats.join(""), formats.length);
-  // Differential styles leave fills untouched. Only bill status rules set
-  // bold explicitly, so editing the status can both enable and remove it.
   replace(
     "dxfs",
     tones
@@ -361,8 +343,6 @@ export function writeSpreadsheet(
     tones.length,
   );
   save("xl/styles.xml", styles);
-  // An importer may use the workbook palette instead of a chart's explicit
-  // series/text colors. Supply the same readable palette at both levels.
   let themeXml = read("xl/theme/theme1.xml");
   const themeColors: Record<string, string> = {
     dk1: colors.text,

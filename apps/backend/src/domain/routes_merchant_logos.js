@@ -61,8 +61,6 @@ routerAdd("POST", "/api/merchant-logos", (e) => {
       const row = tx.findRecordById("finance_rows", values.row_id);
       if (row.getString("user") !== user) throw new NotFoundError();
     }
-    // A new ongoing choice also replaces an exception in its starting month.
-    // Exceptions in later months remain scheduled.
     if (values.scope === "from")
       for (const exception of tx.findRecordsByFilter(
         "merchant_logos",

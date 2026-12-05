@@ -6,7 +6,6 @@ export interface InstanceBackupFile {
   legacy: boolean;
 }
 
-/** Preserve the authorization check next to the request, independently of disabled controls. */
 export async function restoreAccountSelection(
   backup: AccountBackup | null,
   signedIn: boolean,

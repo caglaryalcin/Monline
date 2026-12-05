@@ -19,13 +19,10 @@ function isLoanRow(row, includeDeleted = false) {
   );
 }
 
-// A read-only view of the months explicitly entered in the user's ledger.
 function loanSummaries(data) {
   const groups = new Map();
   for (const row of data.finance_rows || []) {
     if (!isLoanRow(row)) continue;
-    // The visible loan name identifies the repayment schedule across years.
-    // Users can keep separate loans separate by giving them different names.
     const key = loanKey(row.name);
     const group = groups.get(key) || {
       row,

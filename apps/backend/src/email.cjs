@@ -1,4 +1,3 @@
-// Keep validation bounded and linear, including malformed addresses with many dots.
 function isValidEmail(value) {
   if (typeof value !== "string" || !value || value.length > 254) return false;
   const at = value.indexOf("@");

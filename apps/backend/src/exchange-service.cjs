@@ -20,8 +20,6 @@ function configuration(repository) {
   };
 }
 
-// Shared public quotes are bound to the configured connection so changing
-// credentials cannot retain a previous connection's data.
 function cachedLatestRates(repository) {
   const config = configuration(repository);
   if (!config.enabled) return null;

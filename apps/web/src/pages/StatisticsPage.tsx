@@ -150,7 +150,6 @@ export function StatisticsPage() {
   const mainCurrency = financeCurrency.main;
   const mainCode = mainCurrency?.code,
     mainSymbol = mainCurrency?.symbol ?? "$";
-  // Both category views cover the selected calendar year.
   const periodLabel = `${historyMonth(categories.from, language)} - ${historyMonth(categories.to, language)}`;
 
   const loading = subscriptionsQuery.isPending || currenciesQuery.isPending;

@@ -1,5 +1,3 @@
-// Each installation owns its public address. There is deliberately no default host.
-// A process-level override is useful when a local checkout uses restored settings.
 function publicUrl(repository, pathname = "", fallback = "") {
   const configured =
     process.env.MONLINE_PUBLIC_URL ||

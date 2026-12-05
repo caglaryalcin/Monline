@@ -13,8 +13,6 @@ import { AppTheme } from "@/components/AppTheme";
 import { Layout } from "@/components/Layout";
 import { PageLoading } from "@/components/PageLoading";
 
-// Router-aware lazy components expose preload(), so intent preloading can
-// resolve their code before navigation instead of suspending the whole layout.
 const LoginPage = lazyRouteComponent(() => import("@/pages/auth/LoginPage"), "LoginPage");
 const SetupPage = lazyRouteComponent(() => import("@/pages/auth/SetupPage"), "SetupPage");
 const RegisterPage = lazyRouteComponent(() => import("@/pages/auth/RegisterPage"), "RegisterPage");
@@ -52,7 +50,6 @@ const StatementDetailPage = lazyRouteComponent(
 const SettingsPage = lazyRouteComponent(() => import("@/pages/SettingsPage"), "SettingsPage");
 const AdminPage = lazyRouteComponent(() => import("@/pages/AdminPage"), "AdminPage");
 
-// Types for router context
 import type { SettingsSearch, User } from "@/types";
 
 export interface RouterContext {
@@ -64,7 +61,6 @@ export interface RouterContext {
   };
 }
 
-// ─── Root Route ────────────────────────────────────────────────────────────────
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: () => (
@@ -76,7 +72,6 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   ),
 });
 
-// ─── Auth Routes (public) ──────────────────────────────────────────────────────
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -112,14 +107,12 @@ const passwordResetRoute = createRoute({
   component: PasswordResetPage,
 });
 
-// Default redirect URL suggested in Settings → OIDC
 const oidcCallbackRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/oidc/callback",
   component: OIDCCallbackPage,
 });
 
-// ─── Protected Layout Route ────────────────────────────────────────────────────
 
 const protectedLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -138,7 +131,6 @@ const protectedLayoutRoute = createRoute({
   ),
 });
 
-// ─── Protected children routes ─────────────────────────────────────────────────
 
 const indexRoute = createRoute({
   getParentRoute: () => protectedLayoutRoute,
@@ -247,7 +239,6 @@ export const adminRoute = createRoute({
   },
 });
 
-// ─── Catch-all ─────────────────────────────────────────────────────────────────
 
 const catchAllRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -257,7 +248,6 @@ const catchAllRoute = createRoute({
   },
 });
 
-// ─── Build route tree ──────────────────────────────────────────────────────────
 
 const routeTree = rootRoute.addChildren([
   setupRoute,
@@ -287,7 +277,6 @@ const routeTree = rootRoute.addChildren([
   catchAllRoute,
 ]);
 
-// ─── Create router ─────────────────────────────────────────────────────────────
 
 export function createAppRouter(context: RouterContext) {
   return createRouter({
@@ -301,7 +290,6 @@ export function createAppRouter(context: RouterContext) {
   });
 }
 
-// Register the router for type safety
 declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof createAppRouter>;

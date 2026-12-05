@@ -6,7 +6,6 @@ const { createRequire } = require("node:module");
 function rendererFile() {
   const output = path.resolve(__dirname, "../generated/spreadsheet.cjs");
   if (process.env.NODE_ENV !== "production") {
-    // Development uses the same entry point bundled into the Docker image.
     const web = path.resolve(__dirname, "../../web");
     createRequire(path.join(web, "package.json"))("esbuild").buildSync({
       entryPoints: [path.join(web, "src/lib/spreadsheetServer.ts")],

@@ -1,4 +1,3 @@
-// The rest of the interface falls back to English for languages without these keys.
 export const statementTranslations = {
   tr: {
     statement_payment_month_warning:

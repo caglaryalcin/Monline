@@ -8,10 +8,6 @@ const { saveScheduledPayment } = require("./scheduled-payments.js");
 
 const RECOVERY_PASSES = 2;
 
-/** Two idempotent upgrade passes per legacy subscription. The completion field
- * travels with backups, so later restarts/imports cannot resurrect deleted history.
- * Each subscription's records and pass marker commit in one transaction.
- */
 function recoverCalendarHistory(app, today, userId = "") {
   if (!validDate(today)) throw new Error("Invalid recovery date");
   const result = { created: 0, processed: 0, failures: 0 };

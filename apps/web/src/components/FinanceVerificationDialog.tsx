@@ -18,7 +18,6 @@ import { spendingKey } from "@/lib/spending";
 import { formatCurrency } from "@/lib/utils";
 import { type BudgetEvent, budgetService } from "@/services/budget";
 
-/** The selected ledger cell is the scope; no independent budget workspace is needed. */
 export function FinanceVerificationDialog({
   userId,
   row,
@@ -59,7 +58,6 @@ export function FinanceVerificationDialog({
     try {
       await mutation.mutateAsync(action);
     } catch {
-      // Keep the selected cell and candidates available for correction or retry.
     } finally {
       lock.current = false;
     }

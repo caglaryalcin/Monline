@@ -190,9 +190,6 @@ function createAuth(repository) {
         limit(req, 20);
       if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
         const origin = req.get("Origin");
-        // Email approval is authorized by its secret token and reviewed scope,
-        // independently of the browser session. Native forms can send an opaque
-        // origin under privacy policies; this exception is limited to that route.
         const emailApproval =
           req.method === "POST" && req.path === "/api/people/confirm";
         if (origin && !(emailApproval && origin === "null")) {

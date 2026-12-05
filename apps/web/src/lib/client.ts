@@ -26,7 +26,6 @@ try {
     sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || "null",
   ) as Session | null;
 } catch {
-  /* Storage may be unavailable. */
 }
 setNumberLocale(current?.record?.number_locale);
 function publish(value: Session | null) {
@@ -42,7 +41,6 @@ function publish(value: Session | null) {
       else sessionStorage.removeItem(SESSION_KEY);
     }
   } catch {
-    /* Keep an in-memory session. */
   }
   for (const listener of listeners) listener(value?.token || "", value?.record || null);
 }

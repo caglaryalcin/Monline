@@ -35,8 +35,6 @@ export function hasUnresolvedStatementText(text: string) {
   );
 }
 
-// Some Enpara fonts expose the reference CID values as raw control characters.
-// Decode before whitespace handling can erase Ş, ü or İ glyphs.
 export function cleanStatementText(text: string, controlGlyphs = hasStatementControlGlyphs(text)) {
   let cleaned = text.replace(/\(cid:(\d+)\)/g, (original, id: string) => CID[id] || original);
   if (controlGlyphs)
@@ -58,8 +56,6 @@ export function cleanStatementText(text: string, controlGlyphs = hasStatementCon
   for (const [broken, correct] of mojibake) cleaned = cleaned.split(broken).join(correct);
   return (
     cleaned
-      // Some text layers repeat the initial Ö (for example, a control glyph plus
-      // a Unicode glyph). Repair only the known bank-payment descriptor.
       .replace(/(^|\s)(?:[oö]\s*)*deme\s*[-–\u2014:]\s*Enpara\.com(?=\s|$)/gi, "$1Ödeme - Enpara.com")
       .replace(/\b(Enpara\.com\s+Cep)\s+(?:ubesi|subesi|şubesi)\b/gi, "$1 Şubesi")
       .normalize("NFC")
@@ -141,7 +137,6 @@ export function readStatementSummary(
   ];
   for (const [lineIndex, line] of lines.entries()) {
     const text = normalizeMerchant(cleanStatementText(line.text));
-    // Enpara's six-column summary has an established order in the reference parser.
     const amounts = statementAmountTokens(text);
     const unlabelled = amounts.filter((token) => !/tl$/i.test(token.text));
     let wrappedCurrency = false;
@@ -157,9 +152,6 @@ export function readStatementSummary(
         end = token.end;
       }
       residue += text.slice(end);
-      // The currency may wrap below one column in the PDF. Accept it only
-      // with all six summary headings, exactly one bare amount and an adjacent
-      // standalone TL on the same page. Never infer it from a balance equation.
       wrappedCurrency = !!next && next.page === line.page &&
         normalizeMerchant(cleanStatementText(next.text)).trim() === "tl" &&
         ["onceki", "odemeler", "harcamalar", "nakit avans", "faiz", "ekstre borcu"]
@@ -172,8 +164,6 @@ export function readStatementSummary(
         (token) => token.currency === "TRY" && !token.credit &&
           (/tl$/i.test(token.text) || wrappedCurrency),
       ) &&
-      // A balance such as 74.281,90 starts with two digits and a dot too.
-      // Exclude actual dated transaction lines, not grouped monetary values.
       !/^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}(?:\s|$)/.test(text.trim())
     ) {
       const keys = [
@@ -193,7 +183,6 @@ export function readStatementSummary(
       if (!match || (key === "balance" && /onceki/.test(text.slice(0, match.index)))) continue;
       const rest = text.slice(match.index + match[0].length);
       const money = statementAmountTokens(rest)[0];
-      // Never use an unrelated later number when the label has no adjacent amount.
       if (!money || rest.slice(0, money.start).trim() || money.currency !== "TRY" || money.credit)
         continue;
       if (summary[key] === undefined) summary[key] = money.amount;

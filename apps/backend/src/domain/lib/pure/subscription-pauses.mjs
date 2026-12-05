@@ -9,7 +9,6 @@ function validDay(value) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-/** The end is exclusive: billing resumes on `to`. */
 export function validateBillingPauses(raw) {
   let pauses = raw;
   if (typeof pauses === "string") {
@@ -58,7 +57,6 @@ function nextDate(subscription, cycleName, value) {
   return result.toISOString().slice(0, 10);
 }
 
-/** Zero skips the next billing occurrence; offsets count the underlying billing cycles. */
 export function planBillingPause(subscription, cycleName, afterCycles, duration, today) {
   const frequency = Number(field(subscription, "frequency") || 1);
   if (!Number.isInteger(afterCycles) || afterCycles < 0 || afterCycles > 1200 ||

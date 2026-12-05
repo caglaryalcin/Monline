@@ -6,14 +6,11 @@ import type { Currency } from "@/types";
 import type { DayEntry } from "./types";
 import { toDateStr, toMain } from "./types";
 
-// Match the online subscriptions section, including subscriptions without a
-// recognized provider. Independent payments remain part of the normal total.
 function isOnlineSubscription(entry: DayEntry) {
   return !entry.spending && !entry.sub.standalone_payment_id && isExpense(entry.sub) &&
     ["online", "other"].includes(subscriptionSection(entry.sub));
 }
 
-/** Card purchases are details of the card bill, rather than a second payment. */
 export function calendarAmounts(events: SpendingEvent[], currencies: Currency[], finance?: FinanceData) {
   const deficitRows = new Set(finance?.finance_rows.filter(isFinanceDeficitRow).map((row) => row.id));
   const cardMonths = new Set<string>();
@@ -70,16 +67,11 @@ export function calendarAmounts(events: SpendingEvent[], currencies: Currency[],
   return {
     spendingCents,
     entryCents,
-    // Online subscription charges are displayed independently, even when the
-    // selected month also contains the card bill covering those charges.
     subscriptionCents: (entry: DayEntry) => isOnlineSubscription(entry) ? subscriptionCents(entry) : null,
     overviewCents: (entry: DayEntry) => isOnlineSubscription(entry) ? null : entryCents(entry),
   };
 }
 
-/** Use the same carried cash deficit as Income / Expenses, rather than summing
- * historical deficit rows again. Ledger amounts are stored in TRY.
- */
 export function calendarCarryover(
   data: FinanceData | undefined,
   currencies: Currency[],
@@ -94,9 +86,6 @@ export function calendarCarryover(
   return Math.round(toMain(amount, currency) * 100) / 100;
 }
 
-/** All salary and other income in the selected ledger month, received or planned.
- * An entered month without income has a zero total; missing data stays unknown.
- */
 export function calendarIncome(
   data: FinanceData | undefined,
   currencies: Currency[],

@@ -1,4 +1,3 @@
-// Null inherits the account's default schedule; an array replaces it for this subscription.
 function validateSubscriptionReminders(raw) {
   let reminders = raw;
   if (typeof reminders === "string") {
@@ -35,7 +34,6 @@ function validateSubscriptionReminders(raw) {
   return [...slots.values()];
 }
 
-// Group by slot so custom and inherited schedules share batching and deduplication.
 function groupSubscriptionReminderSlots(subscriptions, defaults, hour) {
   const groups = new Map();
   for (const subscription of subscriptions) {
@@ -46,7 +44,6 @@ function groupSubscriptionReminderSlots(subscriptions, defaults, hour) {
           subscription.get("notification_reminders"),
         ) ?? defaults;
     } catch {
-      // Keep older or externally restored records on the default schedule.
     }
     const seen = new Set();
     for (const reminder of reminders) {

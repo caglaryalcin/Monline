@@ -33,7 +33,6 @@ function prepareContacts(
         people.personEmail(repository, item) === email,
     );
     if (person && people.isPersonConfirmed(repository, person)) {
-      // A previously approved email can later acquire a registered account.
       if (
         !person.getString("account") &&
         people.personEmail(repository, person) === email

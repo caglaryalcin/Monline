@@ -77,7 +77,6 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
       [locale, groupWhileEditing],
     );
     const numeric = typeof value === "string" ? parseFloat(value) || 0 : (value ?? 0);
-    // Forms can distinguish a missing amount from an explicitly entered zero.
     const hasValue =
       Number.isFinite(numeric) && (numeric !== 0 || (!!onEmpty && value !== null && value !== ""));
     const [focused, setFocused] = useState(false);
@@ -93,7 +92,6 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
       }
     });
 
-    // Sync raw when value changes externally (e.g. form reset)
     useEffect(() => {
       if (!focused) {
         setRaw(hasValue ? formatRaw(numeric) : "");
@@ -104,7 +102,6 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
       editingLocale.current = locale;
       setFocused(true);
       setRaw(hasValue ? formatRaw(numeric) : "");
-      // Select all on focus for easy replacement
       setTimeout(() => inputRef.current?.select(), 0);
     };
 
@@ -133,7 +130,6 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
           str = formatRaw(parseNumberInput(str, activeLocale));
           caret = str.length;
         }
-        // Deleting a separator should also delete the adjacent digit instead of restoring it.
         if (str.length === raw.length - group.length && raw.slice(caret, caret + group.length) === group
           && raw.slice(0, caret) + raw.slice(caret + group.length) === str) {
           if (inputType === "deleteContentBackward" && caret > 0) {

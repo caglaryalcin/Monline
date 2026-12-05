@@ -101,7 +101,6 @@ export function NotificationTemplateEditor({
     },
     onDragOver: (event: DragEvent<TemplateInput>) => {
       if (!disabled && event.dataTransfer.types.includes(variableDragType)) {
-        // Native text dropping places the variable at the pointer's caret position.
         event.dataTransfer.dropEffect = "copy";
       }
     },

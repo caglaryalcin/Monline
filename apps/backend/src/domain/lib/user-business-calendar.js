@@ -3,7 +3,6 @@ const { formatLocalDate } = require("./date-helpers.js");
 const { lastWeekdayOfMonth } = require("./pure/last-weekday.mjs");
 const { isTrialDate } = require("./pure/subscription-trial.mjs");
 
-/** Called inside the user-save transaction, after the new preferences are stored. */
 function rescheduleBusinessCalendar(app, user, previous) {
   const today = formatLocalDate(new Date());
   const oldCalendar = { country: previous.getString("country"), region: previous.getString("region") };
@@ -26,7 +25,6 @@ function rescheduleBusinessCalendar(app, user, previous) {
           isTrialDate(sub, origin) || origin !== lastWeekdayOfMonth(origin, oldCalendar)) continue;
       const target = lastWeekdayOfMonth(origin, calendar);
       if (target < today || target === origin) continue;
-      // A manually moved payment keeps its chosen date and follows the new period origin.
       if (scheduled && scheduled !== due) record.set("scheduled_date", target);
       else {
         if (records.some((other) => other.id !== record.id && other.getString("due_date").slice(0, 10) === target))

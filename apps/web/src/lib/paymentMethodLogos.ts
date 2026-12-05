@@ -52,7 +52,6 @@ const PAYMENT_ICON_MAP: Record<string, string> = {
   citadele: "citadele.png",
 };
 
-// Domain references: https://www.tbb.org.tr/banka-ve-sektor-bilgileri/banka-bilgileri/bankalar/internet-adresleri
 const BANKS: { aliases: string[]; domain: string; bundled?: string }[] = [
   { aliases: ["enpara"], domain: "enpara.com", bundled: "enpara.svg" },
   { aliases: ["denizbank", "deniz bank"], domain: "denizbank.com", bundled: "denizbank.svg" },

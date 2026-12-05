@@ -15,8 +15,6 @@ export interface BillProvider {
 const provider = (id: string, name: string, domain: string, group: BillProviderGroup, regions: string[], aliases: string[] = []): BillProvider =>
   ({ id, name, domain, group, regions, aliases, logoFile: BILL_PROVIDER_LOGOS[domain] });
 
-// Regional electricity coverage: ELDER's member directory. Retail and
-// distribution are separate choices; these describe logos, not payment rules.
 const BASE_BILL_PROVIDERS: BillProvider[] = [
   provider("enpara", "Enpara", "enpara.com", "banks", []),
   provider("garantibbva", "Garanti BBVA", "garantibbva.com.tr", "banks", [], ["Garanti", "Garanti Bankası"]),
@@ -84,8 +82,6 @@ const BASE_BILL_PROVIDERS: BillProvider[] = [
   provider("vodafone", "Vodafone", "vodafone.com.tr", "communication", []),
 ];
 
-// Keep saved familiar provider names/domains while adding the official
-// institution list and province associations. No account data is rewritten.
 const providersById = new Map(BASE_BILL_PROVIDERS.map((entry) => [entry.id, entry]));
 for (const entry of NATIONAL_BILL_PROVIDERS) {
   const existing = providersById.get(entry.id);
@@ -96,7 +92,6 @@ for (const entry of NATIONAL_BILL_PROVIDERS) {
     domain,
     regions: existing?.group === "electricity_retail" ? existing.regions : entry.regions,
     aliases: [...new Set([...(existing?.aliases || []), ...entry.aliases])],
-    // Legacy provider logos already come from this same selected domain.
     logoFile: BILL_PROVIDER_LOGOS[domain] || entry.logoFile,
   });
 }
@@ -110,13 +105,10 @@ const providerAliases = BILL_PROVIDER_CATALOG.flatMap((entry) => [entry.name, ..
   provider: entry, alias: providerSearchText(alias),
 }))).sort((a, b) => b.alias.length - a.alias.length);
 
-// Build the exact-name index once. Calendar logos otherwise normalize the
-// entire provider catalogue several times for every displayed payment.
 const providersByExactName = new Map<string, BillProvider>();
 for (const entry of BILL_PROVIDER_CATALOG) {
   for (const value of [entry.domain, entry.name, ...entry.aliases]) {
     const key = providerKey(value);
-    // Preserve the catalogue's first-match precedence for shared aliases.
     if (!providersByExactName.has(key)) providersByExactName.set(key, entry);
   }
 }
@@ -126,6 +118,5 @@ export function findBillProvider(value: string) {
   const provider = providersByExactName.get(exact);
   if (provider) return provider;
   const words = ` ${providerSearchText(value)} `;
-  // City names and generic labels such as "Elektrik" or "Su" are never logo matches.
   return providerAliases.find((entry) => words.includes(` ${entry.alias} `))?.provider;
 }

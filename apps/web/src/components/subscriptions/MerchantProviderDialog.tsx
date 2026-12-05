@@ -112,7 +112,6 @@ export function MerchantProviderDialog({
       new URL(domain.includes("://") ? domain : `https://${domain}`).hostname,
     );
   } catch {
-    /* An incomplete address cannot be saved. */
   }
   const mutation = useMutation({
     mutationFn: async (action: { type: "save" } | { type: "remove"; id: string }) => {

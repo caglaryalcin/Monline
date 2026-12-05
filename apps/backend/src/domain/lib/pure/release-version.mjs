@@ -1,4 +1,3 @@
-/** Release formats supported by Monline's stable and beta publishing channels. */
 export function parseReleaseVersion(value) {
   if (typeof value !== "string") return null;
   const match =
@@ -29,7 +28,6 @@ export function compareReleaseVersions(left, right) {
     if (a.core[index] < b.core[index]) return -1;
   }
   if (a.beta === b.beta) return 0;
-  // A final release follows every beta of the same major/minor/patch version.
   if (a.beta === null) return 1;
   if (b.beta === null) return -1;
   return a.beta > b.beta ? 1 : -1;

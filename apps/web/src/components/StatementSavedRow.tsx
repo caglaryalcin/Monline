@@ -5,7 +5,6 @@ import { displayDateInput } from "@/lib/dateInput";
 import { validStatementInstallment } from "@/lib/statementAmounts";
 import type { ReviewTransaction } from "@/lib/statements";
 
-/** Archived statements are readable records; do not mount an editor for every cell. */
 export function StatementSavedRow({
   row,
   outsidePeriod,

@@ -8,7 +8,6 @@ import { paymentRecordsService } from "@/services/paymentRecords";
 import { subscriptionsService } from "@/services/subscriptions";
 
 export function usePaidTotals(userId: string, selectedYear?: number) {
-  // Refresh the calendar boundaries at midnight and when returning to the app.
   useLocalToday();
   const options = { enabled: !!userId };
   const subscriptions = useQuery({

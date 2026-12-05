@@ -107,8 +107,6 @@ function prepareInvitation(repository, person, email, { force = false } = {}) {
     return null;
   const url = invitationBase(repository);
   const token = crypto.randomBytes(32).toString("base64url");
-  // Resending the same invitation keeps earlier, unexpired links usable.
-  // Changing the recipient or owner discards all earlier links.
   const sameRecipient =
     prior?.email === email &&
     prior.owner_id === ownerId &&
@@ -255,7 +253,6 @@ async function deliverInvitation(repository, person, invitation) {
     deliveryStatus = "failed";
     console.warn("[Monline] People invitation email could not be delivered");
   }
-  // A concurrent resend, deletion or approval must never be overwritten.
   try {
     const latest = repository.findRecordById("household", person.id);
     const approval = latest.get("account_approval");

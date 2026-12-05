@@ -1,7 +1,5 @@
 const { onRecordCreate, onRecordUpdate } = require("../runtime.cjs");
 const domainPath = __dirname;
-// These features are now standard behavior rather than display preferences.
-// Apply to all writes, including account imports and administrator updates.
 onRecordCreate((e) => {
   for (const field of [
     "payment_tracking",

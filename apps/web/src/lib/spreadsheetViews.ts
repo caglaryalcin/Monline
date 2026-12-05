@@ -23,8 +23,6 @@ import {
   quoteSheet,
 } from "./spreadsheetWorkbook";
 
-/** Reader views follow the same layouts as the application; source sheets stay
- * separate so presentation never changes the meaning of the financial data. */
 const SALARY_TAG_TONES: Record<SalaryTag, SheetTone> = {
   raise: "tagGreen",
   job_change: "tagSky",
@@ -125,7 +123,6 @@ export function buildReaderViews(book: SpreadsheetWorkbook, index: LedgerIndex) 
       tagViolet: 12,
     };
     const salaryAlignment = (appearance(sheet).horizontal ||= {});
-    // Begin directly with year/month headers, without a repeated title banner.
     put(sheet, 1, 0, "");
     (sheet["!rows"] ||= [])[0] = { hidden: true };
     sheet["!rows"]![1] = { hidden: true };
@@ -215,8 +212,6 @@ export function buildReaderViews(book: SpreadsheetWorkbook, index: LedgerIndex) 
     finish(legendRow + 1);
   }
 
-  // Charts remain native Excel charts, backed by numeric formulas rather than
-  // screenshots, and update when the exported salary inputs or rates change.
   const published = index.months.filter((month) => month <= book.snapshot.today.slice(0, 7));
   const first = published.findIndex((month) => cache.get(month)?.salary != null);
   const last = published.reduce(
@@ -229,8 +224,6 @@ export function buildReaderViews(book: SpreadsheetWorkbook, index: LedgerIndex) 
     const { sheet, finish } = canvas("salaryCharts", name, 13);
     title(sheet, 1, 0, 12, name, "title");
     const start = 96;
-    // Some importers ignore plotVisOnly=0 and drop charts with hidden data.
-    // Keep their numeric source table visible below the four graphs.
     title(sheet, start - 2, 0, 6, l("salaryView"));
     ["month", "salaryType", "usdValue", "eurValue", "minimum", "multiplier", "year"].forEach(
       (key, column) => put(sheet, start - 1, column, l(key as SpreadsheetLabel), "header"),
@@ -242,8 +235,6 @@ export function buildReaderViews(book: SpreadsheetWorkbook, index: LedgerIndex) 
       ["B", "E", "F", "K", "G"].forEach((column, j) =>
         put(sheet, r, j + 1, link("salary", `${column}${source}`)),
       );
-      // Keep every monthly data point, but label only the first point of
-      // each year. Literal year text also survives readers ignoring numFmt.
       put(
         sheet,
         r,
@@ -492,8 +483,6 @@ export function buildReaderViews(book: SpreadsheetWorkbook, index: LedgerIndex) 
     );
   finishLoans(next + yearlyRows + 2);
 
-  // Bills use four separate columns, following the source's newest-first order.
-  // Subscriptions keep their existing card layout.
   for (const [sourceKey, viewKey] of [
     ["subscriptions", "subscriptionView"],
     ["bills", "billView"],
@@ -519,7 +508,6 @@ export function buildReaderViews(book: SpreadsheetWorkbook, index: LedgerIndex) 
           const borders = meta.borders ||= {};
           for (let column = 0; column < 4; column++)
             borders[cellRef(targetRow, column)] = { color: "BFBFBF", edges: ["bottom"] };
-          // Only the reader view gains a gap; source row references stay unchanged.
           (sheet["!rows"] ||= [])[targetRow] = { hpt: 8 };
           targetRow++;
         }

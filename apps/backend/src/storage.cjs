@@ -503,7 +503,6 @@ class Repository {
       .run(...LEGACY_EXPENSE_TYPES);
   }
   repairStatementImportMarkers() {
-    // Recover the marker for older statement payments and restored backups.
     this.connection.exec(`UPDATE subscriptions SET statement_imported=1
       WHERE statement_imported=0 AND EXISTS (
         SELECT 1 FROM payment_records p WHERE p.subscription_id=subscriptions.id
@@ -516,8 +515,6 @@ class Repository {
     );
   }
   repairCalendarProjections() {
-    // Legacy clearing hid every future payment. Restore only the schedule from
-    // today onward and keep the history-recovery marker completed.
     this.connection.prepare(
       "UPDATE subscriptions SET calendar_projection_from = MAX(calendar_projection_from, ?), calendar_projection_hidden = 0, calendar_history_recovery_passes = 2 WHERE calendar_projection_hidden = 1",
     ).run(formatLocalDate(new Date()));
@@ -565,7 +562,6 @@ class Repository {
         const name = user.name?.trim() || user.email;
         const self = findSelf.get(user.id, user.id);
         if (self) {
-          // Only rename the old generated label; preserve custom display names.
           if (self.name.trim().toLowerCase() === "me")
             link.run(user.id, name, self.id);
           continue;
@@ -749,7 +745,6 @@ class Repository {
         if (isNew && hasTrial && !record.getString("start_date")) record.set("start_date", start);
         if (hasTrial && !require("./domain/lib/pure/subscription-trial.mjs").trialEndDate(record))
           throw new BadRequestError("trial_start_invalid");
-        // Older account backups can carry the retired permanent-hiding flag.
         if (record.getBool("calendar_projection_hidden")) {
           const today = formatLocalDate(new Date());
           const previous = record.getString("calendar_projection_from");
@@ -869,7 +864,6 @@ class Repository {
       if (!isNew && collection.name === "users" && record.get("__monline_restore") !== true &&
           ["country", "region"].some(field => record.getString(field) !== record.original().getString(field)))
         require("./domain/lib/user-business-calendar.js").rescheduleBusinessCalendar(this, record, record.original());
-      // Reload SQL defaults without losing transient import flags.
       Object.assign(
         record._values,
         this.connection
@@ -1021,7 +1015,6 @@ class Repository {
         this.connection
           .prepare(`DELETE FROM ${identifier(name)} WHERE id=?`)
           .run(record.id);
-        // Files remain until explicit cleanup; database rollback must not destroy data.
       }),
     );
   }

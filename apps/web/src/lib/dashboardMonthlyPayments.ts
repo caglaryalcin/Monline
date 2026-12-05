@@ -17,7 +17,6 @@ export type DashboardMonthlyEntry = Omit<MonthlyBudgetEntry, "subscription" | "s
   bill?: SpendingEvent;
 };
 
-/** Use the same bill plans as the year graph, converted to the user's main currency. */
 export function monthlyBillPayments(
   group: DashboardPaymentGroup,
   today: string,
@@ -61,7 +60,6 @@ export function monthlyBillPayments(
   return { entries: entries.sort((a, b) => a.date.localeCompare(b.date)), unpriced };
 }
 
-/** Loan summaries preserve partial payments and combine a loan's rows across years. */
 export function monthlyLoanPayments(
   loans: LoanSummary[],
   today: string,

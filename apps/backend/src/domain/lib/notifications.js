@@ -27,8 +27,6 @@ async function sendTelegram(botToken, chatId, message) {
     },
     body: JSON.stringify({
       chat_id: chatId,
-      // Keep Telegram's existing Markdown syntax and accept shared **bold** templates.
-      // Escapes and code spans/blocks remain literal.
       text: String(message).replace(
         /\\[\s\S]|```[\s\S]*?```|`[^`\n]*`|\*\*([^\n]+?)\*\*/g,
         (match, bold) => bold === undefined ? match : `*${bold}*`,
@@ -137,10 +135,6 @@ async function sendEmail(app, toEmail, subject, body, text, smtp) {
   await app.newMailClient(smtp).send(message);
 }
 
-/**
- * Dispatches a notification to all enabled providers for a given config record.
- * Each provider's enabled flag and credentials are stored as flat fields.
- */
 async function dispatchToAllProviders(
   app,
   notifConfig,
@@ -155,7 +149,6 @@ async function dispatchToAllProviders(
       require("../../public-url.cjs").publicUrl(app, "/subscriptions")?.href ||
       "";
   } catch {
-    /* Compatibility with transports without installation metadata. */
   }
   const cache = {};
   const language = notifConfig.getString("language") || "en";

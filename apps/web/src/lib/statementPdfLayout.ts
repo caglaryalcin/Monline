@@ -25,8 +25,6 @@ function moneyCell(items: readonly StatementPdfFragment[]) {
   for (let index = 1; index < sorted.length; index++) {
     const previous = sorted[index - 1],
       current = sorted[index];
-    // Widely separated numeric fields must not be concatenated into a larger
-    // number merely because both happen to lie under the same heading.
     if (
       Math.abs(previous.y - current.y) < 2.5 &&
       /\d/.test(previous.text) &&
@@ -49,15 +47,11 @@ function moneyCell(items: readonly StatementPdfFragment[]) {
       ),
     )
   ) {
-    // A separately drawn sign can sit beside the currency on its wrapped line.
-    // Move only that isolated sign, never a minus embedded between two numbers.
     value = parseStatementAmount(`${raw.match(/[+−-]/)![0]}${raw.replace(/[+−-]/, "")}`);
   }
   if (!value) return null;
   const explicitCurrency = currency.test(raw);
   const digits = raw.replace(/TRY|TL|USD|EUR|GBP|₺|\$|€|£/gi, "").replace(/[+−-]/g, "");
-  // Preserve the printed numeric characters. No rounding, balancing or digit
-  // inference is involved in joining an explicitly identified monetary cell.
   return {
     ...value,
     explicitCurrency,
@@ -282,8 +276,6 @@ function transactionRows(rows: LogicalRow[]): LogicalRow[] {
       last = nextIndex;
       date += nextDate;
     }
-    // Leave ordinary one-line rows exactly as extracted, including their source
-    // text. Reflow only actual continuations supported by the learned columns.
     if (block.length === 1) {
       result.push(row);
       continue;
@@ -293,7 +285,6 @@ function transactionRows(rows: LogicalRow[]): LogicalRow[] {
       rowCells(part, columns).forEach((items, column) => cells[column].push(...items));
     let amount = moneyCell(cells[3]);
     if (amount && !amount.explicitCurrency && columns.currency) {
-      // Both the monetary text and column currency have already been recognized.
       const declared = parseStatementAmount(`${amount.text} ${columns.currency}`)!;
       amount = { ...declared, explicitCurrency: true, text: `${amount.text} ${columns.currency}` };
     }
@@ -314,8 +305,6 @@ function transactionRows(rows: LogicalRow[]): LogicalRow[] {
       });
       index = last;
     } else {
-      // An extra amount without a date must remain visible for review. Do not
-      // drop it or choose the number that happens to balance the statement.
       const hasExtraAmount = block.slice(1).some((part) => rowCells(part, columns!)[3].length > 0);
       if (hasExtraAmount) {
         result.push({
@@ -331,7 +320,6 @@ function transactionRows(rows: LogicalRow[]): LogicalRow[] {
   return result;
 }
 
-/** Geometry-only assembly: never infer monetary digits from balance differences. */
 export function statementPageLines(
   items: readonly StatementPdfFragment[],
   page: number,
@@ -341,8 +329,6 @@ export function statementPageLines(
     .filter((item) => {
       if (![item.x, item.y, item.width, item.height].every(Number.isFinite))
         throw new Error("statement_read_failed");
-      // Identical text painted twice at the exact same position is one visible
-      // fragment. Equal purchases on different rows must remain separate.
       const key = JSON.stringify([item.text, item.x, item.y, item.width, item.height]);
       if (seen.has(key)) return false;
       seen.add(key);

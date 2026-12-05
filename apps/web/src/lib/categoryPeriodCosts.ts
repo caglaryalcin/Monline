@@ -9,7 +9,6 @@ import type { Currency, PaymentRecord, Subscription } from "@/types";
 export type CategoryPeriod = 1 | 3 | 6 | 12;
 export type CategoryCostMode = "upcoming" | "paid";
 
-/** Confirmed payments or the same upcoming charges shown in the monthly payment view. */
 export function categoryPeriodCosts(
   subscriptions: Subscription[],
   currencies: Currency[],

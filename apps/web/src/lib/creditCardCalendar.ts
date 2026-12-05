@@ -22,7 +22,6 @@ export function creditCardClosing(card: CreditCard, year: number, month: number)
   }
   return { kind: "closing", card, date: dateString(date), original_date: original, cycle_month: `${year}-${String(month).padStart(2, "0")}` };
 }
-/** Include prior cycles so a month-end weekend shift also appears next month. */
 export function creditCardClosings(cards: CreditCard[], year: number, month: number, adjacent = false) {
   const from = dateString(new Date(year, month - 1, adjacent ? -5 : 1, 12));
   const to = dateString(new Date(year, month, adjacent ? 6 : 0, 12));

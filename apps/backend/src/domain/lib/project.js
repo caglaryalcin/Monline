@@ -13,7 +13,6 @@ async function checkUpdates(app) {
     "monline.official-release-check." + (betaChannel ? "beta" : "stable");
   var now = Date.now();
   var cached = null;
-  // Cache the verified release response for every request.
   try {
     cached = JSON.parse(app.store().get(key) || "null");
   } catch (_) {}
@@ -68,7 +67,6 @@ async function checkUpdates(app) {
       }),
     );
 
-    // Retain the legacy admin status without making sidebar checks opt-in.
     try {
       var settings = app.findRecordsByFilter("admin_settings", "", "", 1, 0);
       if (

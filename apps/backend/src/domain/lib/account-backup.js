@@ -1,5 +1,4 @@
 const { Record, security, files: fileHelpers } = require("../../runtime.cjs");
-// Explicit field lists keep authentication secrets and unrelated users out of account backups.
 const PROFILE = [
   "name",
   "language",
@@ -349,8 +348,6 @@ function validateBackup(backup) {
     !Array.isArray(backup.files)
   )
     throw new Error("transfer_invalid_backup");
-  // Legacy personal exchange settings were replaced by global integrations.
-  // Accept their old dataset without restoring or replacing global credentials.
   if (
     Object.entries(backup.data).some(
       ([name, rows]) =>
@@ -483,7 +480,6 @@ function validateBackup(backup) {
       bytes: fromBase64(file.base64),
     };
   }
-  // Never silently restore a filename without its actual contents.
   for (const name of Object.keys(FILE_FIELDS)) {
     const rows =
       name === "users"
@@ -541,7 +537,6 @@ function importAccount(
           .find((row) => row.getString("code") === sourceBase)
           ?.get("rate"),
       );
-    // Older scoped exports lack the base code. A shared currency can still establish it.
     if (!rateFactor)
       for (const source of backup.data.currencies) {
         const target = targetCurrencies.find(
@@ -588,7 +583,6 @@ function importAccount(
       if (!found) throw new Error("transfer_invalid_backup");
       maps.cycles[cycle.id] = found.id;
     }
-    // Allocate all IDs before writing, including forward replacement-subscription links.
     for (const name of Object.keys(FIELDS)) {
       maps[name] = Object.create(null);
       records[name] = Object.create(null);
@@ -665,7 +659,6 @@ function importAccount(
       if (!id) throw new Error("transfer_invalid_backup");
       return id;
     }
-    // Payment and notification logs use text IDs and may outlive a deleted subscription.
     function subscriptionId(value) {
       if (typeof value !== "string" || !/^[a-z0-9]{15}$/.test(value))
         throw new Error("transfer_invalid_backup");
@@ -757,7 +750,6 @@ function importAccount(
                         .slice(0, 15))
               : "",
           );
-        // Manual invoices keep the original ISO code, not a currency-record relation.
         else if (name === "manual_bills" && field === "currency")
           record.set(field, row[field]);
         else if (RELATIONS[field])
@@ -821,7 +813,6 @@ function importAccount(
         record.set(ownerField(name), userId);
         setFields(record, row, name, FIELDS[name]);
         if (name === "currencies" && !restoringBase)
-          // Unknown cross-rates stay unavailable; never label an unconverted value as converted.
           record.set("rate", positive(positive(row.rate) * rateFactor));
         if (
           ["currencies", "payment_methods", "household"].includes(name) &&
@@ -838,7 +829,6 @@ function importAccount(
           ["subscription_history", "bank_statements"].includes(name) &&
           row.created
         ) {
-          // Autodate creation hooks set today's timestamp; restore the original event ordering.
           const timestamp = new Date(String(row.created).replace(" ", "T"));
           if (!Number.isFinite(timestamp.getTime()))
             throw new Error("transfer_invalid_backup");

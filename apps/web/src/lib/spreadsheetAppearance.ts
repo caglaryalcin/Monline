@@ -50,8 +50,6 @@ export function paint(sheet: WorkSheet, range: string, tone: SheetTone) {
     meta.cells[address] = tone;
   }
 }
-// Store the exported status color separately from the base cell style, so
-// static previews get the color without replacing fills, borders or bold text.
 export function paintFont(sheet: WorkSheet, range: string, tone: SheetTone) {
   const bounds = utils.decode_range(range), colors = appearance(sheet).fontColors ||= {};
   for (let r = bounds.s.r; r <= bounds.e.r; r++) for (let c = bounds.s.c; c <= bounds.e.c; c++) {
@@ -68,7 +66,6 @@ export function put(sheet: WorkSheet, row: number, column: number, value: Spread
 export function merge(sheet: WorkSheet, row: number, from: number, to: number) {
   if (to > from) (sheet["!merges"] ||= []).push({ s: { r: row - 1, c: from }, e: { r: row - 1, c: to } });
 }
-/** Draw only the outside of a range, leaving its interior borders clear. */
 export function outlineRange(sheet: WorkSheet, range: string, color = "BFBFBF") {
   const bounds = utils.decode_range(range), borders = appearance(sheet).borders ||= {};
   for (let r = bounds.s.r; r <= bounds.e.r; r++) for (let c = bounds.s.c; c <= bounds.e.c; c++) {

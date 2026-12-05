@@ -93,8 +93,6 @@ routerAdd("GET", "/api/budget/outlook", e => {
   const result = repository.runInTransaction(() => outlook(load(user), date));
   return e.json(200, result);
 });
-// One owner-scoped snapshot keeps the simulator independent of other screens'
-// query lifecycles and reads all six months from the same database state.
 routerAdd("GET", "/api/budget/affordability", e => {
   const user = owner(e), date = today();
   const result = repository.runInTransaction(() => {
@@ -153,7 +151,6 @@ for (const event of [onRecordCreate, onRecordUpdate]) {
     return e.next();
   }, "budget_matches");
 }
-// All write paths, including generic record updates and undo, enforce card ownership.
 for (const event of [onRecordUpdate, onRecordDelete])
   event((e) => {
     if (
@@ -183,8 +180,6 @@ for (const event of [onRecordUpdate, onRecordDelete])
       throw new BadRequestError("budget_card_in_use");
     return e.next();
   }, "finance_rows");
-// Keep a stale proof when a source transaction changes; its fingerprint makes
-// the review requirement visible. Deleting a record removes its relation.
 for (const name of ["bank_statements", ...Object.keys(matching.PREFIX)])
   onRecordDelete((e) => {
     const field = name === "bank_statements" ? "statement_id" : "target_id";

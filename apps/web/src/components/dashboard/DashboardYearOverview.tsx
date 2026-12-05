@@ -50,7 +50,6 @@ function savedPaymentSection(userId: string): DashboardPaymentSection {
     if (saved && Object.prototype.hasOwnProperty.call(PAYMENT_GRAPH_COLORS, saved))
       return saved as DashboardPaymentSection;
   } catch {
-    /* Keep the chart usable when browser storage is unavailable. */
   }
   return "cards";
 }
@@ -78,7 +77,6 @@ export function DashboardYearOverview({
     try {
       localStorage.setItem(paymentSectionKey(userId), section);
     } catch {
-      /* The selection still works for this page visit. */
     }
   }, [userId, section]);
   const [chosenCurrency, setChosenCurrency] = useState("");
@@ -284,9 +282,6 @@ export function DashboardYearOverview({
       : t("dashboard_year_minimum_wage_missing");
   const missingAmounts = Object.values(payments).reduce((sum, group) => sum + group.unpriced, 0);
 
-  // Keep the dashboard together on a cold load instead of revealing empty
-  // cards and a chart skeleton as each source arrives. Background refreshes
-  // retain their existing data and do not replace the dashboard with a loader.
   if (
     finance.isLoading ||
     spending.isLoading ||

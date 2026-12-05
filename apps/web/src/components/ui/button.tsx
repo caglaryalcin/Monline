@@ -4,7 +4,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// Keep custom button classes consistent with the app-wide hover policy.
 export function withoutHoverStyles(classes: string) {
   return classes
     .split(/\s+/)

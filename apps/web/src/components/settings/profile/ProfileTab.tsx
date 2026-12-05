@@ -55,7 +55,6 @@ export function ProfileTab() {
     enabled: !!user?.id,
   });
 
-  // Preserve unsaved edits when unrelated user settings refresh.
   useEffect(() => {
     setBudget(user?.budget ?? 0);
   }, [user?.id, user?.budget]);

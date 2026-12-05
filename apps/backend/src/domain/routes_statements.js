@@ -61,9 +61,6 @@ routerAdd(
     let result;
     let alreadySaved = false;
     repository.runInTransaction((tx) => {
-      // Check the document identity before comparing each transaction. The save
-      // endpoint rejects this same file too; hundreds of row warnings cannot
-      // make a re-upload of an already saved PDF valid.
       const existing = tx.findRecordsByFilter(
         "bank_statements",
         "user = {:owner} && file_hash = {:hash}",

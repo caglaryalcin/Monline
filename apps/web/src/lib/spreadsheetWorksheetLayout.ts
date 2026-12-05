@@ -3,7 +3,6 @@ import { utils } from "xlsx";
 import type { SheetAppearance, SheetTone } from "./spreadsheetAppearance";
 import { escapeSpreadsheetXml as xml } from "./spreadsheetXml";
 
-/** Apply worksheet layout independently from values, formulas and chart packaging. */
 export function layoutWorksheetXml(
   data: string,
   meta: SheetAppearance,
@@ -11,15 +10,12 @@ export function layoutWorksheetXml(
   tones: SheetTone[],
 ) {
   if (blankStyle !== undefined) {
-    // Column styles cover the unused sheet without materializing a million
-    // empty rows. Explicit data cell styles keep their own formatting.
     let lastColumn = 0;
     const columnBlock = data.match(/<cols(?:\s*\/>|>([\s\S]*?)<\/cols>)/);
     const columns = (columnBlock?.[1] || "").replace(
       /<col\b([^>]*?)\/>/g,
       (_tag, attributes: string) => {
         const max = attributes.match(/\bmax="(\d+)"/)?.[1];
-        // An incomplete imported column cannot define a usable range.
         if (!max) return "";
         lastColumn = Math.max(lastColumn, Number(max));
         return `<col${attributes.replace(/\s+style="\d+"/, "")} style="${blankStyle}"/>`;

@@ -242,8 +242,6 @@ function check(record) {
 }
 function isLoanMetadataUpdate(record) {
   const previous = record.original();
-  // Loan metadata also belongs to the legacy yearless root.
-  // That root must still reject changes to its yearly ledger fields.
   return (
     record.id === previous.id &&
     record.getBool("is_loan") &&
@@ -261,7 +259,6 @@ for (const event of [onRecordCreate, onRecordUpdate])
       if (event === onRecordUpdate && e.record.collection().name === "finance_entries" &&
           e.record.getString("bill_skip") && !e.record.getBool("__monline_restore")) {
         const previous = e.record.original();
-        // Editing an amount, status or month resumes normal bill tracking.
         if (e.record.getFloat("amount") !== 0 || e.record.getString("status") !== "planned" ||
             e.record.getString("date").slice(0, 7) !== previous.getString("date").slice(0, 7))
           e.record.set("bill_skip", "");
@@ -319,7 +316,6 @@ onRecordDelete((e) => {
     repository.delete(link);
   return e.next();
 }, "bank_statements");
-// Account deletion removes links before the general owner cascade reaches rows.
 onRecordDelete((e) => {
   for (const link of own("finance_statement_links", e.record.id))
     repository.delete(link);
@@ -338,7 +334,6 @@ function save(name, owner, body, id) {
       const year = Number(period.slice(0, 4));
       let row = yearRow(owner, rowId, year, true);
       if (!row) throw new BadRequestError("finance_invalid_row");
-      // An explicit payment creates its yearly counterpart, preserving identity.
       if (Number(row.year || 0) && Number(row.year) !== year)
         row = scopedRow(owner, owned("finance_rows", row.id, owner), year).publicExport();
       body = { ...body, row_id: row.id };
@@ -498,8 +493,6 @@ function ensureDefaultCarryoverRow(owner) {
     const rows = own("finance_rows", owner);
     const exists = rows.some((row) => !row.getFloat("year") && !row.getBool("is_deleted") && finance.isCarryoverRow(row.publicExport()));
     if (exists) return;
-    // Upgrade the old shared automatic-row family without duplicating it.
-    // Independent manual/yearly rows with the same name stay ordinary rows.
     const legacy = rows.find((row) => !row.getFloat("year") && !row.getString("origin_row") && !row.getBool("is_deleted") &&
       row.getString("kind") === "expense" && !row.getString("expense_type") && !row.getString("bill_type") &&
       !row.getBool("is_loan") && !row.getBool("is_rent") && !row.getString("payment_card") &&
@@ -563,7 +556,6 @@ function entryChange(owner, action) {
   });
   return { result, history };
 }
-// Validate and restore each affected record atomically, checking all expected values.
 routerAdd("POST", "/api/finance/restore", (e) => {
   const owner = user(e),
     body = e.requestInfo().body;
@@ -581,7 +573,6 @@ routerAdd("POST", "/api/finance/restore", (e) => {
     changes.every((change) => !change.before.length && !change.after.length)
   )
     throw new BadRequestError("finance_history_invalid");
-  // Older page sessions and old backups have no expense subtype.
   for (const side of [changes[0].before, changes[0].after])
     for (const entry of side)
       if (entry) {
@@ -717,7 +708,6 @@ routerAdd("POST", "/api/finance/restore", (e) => {
           throw new BadRequestError("finance_history_conflict");
       }
     }
-    // Rows must exist before their dependent payments and card transactions.
     for (const index of [1, 0, 2, 3, 4, 5]) {
       const spec = historySpecs[index],
         restored = new Set(changes[index].before.map((record) => record.id));
@@ -786,7 +776,6 @@ routerAdd("POST", "/api/finance/cells/action", (e) => {
       if (move.getString("source") === "ledger" && affectedIds.has(move.getString("source_id").replace(/^ledger:/, "")))
         repository.delete(move);
     }
-    // Unlink overwritten cells. Compatible same-month card links can follow the cut.
     const keptLinks = new Map();
     if (body.action === "move") sources.forEach((source, index) => {
       const target = targets[index];
@@ -934,7 +923,6 @@ routerAdd("POST", "/api/finance/rows/action", (e) => {
         repository.save(row);
       }
     });
-    // Plans can create future counterparts before an inserted row gets its final order.
     const allRows = own("finance_rows", owner);
     const values = allRows.map((row) => row.publicExport());
     for (const row of rows) {
@@ -1167,7 +1155,6 @@ for (const name of finance.COLLECTIONS) {
     return e.json(200, { deleted: true });
   });
 }
-// Names and amounts are applied together; a failed cell rolls back the entire import.
 routerAdd("POST", "/api/finance/cells", (e) => {
   const owner = user(e),
     { year, cells, rows = [] } = e.requestInfo().body;
@@ -1422,7 +1409,6 @@ routerAdd("POST", "/api/finance/salary-plan", (e) => {
   });
   return e.json(200, { created });
 });
-// Keep old clients from copying subscription payments into the manual ledger.
 routerAdd("POST", "/api/finance/import-payments", (e) => {
   user(e);
   throw new ForbiddenError("finance_manual_only");

@@ -2,7 +2,6 @@ import type { FieldErrors } from "react-hook-form";
 
 import { SETUP_FIELDS, type SetupForm } from "./setup.schema";
 
-/** Global errors leave the current step intact; field errors reveal their first step. */
 export function revealInvalidSetupStep(
   errors: FieldErrors<SetupForm>,
   select: (step: number) => void,

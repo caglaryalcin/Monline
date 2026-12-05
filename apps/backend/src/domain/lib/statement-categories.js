@@ -29,8 +29,6 @@ const normalize = (value) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-// Called inside the statement-save transaction. Never touch another owner's
-// categories, rename an existing category or create unused statement groups.
 function ensureStatementCategories(tx, owner, statement) {
   const used = new Set(
     statement.transactions

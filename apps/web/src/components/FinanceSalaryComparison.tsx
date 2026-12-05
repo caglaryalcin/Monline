@@ -227,7 +227,6 @@ export function FinanceSalaryComparison({
         .map((month) => Number(month.month.slice(0, 4))),
     ),
   ];
-  // A primitive dependency stays stable when unrelated UI state rerenders.
   const neededYearsKey = neededYears.join(",");
   const requestKey = `${ownerId}:${allYears ? "all" : year}:${today}:${publishedMonths.map((month) => month.month).join(",")}`;
   useEffect(() => {
@@ -238,7 +237,6 @@ export function FinanceSalaryComparison({
       automaticRequests.current.has(requestKey)
     )
       return;
-    // Mark before starting: StrictMode and partial failures must not create a loop.
     automaticRequests.current.add(requestKey);
     onFetchReferences(neededYearsKey.split(",").map(Number));
   }, [ownerId, loadingReferences, neededYearsKey, requestKey, onFetchReferences]);

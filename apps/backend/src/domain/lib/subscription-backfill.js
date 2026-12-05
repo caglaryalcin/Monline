@@ -98,7 +98,6 @@ function prepareBackfill(app, subscription, input, now = new Date()) {
   }
 }
 
-// Called inside the same transaction that saves the subscription.
 function saveBackfill(app, subscription, payments) {
   let saved = 0;
   const existing = app.findRecordsByFilter(
@@ -139,8 +138,6 @@ function saveBackfill(app, subscription, payments) {
   }
   return saved;
 }
-// A first paid charge is saved with its subscription, including month-end dates
-// that cannot be reconstructed backwards from the next clamped payment date.
 function prepareInitialPayment(app, subscription, input, now = new Date()) {
   let data;
   try {

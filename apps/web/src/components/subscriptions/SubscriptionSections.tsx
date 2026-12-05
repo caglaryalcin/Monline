@@ -295,7 +295,6 @@ export function SubscriptionSections({
           ),
         );
       }
-      // Rates also affect cached dashboard totals and expanded currency records.
       return queryClient.invalidateQueries();
     },
     onError: (error: Error) =>

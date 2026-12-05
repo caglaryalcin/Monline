@@ -32,7 +32,6 @@ function category(event) {
   return "other";
 }
 function budgetData(data, month, today, preparedSpending) {
-  // Each month owns its mutable matching flags and separation decisions.
   const spending = preparedSpending ? {
     ...preparedSpending,
     events: preparedSpending.events.map(event => ({ ...event,
@@ -82,7 +81,6 @@ function budgetData(data, month, today, preparedSpending) {
       }),
     });
   }
-  // Future expectations are read-only. Past payments are never invented.
   if (month >= today.slice(0, 7))
     for (const sub of subs.values()) {
       if (
@@ -165,8 +163,6 @@ function budgetData(data, month, today, preparedSpending) {
         date = next;
       }
     }
-  // Existing subscription imports already carry source provenance. Use it only
-  // when the selected statement amounts exactly cover this payment.
   const provenanceConflicts = [];
   const claimed = new Set();
   for (const record of records) {
@@ -180,7 +176,6 @@ function budgetData(data, month, today, preparedSpending) {
       (event) => event.id === eventId("payment_records", record.id),
     );
     if (!target) continue;
-    // Charge fingerprints and payment-group markers are metadata, not source rows.
     const sourceKeys = new Set(record.statement_sources.filter(
       (source) => typeof source === "string" && source.startsWith("[monline-statement:"),
     ));
@@ -191,8 +186,6 @@ function budgetData(data, month, today, preparedSpending) {
     const membershipGroup = record.statement_sources.includes(YOUTUBE_MEMBERSHIP_GROUP);
     let aliases = [];
     if (membershipGroup) {
-      // Each PDF export may contain the same set of monthly source charges.
-      // Choose one complete set; an expected subscription price is never a source.
       const documents = new Map();
       for (const source of sources) {
         const document = source.source_key.split(":")[1];
@@ -240,7 +233,6 @@ function budgetData(data, month, today, preparedSpending) {
       claimed.add(alias.id);
     }
   }
-  // An explicit ledger payment reference also represents one underlying payment.
   for (const event of events.filter(
     (event) => event.source === "ledger" && event.payment_record_id,
   )) {
@@ -259,8 +251,6 @@ function budgetData(data, month, today, preparedSpending) {
   const conflicts = [
     ...new Set([...applyMatches(events, data), ...provenanceConflicts]),
   ];
-  // Similar manual entries require a decision before publishing a definitive
-  // total. Candidates are never merged or marked paid automatically.
   const normalize = (value) =>
     String(value)
       .normalize("NFKD")
@@ -430,7 +420,6 @@ function budgetData(data, month, today, preparedSpending) {
       )
       .reduce((sum, event) => sum + cents(event.amount), 0);
   }
-  // Kept in the response for older clients; ledger row types no longer define installment plans.
   const installments = [];
   const cards = rowsForYear(data.finance_rows, Number(month.slice(0, 4)), data)
     .filter((row) => row.expense_type === "credit_card")

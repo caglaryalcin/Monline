@@ -27,7 +27,6 @@ function rateForDay(day, asOf) {
       throw error;
     });
   rateCache.set(day, entry);
-  // Bound the public-data cache independently of the number of accounts.
   if (rateCache.size > 500) rateCache.delete(rateCache.keys().next().value);
   return entry.promise;
 }

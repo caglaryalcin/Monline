@@ -1,4 +1,3 @@
-/** Escape text and attribute values before writing OOXML parts. */
 export function escapeSpreadsheetXml(value: string | number): string {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -8,7 +7,6 @@ export function escapeSpreadsheetXml(value: string | number): string {
     .replace(/'/g, "&apos;");
 }
 
-/** Replace an OOXML style collection, creating it when an input writer omitted it. */
 export function replaceSpreadsheetStyleCollection(
   styles: string,
   tag: string,

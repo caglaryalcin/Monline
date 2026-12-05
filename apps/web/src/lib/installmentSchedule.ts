@@ -14,7 +14,6 @@ const monthName = (index: number) =>
 const normalize = (name: string) =>
   name.normalize("NFKC").trim().toLocaleLowerCase("tr").replace(/\s+/g, " ");
 
-/** Keep statement snapshots; extend each purchase's latest snapshot to its final installment. */
 export function installmentSchedule(
   data: Pick<SpendingData, "installments"> & { events: Pick<SpendingEvent, "statement_id" | "bank">[] },
   currentMonth: string,
@@ -47,7 +46,6 @@ export function installmentSchedule(
     const card = plan.card_name
       ? `${bank}:${normalize(plan.card_name)}`
       : plan.row_id || bank || plan.statement_id;
-    // The first installment month distinguishes repeated purchases from the same merchant.
     const key = JSON.stringify([
       card,
       normalize(plan.name),
@@ -57,13 +55,11 @@ export function installmentSchedule(
     ]);
     const months = cohorts.get(key) ?? new Map<string, InstallmentPlan[]>();
     const plans = months.get(plan.period) ?? [];
-    // Duplicate PDFs for a card/month must not duplicate its future obligations.
     if (!plans.length || plans[0].statement_id === plan.statement_id) plans.push(plan);
     months.set(plan.period, plans);
     cohorts.set(key, months);
   }
   for (const months of cohorts.values()) {
-    // Match multiple same-merchant purchases as a multiset, retaining equal purchases.
     const snapshots = new Map<number, InstallmentPlan[]>();
     for (const [, plans] of [...months].sort(([a], [b]) => a.localeCompare(b)))
       [...plans]

@@ -6,9 +6,6 @@ const OWNER_TABLES = ["bank_statements", "finance_rows", "finance_entries", "fin
 const MAX_ENTRIES = 32;
 const TTL = 60000;
 
-/** Database triggers cover generic edits, imports, raw SQL and other database
- * connections. Revisions roll back with a failed transaction. Session refreshes
- * and quote-cache writes do not invalidate unchanged financial data on F5. */
 function createAffordabilityCache(repository) {
   const db = repository.connection;
   db.exec(`CREATE TABLE IF NOT EXISTS ${TABLE} (owner TEXT PRIMARY KEY NOT NULL, revision INTEGER NOT NULL DEFAULT 0)`);

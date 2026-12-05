@@ -52,7 +52,6 @@ export function ProviderCard({
         const stored = localStorage.getItem(disclosureStorageKey);
         if (stored === "true" || stored === "false") return stored === "true";
       } catch {
-        // Keep the disclosure usable when browser storage is unavailable.
       }
     }
     return null;
@@ -63,7 +62,6 @@ export function ProviderCard({
       try {
         localStorage.setItem(disclosureStorageKey, String(next));
       } catch {
-        // The current page still remembers the choice without persistence.
       }
     }
   };
@@ -120,8 +118,6 @@ export function ProviderCard({
               checked={isEnabled}
               disabled={toggleDisabled}
               onCheckedChange={(checked) => {
-                // Activation opens settings; deactivation closes them. The arrow
-                // can still open a disabled channel for a read-only preview.
                 changeExpansion(checked);
                 if (configurationOnly) onConfigurationEnabledChange?.(checked);
                 else onChange(provider.enabledKey, checked);

@@ -29,7 +29,6 @@ export interface OIDCAuthorization {
 }
 
 export const oidcService = {
-  /** Public endpoint - tells the login page whether an SSO provider is ready. */
   getConfig: async (): Promise<OIDCConfig> => {
     const response = await api.get<OIDCConfigResponse>("/api/auth/oidc/config", {
       cache: "no-store",
@@ -40,7 +39,6 @@ export const oidcService = {
     };
   },
 
-  /** Returns the provider authorization URL plus the state the callback expects. */
   startAuthorization: async (remember = false): Promise<OIDCAuthorization> => {
     const response = await api.get<OIDCAuthorizeResponse>(
       `/api/auth/oidc/authorize?remember=${remember}`,

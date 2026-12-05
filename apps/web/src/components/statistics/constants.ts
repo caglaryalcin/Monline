@@ -1,12 +1,10 @@
 import type { StatisticsGroupBy } from "@/components/statistics/statistics.types";
 
-// Balanced amber, lavender, blue, lime, and complementary theme-aware accents.
 export const STATISTICS_COLORS = Array.from(
   { length: 10 },
   (_, index) => `rgb(var(--chart-${index + 1}))`,
 );
 
-// Vivid pastel tones shared by category slices, legends, and table markers.
 export const STATISTICS_CATEGORY_COLORS = [
   "#A78BFA",
   "#60A5FA",

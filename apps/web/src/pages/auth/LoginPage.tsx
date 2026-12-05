@@ -30,7 +30,6 @@ export function LoginPage() {
   const { login } = useAuth();
   const [remember, setRemember] = useState(false);
   const [oidcProviderName, setOidcProviderName] = useState<string | null>(null);
-  // null until the server answers, so a closed instance never flashes the link.
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null);
 
   const schema = z.object({
@@ -75,13 +74,9 @@ export function LoginPage() {
     registrationService
       .isOpen()
       .then(setRegistrationOpen)
-      // The backend enforces the policy on the create request either way, so
-      // an unreachable check falls back to offering the link.
       .catch(() => setRegistrationOpen(true));
   }, []);
 
-  // The OIDC settings are admin-only, so the login page asks the public
-  // endpoint whether an SSO provider is configured.
   useEffect(() => {
     oidcService
       .getConfig()

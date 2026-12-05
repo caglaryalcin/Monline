@@ -1,8 +1,5 @@
 const { Record, repository, routerAdd, security } = require("../runtime.cjs");
 const domainPath = __dirname;
-// ================================================================
-// GET /api/api-keys  - administrator-managed integration keys
-// ================================================================
 routerAdd("GET", "/api/api-keys", function (e) {
   try {
     if (!e.auth)
@@ -36,9 +33,6 @@ routerAdd("GET", "/api/api-keys", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/api-keys  - create a new API key (plain key returned once)
-// ================================================================
 routerAdd("POST", "/api/api-keys", function (e) {
   try {
     if (!e.auth)
@@ -117,9 +111,6 @@ routerAdd("POST", "/api/api-keys", function (e) {
   }
 });
 
-// ================================================================
-// DELETE /api/api-keys/:id
-// ================================================================
 routerAdd("DELETE", "/api/api-keys/{id}", function (e) {
   try {
     if (!e.auth)
@@ -150,9 +141,6 @@ routerAdd("DELETE", "/api/api-keys/{id}", function (e) {
   }
 });
 
-// ================================================================
-// PUT /api/api-keys/:id  - update API key name and permissions
-// ================================================================
 routerAdd("PUT", "/api/api-keys/{id}", function (e) {
   try {
     if (!e.auth)
@@ -236,9 +224,6 @@ routerAdd("PUT", "/api/api-keys/{id}", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/subscriptions  (requires subscriptions:read)
-// ================================================================
 routerAdd("GET", "/api/external/subscriptions", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -247,7 +232,6 @@ routerAdd("GET", "/api/external/subscriptions", function (e) {
       e.request.header.get("Authorization"),
     );
 
-    // inline resolveApiKey
     var userId = null;
     if (rawKey) {
       var kh = security.sha256(rawKey);
@@ -367,9 +351,6 @@ routerAdd("GET", "/api/external/subscriptions", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/subscriptions/:id (requires subscriptions:read)
-// ================================================================
 routerAdd("GET", "/api/external/subscriptions/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -496,9 +477,6 @@ routerAdd("GET", "/api/external/subscriptions/{id}", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/cycles  (requires subscriptions:read)
-// ================================================================
 routerAdd("GET", "/api/external/cycles", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -561,9 +539,6 @@ routerAdd("GET", "/api/external/cycles", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/subscriptions  (requires subscriptions:write)
-// ================================================================
 routerAdd("POST", "/api/external/subscriptions", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -571,7 +546,6 @@ routerAdd("POST", "/api/external/subscriptions", function (e) {
       e.request.header.get("Authorization"),
     );
 
-    // inline resolveApiKey
     var userId = null;
     if (rawKey) {
       var kh = security.sha256(rawKey);
@@ -733,9 +707,6 @@ routerAdd("POST", "/api/external/subscriptions", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/statistics  (requires statistics:read)
-// ================================================================
 routerAdd("GET", "/api/external/statistics", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -744,7 +715,6 @@ routerAdd("GET", "/api/external/statistics", function (e) {
       e.request.header.get("Authorization"),
     );
 
-    // inline resolveApiKey
     var userId = null;
     if (rawKey) {
       var kh = security.sha256(rawKey);
@@ -856,9 +826,6 @@ routerAdd("GET", "/api/external/statistics", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/categories  (requires categories:read)
-// ================================================================
 routerAdd("GET", "/api/external/categories", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -931,9 +898,6 @@ routerAdd("GET", "/api/external/categories", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/categories  (requires categories:write)
-// ================================================================
 routerAdd("POST", "/api/external/categories", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -999,9 +963,6 @@ routerAdd("POST", "/api/external/categories", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/payment-methods  (requires payment_methods:read)
-// ================================================================
 routerAdd("GET", "/api/external/payment-methods", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1074,9 +1035,6 @@ routerAdd("GET", "/api/external/payment-methods", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/payment-methods  (requires payment_methods:write)
-// ================================================================
 routerAdd("POST", "/api/external/payment-methods", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1142,9 +1100,6 @@ routerAdd("POST", "/api/external/payment-methods", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/household  (requires household:read)
-// ================================================================
 routerAdd("GET", "/api/external/household", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1217,9 +1172,6 @@ routerAdd("GET", "/api/external/household", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/household  (requires household:write)
-// ================================================================
 routerAdd("POST", "/api/external/household", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1285,9 +1237,6 @@ routerAdd("POST", "/api/external/household", function (e) {
   }
 });
 
-// ================================================================
-// GET /api/external/currencies  (requires currencies:read)
-// ================================================================
 routerAdd("GET", "/api/external/currencies", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1362,9 +1311,6 @@ routerAdd("GET", "/api/external/currencies", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/currencies  (requires currencies:write)
-// ================================================================
 routerAdd("POST", "/api/external/currencies", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1437,9 +1383,6 @@ routerAdd("POST", "/api/external/currencies", function (e) {
   }
 });
 
-// ================================================================
-// DELETE /api/external/subscriptions  (requires subscriptions:write)
-// ================================================================
 routerAdd("DELETE", "/api/external/subscriptions/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1507,9 +1450,6 @@ routerAdd("DELETE", "/api/external/subscriptions/{id}", function (e) {
   }
 });
 
-// ================================================================
-// PUT /api/external/subscriptions  (requires subscriptions:write)
-// ================================================================
 routerAdd("PUT", "/api/external/subscriptions/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1680,9 +1620,6 @@ routerAdd("PUT", "/api/external/subscriptions/{id}", function (e) {
   }
 });
 
-// ================================================================
-// DELETE /api/external/categories  (requires categories:write)
-// ================================================================
 routerAdd("DELETE", "/api/external/categories/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1754,9 +1691,6 @@ routerAdd("DELETE", "/api/external/categories/{id}", function (e) {
   }
 });
 
-// ================================================================
-// PUT /api/external/categories  (requires categories:write)
-// ================================================================
 routerAdd("PUT", "/api/external/categories/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1827,9 +1761,6 @@ routerAdd("PUT", "/api/external/categories/{id}", function (e) {
   }
 });
 
-// ================================================================
-// DELETE /api/external/payment-methods  (requires payment_methods:write)
-// ================================================================
 routerAdd("DELETE", "/api/external/payment-methods/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1897,9 +1828,6 @@ routerAdd("DELETE", "/api/external/payment-methods/{id}", function (e) {
   }
 });
 
-// ================================================================
-// PUT /api/external/payment-methods  (requires payment_methods:write)
-// ================================================================
 routerAdd("PUT", "/api/external/payment-methods/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -1970,9 +1898,6 @@ routerAdd("PUT", "/api/external/payment-methods/{id}", function (e) {
   }
 });
 
-// ================================================================
-// DELETE /api/external/household  (requires household:write)
-// ================================================================
 routerAdd("DELETE", "/api/external/household/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2044,9 +1969,6 @@ routerAdd("DELETE", "/api/external/household/{id}", function (e) {
   }
 });
 
-// ================================================================
-// PUT /api/external/household  (requires household:write)
-// ================================================================
 routerAdd("PUT", "/api/external/household/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2117,9 +2039,6 @@ routerAdd("PUT", "/api/external/household/{id}", function (e) {
   }
 });
 
-// ================================================================
-// DELETE /api/external/currencies  (requires currencies:write)
-// ================================================================
 routerAdd("DELETE", "/api/external/currencies/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2187,9 +2106,6 @@ routerAdd("DELETE", "/api/external/currencies/{id}", function (e) {
   }
 });
 
-// ================================================================
-// PUT /api/external/currencies  (requires currencies:write)
-// ================================================================
 routerAdd("PUT", "/api/external/currencies/{id}", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2262,9 +2178,6 @@ routerAdd("PUT", "/api/external/currencies/{id}", function (e) {
   }
 });
 
-// ================================================================
-// PATCH /api/external/subscriptions/{id}/status  (requires subscriptions:write)
-// ================================================================
 routerAdd("PATCH", "/api/external/subscriptions/{id}/status", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2342,9 +2255,6 @@ routerAdd("PATCH", "/api/external/subscriptions/{id}/status", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/subscriptions/{id}/mark-paid (requires subscriptions:write)
-// ================================================================
 routerAdd("POST", "/api/external/subscriptions/{id}/mark-paid", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2474,9 +2384,6 @@ routerAdd("POST", "/api/external/subscriptions/{id}/mark-paid", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/subscriptions/batch (requires subscriptions:write)
-// ================================================================
 routerAdd("POST", "/api/external/subscriptions/batch", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2643,10 +2550,6 @@ routerAdd("POST", "/api/external/subscriptions/batch", function (e) {
         continue;
       }
 
-      // A save can still fail on rules this handler does not model - a blank
-      // required price, a relation id that does not resolve. Letting it reach
-      // the outer catch would answer 500 and throw away both `created` and
-      // `errors`, stranding the client with rows it cannot see.
       try {
         repository.save(record);
         created.push({
@@ -2662,10 +2565,6 @@ routerAdd("POST", "/api/external/subscriptions/batch", function (e) {
       }
     }
 
-    // Valid items are already committed by the time an invalid one is found, so
-    // a 4xx here would tell the client nothing was written and invite a retry
-    // that duplicates them. Report partial success instead: 200 always means
-    // "read `created` and `errors`", never "everything worked".
     return e.json(200, {
       success: errors.length === 0,
       created: created,
@@ -2678,9 +2577,6 @@ routerAdd("POST", "/api/external/subscriptions/batch", function (e) {
   }
 });
 
-// ================================================================
-// POST /api/external/categories/bulk-rename (requires categories:write)
-// ================================================================
 routerAdd("POST", "/api/external/categories/bulk-rename", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");
@@ -2732,7 +2628,6 @@ routerAdd("POST", "/api/external/categories/bulk-rename", function (e) {
         error: "from_id and to_id are required",
       });
 
-    // Update all subscriptions with fromId to toId
     var subs = repository.findRecordsByFilter(
       "subscriptions",
       "user = {:u} && category = {:f}",
@@ -2759,9 +2654,6 @@ routerAdd("POST", "/api/external/categories/bulk-rename", function (e) {
   }
 });
 
-// ================================================================
-// PUT /api/external/currencies/{id}/main (requires currencies:write)
-// ================================================================
 routerAdd("PUT", "/api/external/currencies/{id}/main", function (e) {
   try {
     var authHeaders = require(domainPath + "/lib/pure/auth-headers.js");

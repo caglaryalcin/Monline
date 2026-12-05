@@ -51,7 +51,6 @@ interface DashboardYearInput {
   periodMonths?: BudgetPeriod;
 }
 
-/** Minimums replace plans; months without a statement use the paid YTD mean. */
 function forecastCardPayments(
   statements: DashboardStatement[],
   paid: PaymentItem[],
@@ -87,7 +86,6 @@ function forecastCardPayments(
     minimums.set(month, items);
   }
 
-  // Count every elapsed calendar month, including months without a payment.
   const elapsedMonths = Number(currentMonth.slice(5, 7));
   const paidCents = paid.reduce((sum, item) => sum + Math.round(item.amount * 100), 0);
   const averageCents = paid.length ? Math.round(paidCents / elapsedMonths) : null;
@@ -103,14 +101,12 @@ function forecastCardPayments(
       remainder: cents % elapsedMonths,
     }))
     .sort((left, right) => right.remainder - left.remainder);
-  // Split the existing monthly average by card without changing its total.
   const remainder = (averageCents ?? 0) - averages.reduce((sum, item) => sum + item.cents, 0);
   averages.forEach((item, index) => {
     if (index < remainder) item.cents++;
   });
   let result = [...planned];
   for (const month of futureMonths) {
-    // Keep actual current-month plans; already-paid entries need no estimate.
     if (month === currentMonth && [...paid, ...planned].some((item) => item.date.startsWith(month)))
       continue;
     const replacement =
@@ -131,7 +127,6 @@ function forecastCardPayments(
   return result;
 }
 
-/** Project one bill row at a time so separate phone lines stay separate. */
 function forecastFixedBill(
   entries: { date: string; amount: number; status?: string; bill_skip?: string }[],
   currency: string,
@@ -161,7 +156,6 @@ function forecastFixedBill(
     .map((month) => ({ date: `${month}-01`, amount: latest[1] / 100, currency }));
 }
 
-/** Separate breakdowns: bills and online charges may be included in card repayments. */
 export function dashboardYearPayments({
   finance,
   spending,
@@ -217,8 +211,6 @@ export function dashboardYearPayments({
       .filter((row) => !row.is_deleted && row.kind === "expense")
       .map((row) => [row.id, row]),
   );
-  // The ledger month is authoritative. Bulk confirmation dates and calendar
-  // moves must not shift years of historical amounts into the current month.
   const billRecords = new Map(
     [...spending.events, ...(spending.pending_bills ?? [])].map((event) => [event.id, event]),
   );
@@ -275,8 +267,6 @@ export function dashboardYearPayments({
   upcoming.cards = [];
   for (const item of cardForecast) add("cards", item, true);
 
-  // Fixed bills are estimated per row/series, never per bill tag: two phone
-  // lines remain two charges. An explicit positive future amount wins.
   const projectFixedBill = (
     entries: { date: string; amount: number; status?: string; bill_skip?: string }[],
     currency: string,
@@ -290,7 +280,6 @@ export function dashboardYearPayments({
         (rows.get(entry.row_id)?.origin_row || entry.row_id) === providerRowId)) continue;
       if (periodMonths && providerRowId) {
         const sameMonth = (candidate: PaymentItem) => candidate.providerRowId === providerRowId && candidate.date.slice(0, 7) === item.date.slice(0, 7);
-        // Future-year forks may already contain the actual bill. Never add an estimate over it.
         if (groups.bills.some(sameMonth) || upcoming.bills.some((candidate) => sameMonth(candidate) && candidate.amount > 0)) continue;
         const version = finance.finance_rows.find((row) => (row.origin_row || row.id) === providerRowId && row.year === Number(item.date.slice(0, 4)));
         if (version && (version.is_deleted || version.is_loan || version.expense_type === "credit_card" || !["internet", "mobile"].includes(version.bill_type || ""))) continue;
@@ -330,7 +319,6 @@ export function dashboardYearPayments({
   for (const entries of manualSeries.values())
     if (entries.some((entry) => entry.date.startsWith(`${year}-`)))
       projectFixedBill(entries, entries[0].currency, entries[0].name, entries[0].provider_row_id);
-  // Match the subscriptions page, including paused subscriptions' paid history.
   const now = parseLocalDate(today)!;
   now.setHours(23, 59, 59, 999);
   const online = (subscription: Subscription) =>
@@ -368,8 +356,6 @@ export function dashboardYearPayments({
       name: record.name || subscription.name,
     });
   }
-  // Saved pending charges take precedence over the subscription's current
-  // price. Project renewals only inside the active schedule and lifetime.
   for (const subscription of subscriptions.filter((subscription) => online(subscription) && !subscription.inactive)) {
     const saved = records.filter((record) => record.subscription_id === subscription.id);
     const dates = new Set(
@@ -378,8 +364,6 @@ export function dashboardYearPayments({
         .map((record) => record.due_date.slice(0, 10)),
     );
     if (!subscription.inactive && year === today.slice(0, 4)) {
-      // Imported history hides calendar projections to avoid duplicate events.
-      // That presentation flag must not hide an active subscription's forecast.
       const schedule = { ...subscription, calendar_projection_hidden: false };
       for (let month = Number(today.slice(5, 7)); month <= 12; month++) {
         for (const occurrence of getOccurrencesInMonth(
@@ -390,8 +374,6 @@ export function dashboardYearPayments({
           records,
         )) {
           const date = toDateStr(occurrence);
-          // auto_renew controls processing; an active recurring subscription
-          // still has its normal calendar schedule when it is paid manually.
           dates.add(date);
         }
       }
@@ -428,7 +410,6 @@ export function dashboardYearPayments({
   ) as Record<DashboardPaymentSection, DashboardPaymentGroup>;
 }
 
-/** Full calendar year, with forecasts separate from confirmed monthly totals. */
 export function dashboardPaymentHistory(
   group: DashboardPaymentGroup,
   year: number,
@@ -456,7 +437,6 @@ export function dashboardPaymentHistory(
     const estimatedBills = upcomingItems.filter(
       (item) => item.labelKey === "dashboard_month_estimated",
     );
-    // Show a bill's recorded zero and estimate together without changing chart totals.
     const upcomingPayments = upcomingItems
       .filter(
         (item) =>
@@ -474,8 +454,6 @@ export function dashboardPaymentHistory(
         estimatedAmount:
           item.labelKey === "dashboard_month_estimated" ? item.amount : undefined,
       }));
-    // An unfinished month has one expected total, rather than two competing
-    // chart points. Keep the actual paid/pending amounts for the tooltip.
     return {
       month,
       value: upcomingTotal == null ? paidTotal : null,
@@ -490,8 +468,6 @@ export function dashboardPaymentHistory(
       upcomingPayments,
     };
   });
-  // Join each upcoming segment to the immediately preceding paid month.
-  // The anchor is only visual; it stays out of upcoming totals and tooltips.
   for (let index = 1; index < points.length; index++) {
     const point = points[index];
     const previous = points[index - 1];

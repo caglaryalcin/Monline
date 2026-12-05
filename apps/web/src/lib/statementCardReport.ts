@@ -3,9 +3,6 @@ import { cleanStatementText } from "./statementDetails";
 import { type ReportItem,statementReport } from "./statementReport";
 import type { SavedStatement, StatementTransaction } from "./statements";
 
-/** The reference Python report groups positive purchases before refunds.
- * Reclassify its original descriptions at export time, so archived defaults
- * do not freeze an older rule set. The stored statement is never modified. */
 export function statementCardReport(statement: SavedStatement) {
   const rows = statement.transactions.map(cardReportTransaction);
   const groups = statementReport(rows.filter(row => row.kind !== "refund"), statement.summary, statement.excluded_transactions);
@@ -36,8 +33,6 @@ export function cardReportTransaction(row: StatementTransaction): StatementTrans
   const merchant = cleanStatementText(row.merchant).replace(/\s+/g, " ").trim();
   const source = cleanStatementText(row.source || "").split(/\r?\n/)[0].replace(/\s+/g, " ").trim();
   const description = source.match(/^\d{2}[/.]\d{2}[/.]\d{4}\s+(.+?)\s+-?\s*\d[\d.,]*\s+(?:TL|TRY|USD|EUR|GBP)\s*$/)?.[1];
-  // An edited merchant is authoritative. Only use a matching original source
-  // to restore location/original-currency details stripped by the UI parser.
   const original = description && normalizeMerchant(description).includes(normalizeMerchant(merchant)) ? description : null;
   const cleaned = (original || merchant)
     .replace(/\([^)]*\d[\d.,]*\s+TL\)\s*\d+\/\d+/g, "")

@@ -1,9 +1,5 @@
-// Shared by the PDF review and server projections. Only exact, non-installment
-// purchases can cancel; installment identity is a separate association.
-// Source-backed installment/FX refunds can be linked without cancelling money.
 import { parseStatementOriginalAmount } from "./statement-original-amount.mjs";
 export function refundMerchantName(value, source = "") {
-  // Remove only an explicit country token, never the .tr part of a domain.
   const original = String(value || "").replace(/\s+tr\s*$/i, "");
   const hasDomain = /[a-z0-9-]+\.[a-z]{2,}(?:\.[a-z]{2,})?/i.test(
     original,
@@ -23,9 +19,6 @@ export function refundMerchantName(value, source = "") {
     .replace(/\s+/g, " ")
     .trim();
   if (hasDomain) return name.replace(/\s+istanbul(?:\s+tr)?$/, "");
-  // Older parser versions removed ISTANBUL TR from purchases, but not refunds.
-  // Restore that exact lost suffix only when the original PDF row proves it.
-  // Keep other cities/branches distinct; an equal amount alone is not identity.
   if (name && source) {
     const originalRow = ` ${refundMerchantName(source)} `;
     if (originalRow.includes(` ${name} istanbul tr `)) return `${name} istanbul`;
@@ -49,8 +42,6 @@ const postedPattern = new RegExp(
   String.raw`(?:^|\s)([+−-]?)\s*(?:(${currencyPattern})\s*)?(${number})(?:\s*(${currencyPattern}))?\s*([+−-]?)\s*(?:A|ALACAK)?\s*$`,
   "i",
 );
-// Every caller uses this source boundary. A confirmed correction may override
-// the printed amount, but an unresolved amount issue can never auto-match.
 export function statementRefundSourceSafe(row) {
   if (!row || typeof row !== "object" || !Number.isFinite(row.amount) || row.amount < 0 || row.amount > 100000000 || Math.abs(row.amount * 100 - Math.round(row.amount * 100)) > 0.00001 || !["TRY", "USD", "EUR", "GBP"].includes(row.currency)) return false;
   if (row.amount_issue != null || (row.amount_confirmed != null && typeof row.amount_confirmed !== "boolean")) return false;
@@ -133,8 +124,6 @@ function usable(row) {
 function compatible(charge, refund) {
   const chargePlan = installment(charge.installment),
     refundPlan = installment(refund.installment);
-  // A charge can say 3/3 while its refund says 2/3. Plan lengths must agree.
-  // Never multiply/divide monthly amounts to infer a matching purchase total.
   if (chargePlan.total !== refundPlan.total) return false;
   const chargeRef = sourceReference(charge),
     refundRef = sourceReference(refund);
@@ -162,10 +151,7 @@ function refundAssociation(charge, refund) {
   const count = installment(charge.installment).total;
   if (count > 0 && Math.round(charge.amount * 100) === Math.round(refund.amount * 100)) return {};
   if (count < 2) return null;
-  // Two explicit matching purchase totals identify the same installment plan.
   if (chargeRef.amount !== null && refundRef.amount !== null) return {};
-  // With a total on only one row, the actual installments must explain it.
-  // This covers a final installment that absorbs the plan's rounding balance.
   const total = chargeRef.amount ?? refundRef.amount;
   if (total === null) return null;
   const a = Math.round(charge.amount * 100), b = Math.round(refund.amount * 100);
@@ -173,8 +159,6 @@ function refundAssociation(charge, refund) {
   return a * (count - 1) + b === totalCents || b * (count - 1) + a === totalCents ? {} : null;
 }
 function proximityAssociation(charge, refund) {
-  // This is only a relationship fallback. It must never cancel source money
-  // or claim a whole subscription purchase was fully reversed.
   if (charge.currency !== "TRY" || charge.date >= refund.date ||
     installment(charge.installment).total !== installment(refund.installment).total) return false;
   const a = sourceReference(charge), b = sourceReference(refund);
@@ -184,8 +168,6 @@ function proximityAssociation(charge, refund) {
   return Math.abs(chargeCents - refundCents) * 100 <= chargeCents * 2;
 }
 
-// These are statement-level merchant totals, not claims that a particular
-// purchase was fully reversed. Call with the source rows of ONE statement.
 function merchantGroupName(row) {
   const name = refundMerchantName(row.merchant, row.source);
   const brands = [
@@ -198,13 +180,11 @@ function merchantGroupName(row) {
     ["decathlon", /\bdecathlon\b/],
     ["trendyol", /\btrendyol\b/],
     ["hepsiburada", /\bhepsiburada\b/],
-    // AMAZON SPOR is a different business from amazon.com.tr.
     ["amazon.com.tr", /\bamazon com tr\b/],
     ["toyzzshop", /\b(?:toyzzshop|toyzz shop)\b/],
   ];
   const brand = brands.find(([, pattern]) => pattern.test(name));
   if (brand) return brand[0];
-  // A processor without a merchant is not a store identity.
   if (/^(?:iyzico|param|moka|paytr|payment|odeme)(?: com)?$/.test(name)) return "";
   return name;
 }
@@ -250,8 +230,6 @@ export function matchStatementRefunds(rows) {
       refundMerchantName(charge.merchant, charge.source) === merchant,
     );
     const compatibleCharges = sameMerchantCharges.filter((charge) => compatible(charge, refund));
-    // Prefer exact posted amounts, but retain every equal candidate. No latest
-    // date, array order, or merchant-only guess may break an ambiguity.
     const exact = compatibleCharges.filter((charge) => Math.round(charge.amount * 100) === Math.round(refund.amount * 100));
     const referenced = compatibleCharges.filter((charge) => refundAssociation(charge, refund) !== null);
     const possible = exact.length ? exact : referenced.length ? referenced : sameMerchantCharges.filter((charge) => proximityAssociation(charge, refund));
@@ -282,8 +260,6 @@ export function matchStatementRefunds(rows) {
       refundedChargeIds.add(charge.id);
     } else {
       roundingPairs.push(pair);
-      // A full original-currency reversal must not become a paid subscription.
-      // An installment association alone says nothing about the whole purchase.
       if (!isInstallment && reference?.originalCurrency) refundedChargeIds.add(charge.id);
     }
     matchedRefundIds.add(refund.id);

@@ -8,8 +8,6 @@ interface ChartColors {
 
 const CATEGORY_AXIS_ID = 100;
 const VALUE_AXIS_ID = 200;
-// Apply at series and chart-group levels; removing this node is not equivalent
-// to disabling labels in every reader. Some importers still discard this flag.
 const LABELS_OFF = '<c:dLbls><c:delete val="1"/></c:dLbls>';
 
 function solid(color: string) {
@@ -54,7 +52,6 @@ function seriesXml(chart: SheetChart, item: SheetChart["series"][number], index:
       color ? `<c:dPt><c:idx val="${pointIndex}"/>${marker(color, 6)}<c:spPr/></c:dPt>` : "",
     )
     .join("");
-  // Year labels use string categories; all monthly values stay independent.
   const categories = `<c:cat><c:strRef><c:f>${xml(chart.categories)}</c:f>${cache(chart.axisLabels || chart.labels)}</c:strRef></c:cat>`;
   return [
     `<c:ser><c:idx val="${index}"/><c:order val="${index}"/>`,
@@ -72,7 +69,6 @@ function seriesXml(chart: SheetChart, item: SheetChart["series"][number], index:
 function axesXml(chart: SheetChart, text: string) {
   const labelSkip = chart.axisLabels ? 1 : Math.max(1, Math.ceil(chart.labels.length / 12));
   const ticksOff = '<c:majorTickMark val="none"/><c:minorTickMark val="none"/>';
-  // No major/minorGridlines nodes: neither axis draws a grid.
   return [
     `<c:catAx><c:axId val="${CATEGORY_AXIS_ID}"/>`,
     '<c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>',
@@ -92,7 +88,6 @@ function axesXml(chart: SheetChart, text: string) {
   ].join("");
 }
 
-/** Native editable charts: source formulas and caches must both be retained. */
 export function chartXml(chart: SheetChart, colors: ChartColors) {
   const text = textStyle(colors.text);
   const background = `<c:spPr>${solid(colors.background)}<a:ln><a:noFill/></a:ln></c:spPr>`;

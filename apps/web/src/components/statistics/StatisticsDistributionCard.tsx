@@ -69,7 +69,6 @@ export function StatisticsDistributionCard({
     numberFormatter({ style: "percent", maximumFractionDigits: 1 }).format(value);
   const chartData = data.map((item) => ({ ...item, share: total > 0 ? item.value / total : 0 }));
   const formattedTotal = formatPrice(total, mainSymbol, { currencyCode: mainCode });
-  // Reset Recharts' cached sectors and active tooltip when the displayed dataset changes.
   const chartKey = JSON.stringify([
     year,
     mode,

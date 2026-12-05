@@ -17,7 +17,6 @@ import type { Category, Currency, Cycle, Household, PaymentMethod, Subscription 
 const fetchCycles = () => cyclesService.list();
 const NO_CYCLES: Cycle[] = [];
 
-// Static schema used only for type inference (no i18n needed for the type)
 const _schemaShape = z.object({
   record_type: z.enum(["expense", "credit"]),
   name: z.string(),
@@ -118,14 +117,12 @@ export function useSubscriptionForm({
         .max(100, t("price_changes_invalid")),
       frequency: z.string().min(1, t("required")),
       cycle: z.string().min(1, t("required")),
-      // UI-only: which preset drives cycle/frequency, or "custom". Never sent.
       billing_preset: z.string(),
       payment_status: z.enum(["unpaid", "paid"]),
       next_payment: z
         .string()
         .min(1, t("required"))
         .refine((date) => !date || isValidISODate(date), t("validation_date")),
-      // Stored for compatibility when editing; new tracking dates are inferred.
       start_date: z.string(),
       payment_method: z.string(),
       payer: z.string(),
@@ -137,7 +134,6 @@ export function useSubscriptionForm({
           t("category_required"),
         ),
       notes: z.string(),
-      // Kept for old records/backups; the user no longer enters a URL.
       url: z.string(),
       auto_renew: z.boolean(),
       trial_enabled: z.boolean(),
@@ -318,7 +314,6 @@ export function useSubscriptionForm({
 
   const { reset, watch } = form;
 
-  // ── Pre-fill / reset form when sub or dependencies change ─────────────────
   useEffect(() => {
     const confirmedPayers = household.filter((member) => member.account_confirmed);
     const defaultPayer =

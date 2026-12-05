@@ -56,7 +56,6 @@ export interface SavedStatement extends StatementDraft {
 export interface StatementLine {
   page: number;
   text: string;
-  /** Geometry found conflicting values that must not be silently discarded. */
   layout_issue?: boolean;
 }
 
@@ -104,7 +103,6 @@ function readDate(match: RegExpMatchArray, period: string) {
   const month = Number(match[2]);
   let year = match[3] ? Number(match[3]) : Number(period.slice(0, 4));
   if (year < 100) year += 2000;
-  // The statement can contain December purchases in a January billing period.
   if (!match[3] && month > Number(period.slice(5, 7)) + 6) year--;
   const value = `${year}-${String(month).padStart(2, "0")}-${match[1].padStart(2, "0")}`;
   return validStatementDate(value) ? value : "";
@@ -112,9 +110,6 @@ function readDate(match: RegExpMatchArray, period: string) {
 
 function isDatedRateNotice(text: string) {
   const normalized = normalize(text.trim());
-  // A dated policy announcement is prose, not a transaction. Require both
-  // explicit effective-date language and a rate/fee description, with no
-  // independent posted amount outside parentheses. Unknown rows stay reviewable.
   return /^(?:itibariyla|(?:tarihinden\s+)?itibaren|effective(?:\s+from)?|as\s+of)\b/.test(normalized) &&
     /(?:%\s*\d|\d\s*%)/.test(normalized) &&
     /\b(?:islem|ucret\w*|oran\w*|faiz|minimum|dahil|fees?|rates?)\b/.test(normalized) &&
@@ -143,9 +138,6 @@ export function detectStatement(lines: StatementLine[]) {
   return { bank, period: date ? `${date[3]}-${date[2].padStart(2, "0")}` : "" };
 }
 
-// The first parser handles shared dated transaction-row layouts. Every
-// extracted statement must be reviewed: banks change their PDF layouts.
-// No totals are invented to balance a statement and no subscription is marked paid.
 export function parseStatement(lines: StatementLine[], period: string, bank?: StatementBank | "") {
   const controlGlyphs = lines.some((line) => hasStatementControlGlyphs(line.text));
   lines = lines.map((line) => ({ ...line, text: cleanStatementText(line.text, controlGlyphs) }));
@@ -160,7 +152,6 @@ export function parseStatement(lines: StatementLine[], period: string, bank?: St
       continue;
     }
     if (!dateMatch) {
-      // Keep malformed dated rows for review instead of silently losing them.
       if (/^\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/.test(workingText) && /\d+[,.]\d/.test(workingText))
         unresolved.push(line);
       continue;
@@ -258,10 +249,7 @@ export function parseStatement(lines: StatementLine[], period: string, bank?: St
     )
       issue = "installment_total";
     if (chosen && /\+/.test(chosen.text)) issue ||= "invalid_amount";
-    // Plain spaces can be digit grouping or a merchant/column boundary. Without
-    // reliable geometry there is no safe way to infer which digits belong.
     if (chosen && /\d \d{3}(?:[,.]| )/.test(chosen.text)) issue ||= "multiple_amounts";
-    // Unsupported/conflicting trailing currency codes must never fall back to TRY.
     if (chosen && /^\s*(?:[A-Z]{3}|[¥₹])(?:\s|$)/.test(remainder.slice(chosen.end)))
       issue ||= "invalid_amount";
     const amount = issue ? NaN : chosen!.amount;

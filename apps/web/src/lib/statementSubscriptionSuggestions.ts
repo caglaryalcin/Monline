@@ -10,8 +10,6 @@ const normalize = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-// Shared plan/product words must not link unrelated brands (e.g. Apple Music
-// and YouTube Music, or NordVPN and Proton VPN).
 const GENERIC = new Set([
   "premium",
   "pro",
@@ -59,15 +57,12 @@ const GENERIC = new Set([
 ]);
 const knownService = createSubscriptionMatcher([]);
 
-/** Suggestions only: a related brand is never silently selected or imported. */
 export function statementSubscriptionSuggestions(
   serviceName: string,
   subscriptions: Subscription[],
   currencyId: string | undefined,
 ): Subscription[] {
   if (!currencyId) return [];
-  // Ignore billing prefixes such as GOOGLE when the descriptor identifies a
-  // more specific product, e.g. GOOGLE *YouTube Member.
   const detectedName = knownService(serviceName)?.service || serviceName;
   const name = normalize(detectedName);
   if (!name) return [];

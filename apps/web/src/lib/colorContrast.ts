@@ -17,7 +17,6 @@ export function contrastRatio(first: string, second: string): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-/** Keep decorative accent colors, while making accent text readable on surfaces. */
 export function readableAccent(hsl: string, dark: boolean): string {
   const [h, s, initial] = hsl.split(/\s+/).map((value) => parseFloat(value));
   let lightness = initial;

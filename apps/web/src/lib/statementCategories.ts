@@ -1,5 +1,3 @@
-// Merchant rules adapted from the user-provided finance_parser.py.
-// A spending category does not confirm that a purchase is a recurring subscription.
 export const STATEMENT_CATEGORIES = [
   "digital",
   "online",

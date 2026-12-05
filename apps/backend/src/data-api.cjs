@@ -99,7 +99,6 @@ function registerDataApi(app, repository, auth) {
         data.account_id = account.id;
         data.account_name = account.getString("name");
       } catch {
-        /* Existing people can remain unlinked. */
       }
     }
     if (record.collection().name === "subscriptions")

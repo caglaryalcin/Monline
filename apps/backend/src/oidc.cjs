@@ -208,8 +208,6 @@ function registerOidc(app, repository, auth) {
       require("./domain/lib/pure/oidc-core.js").extractOidcProfile(claims);
     if (!profile.subject || !profile.email)
       throw new UnauthorizedError("OIDC provider must supply an email address");
-    // Existing installations bound the provider's subject directly. There is one
-    // configured issuer per installation; changing issuers requires unlinking users.
     let user = repository.findRecordsByFilter(
       "users",
       "oidc_subject = {:subject}",

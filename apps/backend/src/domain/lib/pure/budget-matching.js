@@ -47,7 +47,6 @@ function subscriptionEvent(record, data) {
   };
 }
 function fingerprint(target, source) {
-  // IDs are excluded so account backups can remap ownership and relations.
   return createHash("sha256")
     .update(
       JSON.stringify([
@@ -101,7 +100,7 @@ function applyMatches(events, data) {
     const source = byId.get(
       `statement:${match.statement_id}:${match.transaction_id}`,
     );
-    if (!target) continue; // Subscription payments are added by the budget projection.
+    if (!target) continue;
     const valid =
       compatible(target, source) &&
       fingerprint(target, source) === match.fingerprint;

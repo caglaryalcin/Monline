@@ -1,4 +1,3 @@
-/** Read and fingerprint locally, without loading the PDF parser or uploading bytes. */
 export async function readStatementFile(file: File) {
   if (!/\.pdf$/i.test(file.name) || file.size > 20 * 1024 * 1024)
     throw new Error("statement_invalid_file");

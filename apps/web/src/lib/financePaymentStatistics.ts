@@ -48,7 +48,6 @@ export function statisticsPaymentItems(month: StatisticsPaymentMonth): Statistic
   ].sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name));
 }
 
-/** Ledger entries are saved in TRY; only existing planned entries are projected. */
 export function buildFinancePaymentStatistics({
   subscriptions,
   currencies,
@@ -89,7 +88,6 @@ export function buildFinancePaymentStatistics({
     const record = recordsById.get(entry.source_payment ?? "");
     const subscription = record ? paymentOwnerId(record) : row.source_subscription;
     if (!subscription) continue;
-    // A moved or early-settled ledger charge replaces its original occurrence too.
     for (const date of [entry.date, record?.due_date, record?.scheduled_date]) {
       const parsed = date && parseLocalDate(date);
       if (parsed) represented.add(`${subscription}:${toDateStr(parsed)}`);
@@ -142,7 +140,6 @@ export function buildFinancePaymentStatistics({
     month.count++;
   }
   for (const month of [...upcoming, ...income]) {
-    // Sum stored cents before converting, as the ledger's monthly totals do.
     const storedTotal =
       (month.ledger ?? []).reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100;
     if (validRate) month.total = Math.round((month.total + storedTotal * ledgerRate!) * 100) / 100;

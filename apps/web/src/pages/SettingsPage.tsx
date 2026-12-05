@@ -32,7 +32,6 @@ export function SettingsPage() {
     if (isAdmin) navigate({ to: "/admin", search: { tab: adminTab }, replace: true });
     else navigate({ to: "/settings", search: { tab: "profile" }, replace: true });
   }, [adminTab, isAdmin, navigate]);
-  // Keep old links on their merged tabs with the correct menu selection.
   const requestedTab = (
     search.tab === "theme"
       ? "display"

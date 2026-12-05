@@ -136,7 +136,6 @@ interface DatePickerProps {
   "aria-describedby"?: string;
 }
 
-/** Stores a local ISO date; calendar language follows the application, not the browser. */
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function DatePicker(
   { value, onChange, onBlur, label, name, id, disabled, required, min, max, className, calendarLabel, nativeValidation = false, ...props },
   ref,
@@ -288,7 +287,6 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
   );
 });
 
-/** Uncontrolled form adapter; FormData still receives an ISO date via name. */
 export function DateField({ defaultValue = "", onChange, ...props }:
   Omit<DatePickerProps, "value" | "onChange"> & { defaultValue?: string; onChange?: (value: string) => void }) {
   const [value, setValue] = useState(defaultValue);

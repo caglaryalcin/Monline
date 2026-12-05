@@ -16,7 +16,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, "multiple" | "size">;
 
-/** A themed menu with a native form control for existing change handlers and form values. */
 export const ThemedSelect = forwardRef<HTMLSelectElement, Props>(function ThemedSelect(
   {
     children,

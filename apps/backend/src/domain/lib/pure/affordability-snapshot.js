@@ -17,8 +17,6 @@ function moneyGroups(records, currency = record => record.currency) {
   return [...groups.values()];
 }
 
-/** Transport only the inputs used by the simulator, preserving each original
- * monetary amount so conversion still rounds each posting to the same cent. */
 function compactAffordabilitySnapshot(data, spending, budgets, holdings, cards, date, historicalBudgets = []) {
   const month = date.slice(0, 7), historicalFrom = monthOffset(month, -3);
   const rows = new Map(data.finance_rows.map(row => [row.id, row]));
@@ -28,16 +26,12 @@ function compactAffordabilitySnapshot(data, spending, budgets, holdings, cards, 
     const row = rows.get(entry.row_id);
     if (!row) return true;
     if (row.expense_type === "credit_card" || cardRoots.has(root(row.id))) return true;
-    // A purchase can start repayment after today's six-month window. Retain
-    // future ledger postings so its full repayment window uses actual records.
     const postedMonth = entry.date.slice(0, 7);
     if (postedMonth >= month) return true;
     const actualMonth = (entry.settled_date || entry.date).slice(0, 7);
     if (entry.status === "settled") return actualMonth >= historicalFrom && actualMonth < month;
     return false;
   });
-  // installmentSchedule only reads statement bank metadata from statement
-  // events; all individual PDF purchases are unnecessary on this screen.
   const banks = new Map();
   for (const event of spending.events) if (event.statement_id && event.bank) banks.set(event.statement_id, event);
   const cardEvents = [...banks.values(), ...spending.events.filter(event => event.source === "manual_card")];

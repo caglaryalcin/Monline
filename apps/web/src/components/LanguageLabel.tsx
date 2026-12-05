@@ -15,7 +15,6 @@ function Stripes({ colors, vertical = false }: { colors: string[]; vertical?: bo
   ));
 }
 
-// Local SVG artwork keeps flags consistent across platforms, including offline installations.
 const flags: Record<string, ReactNode> = {
   en: (
     <>

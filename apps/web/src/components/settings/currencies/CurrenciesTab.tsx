@@ -44,7 +44,6 @@ export function CurrenciesTab() {
     enabled: !!user?.id,
   });
 
-  // Needed to auto-refresh rates when main currency changes
   const { data: fixerSettings } = useQuery({
     queryKey: ["exchange-status"],
     queryFn: () => fixerService.getStatus(),
@@ -107,7 +106,6 @@ export function CurrenciesTab() {
       });
       toast.success(t("success_update"));
 
-      // Rates are relative to the main currency - auto-refresh when base changes
       if (fixerSettings?.enabled && fixerSettings.api_key_configured) {
         fixerService
           .updateRates()

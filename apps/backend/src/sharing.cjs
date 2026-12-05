@@ -481,8 +481,6 @@ function registerSharingApi(app, repository, auth) {
     if (!permission) throw new NotFoundError();
     if (permission !== "edit" && permission !== "owner")
       throw new ForbiddenError("sharing_edit_forbidden");
-    // Payer changes resolve to an owner-owned person. Other private relations,
-    // ownership, access grants and payment history stay owner-controlled.
     const body = req.body;
     const allowed = new Set([
       "name",
@@ -574,8 +572,6 @@ function registerSharingApi(app, repository, auth) {
       subscriptions
         .filter((sub) => canReadSubscription(repository, sub, req.user.id))
         .map((sub) => {
-          // Share the item and its payer's display name, never private payment
-          // methods, other household members, proofs, history or access lists.
           const data = {};
           data.permission = subscriptionPermission(
             repository,
@@ -635,7 +631,6 @@ function registerSharingApi(app, repository, auth) {
                 fields.map((key) => [key, related.get(key)]),
               );
             } catch {
-              /* A deleted relation should not hide the shared item. */
             }
           }
           try {

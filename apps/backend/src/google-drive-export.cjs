@@ -57,7 +57,6 @@ async function uploadSpreadsheet(bytes, refreshToken, fileId, marker, persistFil
     else if ((await existing.json()).trashed) fileId = "";
   }
   if (!fileId) {
-    // Recover the app-created file after reconnects or interrupted uploads.
     const query = new URLSearchParams({
       q: "trashed = false and appProperties has { key='monlineExport' and value='" + marker + "' }",
       fields: "files(id)", pageSize: "1",
@@ -75,7 +74,6 @@ async function uploadSpreadsheet(bytes, refreshToken, fileId, marker, persistFil
     if (!created.ok) throw new Error("spreadsheet_schedule_drive_failed");
     fileId = (await created.json()).id;
   }
-  // Persist the identity before uploading so retries always replace this file.
   persistFileId(fileId);
   const started = await request("https://www.googleapis.com/upload/drive/v3/files/" +
     encodeURIComponent(fileId) + "?uploadType=resumable&fields=id", {

@@ -29,7 +29,6 @@ export function SharedSubscriptions({
     enabled: !!userId,
     staleTime: 0,
     refetchOnWindowFocus: "always",
-    // Membership changes and revocations must also remove previously cached items.
     refetchInterval: 30_000,
   });
   const subscriptions = (shared.isError ? [] : (shared.data ?? [])).filter((sub) =>

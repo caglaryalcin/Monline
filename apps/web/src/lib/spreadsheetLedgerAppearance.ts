@@ -5,8 +5,6 @@ import { appearance, paint, paintFont } from "./spreadsheetAppearance";
 import type { SpreadsheetWorkbook } from "./spreadsheetWorkbook";
 import { cellRef, dateValue, formula, literal } from "./spreadsheetWorkbook";
 
-/** Compact annual ledger, following the user's Excel reference. Financial
- * formulas and their addresses remain unchanged; only the view is adapted. */
 export function applyLedgerAppearance(sheet: WorkSheet, book: SpreadsheetWorkbook) {
   const last = utils.decode_range(sheet["!ref"] || "A1").e.r + 1;
   const meta = appearance(sheet),
@@ -19,7 +17,6 @@ export function applyLedgerAppearance(sheet: WorkSheet, book: SpreadsheetWorkboo
   paint(sheet, `A5:A${last}`, "ledgerLabel");
   paint(sheet, `N5:O${last}`, "ledgerTotal");
   const header = (r: number) => {
-    // The ledgerHeader font keeps months and annual total/average labels bold.
     paint(sheet, `A${r}:O${r}`, "ledgerHeader");
     paintFont(sheet, `N${r}:O${r}`, "ledgerHeader");
     for (let c = 1; c <= 12; c++) {
@@ -100,7 +97,6 @@ export function applyLedgerPaymentColors(
         count = `COUNTIFS(${criteria})`;
       const settled = `COUNTIFS(${criteria},${source("D")},${paid})`;
       const paidCount = matching.filter((entry) => entry.status === "settled").length;
-      // Called only for populated periods; the formula also handles later Excel deletions.
       const value = paidCount === matching.length ? 1 : paidCount === 0 ? 0 : 2;
       sheet[address] = formula(
         `IF(${count}=0,-1,IF(${settled}=${count},1,IF(${settled}=0,0,2)))`,

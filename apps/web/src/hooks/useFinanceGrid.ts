@@ -110,7 +110,6 @@ export function useFinanceGrid({
   useEffect(() => {
     const outside = (event: globalThis.PointerEvent) => {
       if (event.button !== 0 || !(event.target instanceof Element)) return;
-      // Toolbar controls and portaled menus/dialogs keep the current selection.
       if (
         event.target.closest(
           "button,a,input,textarea,select,label,[role='button'],[role='menu'],[role='dialog'],[contenteditable='true']",
@@ -312,7 +311,6 @@ export function useFinanceGrid({
       selectionContains(selection, { row: rows.length, col });
     const select = () => {
       if (busy) return;
-      // A virtual row beyond all stored rows always creates new items, in either section.
       const at = { row: rows.length, col };
       columnAnchor.current = { section, col, append: true };
       drag.current = null;
@@ -490,14 +488,12 @@ export function useFinanceGrid({
       if (!silent) toast.success(t("finance_clipboard_copied"));
       return true;
     } catch {
-      /* Webviews may expose only the text clipboard or the copy event. */
     }
     try {
       await navigator.clipboard.writeText(text);
       if (!silent) toast.success(t("finance_clipboard_copied"));
       return true;
     } catch {
-      /* Use the native copy event as a final fallback. */
     }
     const focused = document.activeElement,
       input = document.createElement("textarea");
@@ -640,7 +636,6 @@ export function useFinanceGrid({
         }
         if (text || html) return { text, metadata: metadataFor(text, "", html) };
       } catch {
-        /* A text-only clipboard may still be available. */
       }
     }
     const text = await navigator.clipboard.readText();
@@ -695,8 +690,6 @@ export function useFinanceGrid({
         event.stopPropagation();
         void copy();
       }
-      // Ctrl+V uses the native paste event and its clipboardData directly.
-      // An additional async clipboard read can open a browser permission menu.
     };
     const nativeCopy = (event: globalThis.ClipboardEvent) => {
       if (allowed(event.target) && event.clipboardData) {

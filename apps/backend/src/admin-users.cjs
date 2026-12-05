@@ -161,8 +161,6 @@ function registerAdminUsersApi(app, repository, auth) {
       }
       passwordHash = await bcrypt.hash(body.password, 12);
     }
-    // Password hashing yields to the event loop; recheck authority and reload
-    // the target before committing to avoid overwriting concurrent changes.
     requireAdmin(req);
     const user = create
       ? new DataRecord(repository.findCollectionByNameOrId("users"))

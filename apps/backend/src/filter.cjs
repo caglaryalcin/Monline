@@ -1,5 +1,3 @@
-// A small, parameterized expression parser. Neither identifiers nor values from
-// API queries are interpolated into SQL without validation.
 const { BadRequestError } = require("./errors.cjs");
 function compileFilter(input, fields, bindings = {}) {
   if (input == null || input === "" || input === "1=1")
@@ -8,7 +6,6 @@ function compileFilter(input, fields, bindings = {}) {
     throw new BadRequestError("Filter too complex");
   const tokens = [];
   let offset = 0;
-  // Quoted literals are scanned separately; escaped quotes never trigger regex backtracking.
   const pattern =
     /(\{:\w+\}|&&|\|\||!=|>=|<=|[=~><()]|-?\d+(?:\.\d+)?|[A-Za-z_]\w*)/y;
   while (offset < input.length) {

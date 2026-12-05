@@ -78,7 +78,6 @@ export function shiftPurchaseDate(date: string, months: number) {
   return first.toISOString().slice(0, 10);
 }
 
-/** Future months use the full recorded plan; current cash only changes by unsettled amounts. */
 export function affordabilityLedgerMonths(ledger: OutlookLedger, months: string[], today: string) {
   const annual = new Map([...new Set(months.map(month => Number(month.slice(0, 4))))]
     .flatMap(year => financeMonths(ledger, year)).map(item => [item.month, item]));
@@ -132,7 +131,6 @@ function periodDue(card: CreditCard | undefined, period: string) {
   return { date: shiftPurchaseDate(`${period}-01`, 1), estimated: true };
 }
 
-/** Read-only cash obligations: repayments represent card purchases once. */
 export function buildAffordabilityOutlook({ ledger, budgets, spending, statements, cards, rates, currency, today, history }: {
   ledger: OutlookLedger; budgets: OutlookBudget[]; spending: OutlookSpending; statements: OutlookStatement[];
   cards: CreditCard[]; rates?: SavingsRates; currency: string; today: string;
@@ -208,7 +206,6 @@ export function buildAffordabilityOutlook({ ledger, budgets, spending, statement
     put(key, month, convert(Math.max(0, cents(balance) - paid) / 100), "owed");
     if (due.estimated) uncertain.add(month);
   }
-  // Future card-funded subscriptions and ledger charges become cash repayments.
   const seenCardCharges = new Set<string>();
   for (const budget of budgets) for (const event of budget.events) {
     if (event.status !== "planned" || event.duplicate_of || event.source === "statement" || event.source === "manual_card" || (!event.card_row_id && !event.card_paid)) continue;
@@ -223,8 +220,6 @@ export function buildAffordabilityOutlook({ ledger, budgets, spending, statement
     const month = due < today ? startMonth : due.slice(0, 7);
     put(key, month, convert(event.amount, event.currency), "owed");
     const snapshotClosing = snapshot && card ? creditCardClosing(card, Number(snapshot.period.slice(0, 4)), Number(snapshot.period.slice(5, 7))) : null;
-    // An unverified old charge may already be in the latest bill: require a
-    // manual total rather than enforcing a possibly duplicated minimum.
     if (snapshot && event.date <= (snapshotClosing?.date || `${snapshot.period}-31`)) { uncertain.add(month); failed.add(month); }
     if (!date || event.amount_pending) uncertain.add(month);
     if (event.amount_pending) failed.add(month);
@@ -259,7 +254,6 @@ export function buildAffordabilityOutlook({ ledger, budgets, spending, statement
     return { month: item.month, knownIncome: failedIncome.has(item.month) ? null : item.knownIncome,
       knownExpense: failed.has(item.month) || !Number.isSafeInteger(expense) ? null : expense / 100 };
   });
-  // Historical totals are suggestions for the TOTAL expense, never an addition.
   const historical = [-3, -2, -1].map(offset => shiftPurchaseDate(`${startMonth}-01`, offset).slice(0, 7));
   const historicalExpenses = new Map<string, number>(), historicalIncome = new Map<string, number>();
   let expenseHistoryIncomplete = false, incomeHistoryIncomplete = false;

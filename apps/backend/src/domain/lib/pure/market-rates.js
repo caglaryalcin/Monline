@@ -36,7 +36,6 @@ function parseMarketRates(data) {
   }
   const ounce = quote(data.ons, "XAUUSD", "USD");
   if (ounce) quotes.set("XAUUSD", ounce);
-  // Reject incomplete payloads instead of replacing a usable snapshot with them.
   if (!rates.USD || !rates.EUR || !rates.GRA) return null;
   return {
     rates, currency_rates: currencyRates,

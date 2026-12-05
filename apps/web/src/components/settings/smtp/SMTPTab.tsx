@@ -58,7 +58,6 @@ export const SMTPTab = forwardRef<
     try {
       localStorage.setItem(disclosureKey, String(next));
     } catch {
-      /* Keep the current disclosure usable without browser storage. */
     }
   };
   const contentId = useId();
@@ -80,7 +79,6 @@ export const SMTPTab = forwardRef<
   const smtpQuery = useQuery({
     queryKey: queryKeys.admin.smtp(),
     queryFn: serverSettingsService.getSmtp,
-    // The shared header controls activation. Toggling it must preserve SMTP drafts.
     select: inline ? smtpConnectionSettings : undefined,
   });
   useEffect(() => {

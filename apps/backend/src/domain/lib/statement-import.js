@@ -24,9 +24,6 @@ const sources = (payment) => {
     : [];
 };
 
-// Reads amounts/dates from the saved, owned statement, never from the import request.
-// One transaction covers every subscription and payment so a bad mapping cannot
-// leave a partially imported statement behind.
 function importStatement(app, owner, statement, body, now = new Date()) {
   if (
     !body ||
@@ -139,8 +136,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       ),
     };
     const payments = owned("payment_records");
-    // Compare with the transaction's original state so retries review the same
-    // candidates even when an earlier batch has already moved a payment.
     const paidPayments = paymentMatches.paidSnapshots(payments);
     const reviews = [],
       linkedPayments = new Set();
@@ -282,9 +277,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         const pending = [];
         for (const entry of batch) {
           const { row } = entry;
-          // A source marker prevents re-importing a row even if its mapping changes.
           const origin = `[monline-statement:${statement.getString("file_hash")}:${row.id}]`;
-          // Also deduplicate the same bank charge appearing in different PDF exports.
           const fingerprint =
             "[monline-charge:" +
             crypto
@@ -302,8 +295,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
             "]";
           const byOrigin = paymentsBySource.get(origin);
           const byFingerprint = paymentsBySource.get(fingerprint);
-          // Identical-looking *different rows in the same PDF* may be two real
-          // charges (e.g. two channel memberships). Do not silently lose one.
           const sameDocument =
             byFingerprint &&
             sources(byFingerprint).some((key) =>
@@ -384,9 +375,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         }
         const matches =
           paymentsByDay.get(`${subscription.id}:${row.date}`) || [];
-        // Extending an explicitly combined day is already a deliberate choice.
-        // Otherwise every existing payment in this calendar month needs review,
-        // including exact-day matches and charges from other statements.
         const extendsCombinedDay =
           combineDates.has(row.date) &&
           matches.length === 1 &&
@@ -439,8 +427,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
               result.payments_skipped += pending.length;
               continue;
             }
-            // A separate choice must never fall through to exact-date dedup.
-            // The calendar represents one total per subscription and day.
             if (matches.some((payment) => payment.getString("paid_at"))) {
               for (const entry of pending)
                 markConflict(entry.row, subscription, matches);
@@ -457,9 +443,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         const paid = matches.filter((p) => p.getString("paid_at"));
         let mergeTarget = null;
         if (paid.length) {
-          // An explicitly combined day can extend a previously imported part of
-          // this statement. Only add new source rows, never add them twice or
-          // overwrite an unrelated/manual payment with an assumed total.
           const originalRows =
             matches.length === 1
               ? [
@@ -513,7 +496,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
               markBatchConflict();
               continue;
             }
-            // Preserve the original payment and its note; remember this source too.
             paid[0].set("statement_sources", [
               ...new Set([...sources(paid[0]), ...markers]),
             ]);
@@ -571,8 +553,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       }
       if (group.historical_payments != null) {
         if (!subscription) fail("statement_import_invalid");
-        // The range is anchored to the server-owned statement rows, never to a
-        // client-supplied start date. Existing subscription settings stay intact.
         const schedule = new DataRecord(subscription.collection(), {
           ...subscription.publicExport(),
           start_date: rows[0].row.date,
@@ -596,14 +576,11 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         });
       }
     }
-    // Report all candidate batches, including already-reviewed batches, so a
-    // stale decision can be reviewed again without losing other choices.
     if (requiresReview) {
       const error = new Error("statement_import_payment_review");
       error.payment_reviews = reviews;
       throw error;
     }
-    // Report all affected statement rows together, and roll back every write.
     if (conflicts.size) {
       const error = new Error("statement_import_conflict");
       error.conflicts = [...conflicts.values()];

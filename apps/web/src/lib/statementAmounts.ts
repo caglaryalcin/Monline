@@ -19,7 +19,6 @@ export function parseStatementAmount(value: string) {
   if (!match || (match[1] && match[5])) return null;
   const number = match[3].replace(/[ \u00a0\u202f\u2007]/g, "");
   const [whole, fraction] = [number.slice(0, -3).replace(/[.,]/g, ""), number.slice(-2)];
-  // NUMBER already requires one decimal separator followed by exactly two digits.
   const cents = Number(whole) * 100 + Number(fraction);
   if (!Number.isSafeInteger(cents) || cents < 0 || cents > 10000000000) return null;
   const code = (match[4] || match[2] || "TRY").toUpperCase();
@@ -56,8 +55,6 @@ export function statementAmountTokens(text: string) {
     currency: string;
     credit: boolean;
   }[] = [];
-  // Broader original currencies are accepted only inside explicit monetary
-  // parentheses. The posted ledger currency support remains unchanged.
   let tokenText = text;
   for (const group of text.matchAll(/\(([^()]*)\)/g)) {
     const original = parseStatementOriginalAmount(group[1]);
@@ -79,9 +76,6 @@ export function statementAmountTokens(text: string) {
     const adjacentNumber = /[\d.,/]/.test(directBefore);
     const insideIdentifier =
       /[\p{L}_#$€£₺]/u.test(directBefore) || /(?:^|\s)\S*\p{L}\S*[-_]$/u.test(prefix);
-    // A merchant abbreviation may end with punctuation before the amount
-    // column (GETIR., GM., A. .). Only allow it after letters and whitespace;
-    // split numeric fragments such as "5. 28,45" must still be rejected.
     const merchantPunctuation = /(?:^|\s)\S*\p{L}\S*[.,/:](?:\s*[.,/:])*\s+$/u.test(prefix);
     const creditMarker = /^(?:a|alacak)(?:\s|$)/i.test(text.slice(end));
     const unsupportedSign = /[‐‑‒–\u2014﹣－＋]\s*$/.test(prefix);
@@ -95,8 +89,6 @@ export function statementAmountTokens(text: string) {
       (/[\d.,/\p{L}]/u.test(after) && !creditMarker);
     const value = brokenBoundary ? null : parseStatementAmount(match[0]);
     if (!value) {
-      // Do not retry inside a complete but invalid monetary token (for example,
-      // conflicting USD/TL labels) and silently drop its prefix currency.
       if (brokenBoundary) pattern.lastIndex = start + leading + 1;
       continue;
     }
@@ -112,8 +104,6 @@ export function statementAmountTokens(text: string) {
   return result.sort((a, b) => a.start - b.start);
 }
 
-// Percentages describe rates, never posted money. Preserve character offsets
-// so callers can still point to the original PDF amount/source columns.
 export function maskStatementPercentages(text: string) {
   return text.replace(
     /(?:%\s*[+−-]?\d+(?:[.,]\d+)?|[+−-]?\d+(?:[.,]\d+)?\s*%)/g,
@@ -179,7 +169,6 @@ export function statementSourceIssue(row: {
     return "invalid_amount";
 }
 
-// Only an explicit PDF fragment boundary can justify separating two numbers.
 export function joinStatementFragments(
   items: { text: string; x: number; width: number; height: number }[],
 ) {
@@ -194,8 +183,6 @@ export function joinStatementFragments(
     const separated =
       previous &&
       (gap > Math.max(1.2, item.height * 0.15) || installmentBoundary || startsInstallment);
-    // Keep large visual column gaps distinct from digit grouping spaces. This
-    // stops a merchant suffix such as "STORE 42" joining "712,72 TL".
     const separator = separated ? (gap > Math.max(12, item.height * 2) ? "\u2003" : " ") : "";
     text += separator + item.text;
   }

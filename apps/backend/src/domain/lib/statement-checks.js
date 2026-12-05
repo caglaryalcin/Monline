@@ -33,8 +33,6 @@ function sourceAmountSafe(row) {
     )
       return false;
   }
-  // Independently compare an explicit final amount column with the submitted
-  // amount. A deliberate correction retains the source and amount_confirmed.
   const source = row.source
     .replace(/\bAnapara\s*:.*$/i, "")
     .replace(/\([^)]*\)/g, " ")

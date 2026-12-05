@@ -29,12 +29,6 @@ function validate(value) {
     banknotes: normalizeBanknotes(value.asset, value.banknotes, value.quantity) };
 }
 
-// Fixer quotes XAU in troy ounces of fine gold (https://fixer.io/symbols).
-// NIST: 1 troy ounce = 31.1034768 g.
-// https://www.nist.gov/system/files/documents/2017/05/09/Precious-Metals-Conversion-Information-march2015.pdf
-// Darphane publishes the nominal coin weights and 22/24 fineness:
-// https://en.darphane.gov.tr/cumhuriyet-gold-manufacturing/
-// Coin prices here are intrinsic metal values, excluding premiums and spreads.
 const TROY_OUNCE_GRAMS = 31.1034768;
 const GOLD_FINE_GRAMS = {
   GRA: 1,

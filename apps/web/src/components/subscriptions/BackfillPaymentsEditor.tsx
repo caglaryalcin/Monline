@@ -97,7 +97,6 @@ export function BackfillPaymentsEditor({
     today,
     excludeDates,
   ]);
-  // Changing schedule, currency or price requires reviewing the new list again.
   const current = draft.signature === signature ? draft : EMPTY_DRAFT;
   const schedule = useMemo(() => {
     try {

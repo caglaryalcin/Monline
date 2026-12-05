@@ -1,5 +1,3 @@
-// Provider names, official sites and province associations from e-Devlet public institution directories.
-// Snapshot: 2026-10-26. Original sources and logos: assets/logos/merchants/SOURCES.md.
 export interface NationalBillProvider { id: string; name: string; domain: string; group: "water" | "gas" | "electricity_retail"; regions: string[]; aliases: string[]; logoFile?: string; }
 export const NATIONAL_BILL_PROVIDERS: NationalBillProvider[] = [
   {

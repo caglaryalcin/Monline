@@ -49,20 +49,14 @@ export function statementSubscriptionRows(rows: ReviewTransaction[]) {
   );
 }
 export function reviewStatementRows(rows: ReviewTransaction[]) {
-  // Recheck the display/save boundary too: an already open draft or an older
-  // archive may still carry the original refund classification.
   const { pairs, unmatchedRefunds, roundingPairs, matches } = matchStatementRefunds(rows);
   const unmatchedIds = new Set(unmatchedRefunds.map((row) => row.id));
-  // Keep proven individual reversals as-is. A partial/multiple refund is shown
-  // as a store subtotal, without inventing an individual purchase match.
   const merchantRefundGroups = statementMerchantRefundGroups(rows)
     .filter((group) => group.refunds.some((refund) => unmatchedIds.has(refund.id)));
   const groupedRefundIds = new Set(merchantRefundGroups.flatMap((group) => group.refunds.map((row) => row.id)));
   const byId = new Map(rows.map((row) => [row.id, row]));
   return {
     rows,
-    // Compatibility field only. Source postings are never hidden or moved to
-    // excluded records just because an association was found.
     cancelledRows: [] as ReviewTransaction[],
     refunded: pairs.length,
     unmatchedRefunds: unmatchedRefunds.filter((refund) => !groupedRefundIds.has(refund.id)),
@@ -126,7 +120,6 @@ export function statementReport(
       items: new Map<string, ReportItem>(),
     };
     group.cents += cents;
-    // Installments stay separate, even when their merchant descriptors match.
     const itemKey = installment
       ? `${merchant}:${group.items.size}`
       : `${normalizeMerchant(merchant)}:${feeType || ""}`;
@@ -154,7 +147,6 @@ export function statementReport(
     const financing =
       row.financing && row.kind === "charge" && row.currency === "TRY" ? row.financing : undefined;
     if (financing) {
-      // Keep exact accounting even if rounded source components differ by a few cents.
       const fees = ["interest", "kkdf", "bsmv"] as const;
       const financingCents = fees.reduce((sum, key) => sum + Math.round(financing[key] * 100), 0);
       add(

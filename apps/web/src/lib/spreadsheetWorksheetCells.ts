@@ -20,7 +20,6 @@ export type WorksheetStyleResolver = (
   options: WorksheetStyleOptions,
 ) => number;
 
-/** Preserve editable values and formula caches while assigning presentation styles. */
 export function styleWorksheetCellsXml(
   data: string,
   sheet: WorkSheet,
@@ -28,13 +27,9 @@ export function styleWorksheetCellsXml(
   originalFormats: number[],
   resolveStyle: WorksheetStyleResolver,
 ) {
-  // Shared strings are for literal inputs. Formula string results must
-  // retain their actual cached text (including ""), never an SST index.
   data = data.replace(/<c\b([^>]*)>([\s\S]*?)<\/c>/g, (tag, attributes: string, body: string) => {
     const address = attributes.match(/\br="([^"]+)"/)?.[1] || "";
     const cell = sheet[address];
-    // A genuinely blank input is an empty cell, not a shared string whose
-    // index some importers can mistake for a numeric value.
     if (!cell?.f && cell?.t === "s" && cell.v === "")
       return `<c${attributes.replace(/\s+t="[^"]*"/, "")}/>`;
     if (!cell?.f || cell.t !== "s") return tag;

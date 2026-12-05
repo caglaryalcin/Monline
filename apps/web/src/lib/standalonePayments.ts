@@ -11,7 +11,6 @@ export function paymentOwnerId(record: PaymentRecord): string {
   return isMembershipGroupPayment(record) ? record.id : record.subscription_id || record.id;
 }
 
-/** Paused subscriptions retain confirmed history, but no unpaid expectations. */
 export function isVisibleSubscriptionPayment(
   subscription: Pick<Subscription, "inactive" | "standalone_payment_id" | "billing_pauses">,
   record?: Pick<PaymentRecord, "paid_at"> & Partial<Pick<PaymentRecord, "due_date" | "scheduled_date">>,
@@ -20,7 +19,6 @@ export function isVisibleSubscriptionPayment(
   return !subscription.inactive || !!subscription.standalone_payment_id || !!record?.paid_at;
 }
 
-/** Display independent payments alongside subscription charges without creating subscriptions. */
 export function withStandalonePayments(
   subscriptions: Subscription[],
   records: PaymentRecord[],

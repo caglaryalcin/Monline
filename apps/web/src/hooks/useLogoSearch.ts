@@ -32,7 +32,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
   const currentSelection =
     selectionOrigin.current !== "automatic" || automaticFor.current === automaticName.trim();
 
-  // ── Logo search effect ─────────────────────────────────────────────────────
   useEffect(() => {
     if (query.length < 2 || (automatic && (hasSavedLogo || selectionOrigin.current === "manual"))) {
       automaticLookup.current = null;
@@ -52,7 +51,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
 
     const fetchWithTimeout = async (url: string) => {
       const controller = new AbortController();
-      /* v8 ignore next */
       const timeout = window.setTimeout(() => controller.abort(), 3500);
       try {
         try {
@@ -79,12 +77,9 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
     const probeImage = async (url: string, key: string): Promise<LogoResult | null> => {
       try {
         const res = await fetchWithTimeout(url);
-        /* v8 ignore next */
         if (!res.ok) return null;
 
-        /* v8 ignore next 3 */
         const contentType = (res.headers.get("content-type") || "").toLowerCase();
-        /* v8 ignore next */
         if (!contentType.startsWith("image/")) return null;
         let blob = await res.blob();
         if (cancelled || blob.size > 2 * 1024 * 1024) return null;
@@ -92,10 +87,8 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
         blob = await prepareLogoBlob(blob, abort.signal);
         if (cancelled || blob.size > 2 * 1024 * 1024) return null;
 
-        /* v8 ignore next */
         const type = (blob.type || contentType || "image/png").split(";")[0];
 
-        /* v8 ignore next */
         const extRaw = type.split("/")[1] || "png";
         const ext = type.includes("icon") ? "ico" : extRaw.replace("svg+xml", "svg");
         const file = new File([blob], `logo-${key}.${ext}`, { type });
@@ -137,7 +130,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
         setLogoResults([bundled]);
         return bundled;
       }
-      // Do not make an unknown brand wait for company-name discovery first.
       const brandLookup =
         automatic && !service
           ? probeImage(`https://cdn.simpleicons.org/${encodeURIComponent(compact)}`, compact).then(
@@ -149,7 +141,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
           : Promise.resolve(null);
 
       const buildDomainCandidates = async () => {
-        // Known platforms should not wait for a company autocomplete service.
         const known = service?.domain || publicLogoDomain(query);
         if (known) return [known];
         const domainSet = new Set<string>();
@@ -164,21 +155,15 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
               name?: string | null;
               domain?: string | null;
             }>;
-            /* v8 ignore next */
             (companies || []).forEach((company) => {
-              /* v8 ignore next */
               const domain = (company?.domain || "").trim().toLowerCase();
-              // An automatic choice must match the name, not a different
-              // company returned by a broad autocomplete search.
               if (automatic && normalizeLogoName(company?.name || "") !== compact) return;
               if (publicLogoDomain(domain)) domainSet.add(domain);
             });
           }
         } catch (_) {
-          // Logo URL extraction is best-effort; ignore failures
         }
 
-        /* v8 ignore next 3 */
         const results =
           domainSet.size === 0 && compact && !automatic
             ? [publicLogoDomain(`${compact}.com`)].filter(Boolean)
@@ -221,7 +206,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
 
       const seen = new Set<string>();
       const unique = allCandidates.filter(({ url }) => {
-        /* v8 ignore next */
         if (seen.has(url)) return false;
         seen.add(url);
         return true;
@@ -233,7 +217,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
       if (!cancelled && brand) setLogoResults([brand]);
 
       for (let i = 0; i < unique.length; i += BATCH) {
-        /* v8 ignore next */
         if (cancelled || abort.signal.aborted) break;
         const batch = unique.slice(i, i + BATCH);
         const settled = await Promise.allSettled(
@@ -245,7 +228,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
           ),
         );
         for (const r of settled) {
-          /* v8 ignore next */
           if (r.status === "fulfilled" && r.value) results.push(r.value);
         }
         if (!cancelled) {
@@ -270,7 +252,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
         return null;
       }
 
-      // At most four domains (two sources each), four slugs and one bundled logo are probed.
       setLogoResults(sorted);
       return chosen ?? sorted[0] ?? null;
     };
@@ -310,7 +291,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
     };
   }, [query, automatic, hasSavedLogo]);
 
-  // ── Click-outside closes results panel ────────────────────────────────────
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (logoSearchRef.current && !logoSearchRef.current.contains(event.target as Node)) {
@@ -321,7 +301,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // ── Revoke preview URL on preview change ─────────────────────────────────
   useEffect(() => {
     return () => {
       if (logoPreview) URL.revokeObjectURL(logoPreview);
@@ -332,7 +311,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
     selectionOrigin.current = "manual";
     selectedFile.current = result.file;
     setLogoFile(result.file);
-    // The selected preview owns its URL independently from disposable search results.
     setLogoPreview(URL.createObjectURL(result.file));
     setLogoUrl(result.source);
     setShowLogoResults(false);
@@ -357,7 +335,6 @@ export function useLogoSearch(automaticName = "", hasSavedLogo = false) {
     if (hasSavedLogo) return null;
     if (automaticFor.current === name.trim() && selectedFile.current) return selectedFile.current;
     const lookup = automaticLookup.current;
-    // Reuse the debounced request if Save was pressed before lookup finished.
     if (lookup?.query === name.trim()) return (await lookup.run())?.file ?? null;
     return null;
   }

@@ -6,8 +6,6 @@ const {
   routerAdd,
 } = require("../runtime.cjs");
 const domainPath = __dirname;
-// ================================================================
-// ROUTE: Subscriptions Import
 routerAdd("POST", "/api/subscriptions/import", (e) => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const importParsers = require(
@@ -29,10 +27,8 @@ routerAdd("POST", "/api/subscriptions/import", (e) => {
     });
   }
 
-  // Detect format: Wallos uses PascalCase keys like "Name", "Payment Cycle"
   const isWallos = importParsers.detectWallosFormat(data.subscriptions[0]);
 
-  // ---- Lookup caches to avoid repeated DB queries ----
   const categoryCache = {};
   const paymentMethodCache = {};
   const payerCache = {};
@@ -160,8 +156,6 @@ routerAdd("POST", "/api/subscriptions/import", (e) => {
     }
   }
 
-  // Wallos only exports the currency symbol as prefix of the price string.
-  // Try to match against user's currencies first, then fall back to a common map.
   function findCurrencyBySymbol(symbol) {
     if (!symbol) return "";
     try {
@@ -257,7 +251,6 @@ routerAdd("POST", "/api/subscriptions/import", (e) => {
       let endDate, paymentLimit, paymentsCompleted;
       let categoryId, paymentMethodId, payerId;
       if (isWallos) {
-        // ── Wallos format ──
         name = (sub["Name"] || "").trim();
         notes = sub["Notes"] || "";
         url = sub["URL"] || "";
@@ -273,7 +266,6 @@ routerAdd("POST", "/api/subscriptions/import", (e) => {
         paymentsCompleted = 0;
         recordType = "expense";
 
-        // "€9.99" → symbol="€", price=9.99
         const priceInfo = importParsers.parseWallosPrice(sub["Price"]);
         let symbol = priceInfo.symbol;
         price = priceInfo.price;
@@ -287,7 +279,6 @@ routerAdd("POST", "/api/subscriptions/import", (e) => {
         paymentMethodId = findOrCreatePaymentMethod(sub["Payment Method"]);
         payerId = findOrCreatePayer(sub["Paid By"]);
       } else {
-        // ── Own export format ──
         name = (sub.name || "").trim();
         price = parseFloat(sub.price) || 0;
         notes = sub.notes || "";
@@ -438,9 +429,6 @@ routerAdd("POST", "/api/subscriptions/import", (e) => {
   return e.json(200, results);
 });
 
-// ================================================================
-// ROUTE: Subscription Clone
-// ================================================================
 routerAdd("POST", "/api/subscription/clone", (e) => {
   const recordTypeHelpers = require(domainPath + "/lib/record-type-helpers.js");
   if (!e.auth) throw new ForbiddenError("Authentication required");
@@ -458,10 +446,6 @@ routerAdd("POST", "/api/subscription/clone", (e) => {
   const col = repository.findCollectionByNameOrId("subscriptions");
   const clone = new Record(col);
 
-  // Copy all fields except id and the finite-schedule progress. A clone starts a
-  // fresh schedule: payment_limit and end_date are structural bounds worth
-  // keeping, but payments_completed must reset to 0 and an inactive source must
-  // not produce a dead clone.
   const fieldsToCopy = [
     "name",
     "brand_name",
@@ -496,7 +480,6 @@ routerAdd("POST", "/api/subscription/clone", (e) => {
     clone.set(field, original.get(field));
   }
 
-  // A clone always starts active with a clean installment count.
   clone.set("__monline_import_prices", true);
   clone.set("inactive", false);
   clone.set("payments_completed", 0);
@@ -510,8 +493,6 @@ routerAdd("POST", "/api/subscription/clone", (e) => {
       error: policyError,
     });
 
-  // Uploaded logos live under the source record's ID. Copy the bytes into the
-  // clone's own storage so editing or deleting the source cannot break its logo.
   const logo = original.getString("logo");
   if (logo) {
     const path = require("node:path");
@@ -535,7 +516,6 @@ routerAdd("POST", "/api/subscription/clone", (e) => {
             ),
           );
       } catch (error) {
-        // A legacy missing attachment must not prevent copying the subscription.
         if (error.code !== "ENOENT") throw error;
       }
     }
@@ -547,9 +527,6 @@ routerAdd("POST", "/api/subscription/clone", (e) => {
   });
 });
 
-// ================================================================
-// ROUTE: Subscription Renew
-// ================================================================
 routerAdd("POST", "/api/subscription/renew", (e) => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const recordTypes = require(domainPath + "/lib/pure/record-types.js");
@@ -586,13 +563,6 @@ routerAdd("POST", "/api/subscription/renew", (e) => {
   });
 });
 
-// ================================================================
-// ROUTE: Subscription History
-//
-// Replays the append-only log written by subscription_history.js: the
-// change events themselves, the price timeline they describe, and what that
-// timeline adds up to since the subscription started.
-// ================================================================
 routerAdd("GET", "/api/subscription/history", (e) => {
   const history = require(domainPath + "/lib/subscription-history.js");
   const requestQuery = require(domainPath + "/lib/pure/request-query.js");
@@ -617,9 +587,6 @@ routerAdd("GET", "/api/subscription/history", (e) => {
   return e.json(200, history.buildHistoryResponse(repository, sub));
 });
 
-// ================================================================
-// ROUTE: Subscriptions Export
-// ================================================================
 routerAdd("GET", "/api/subscriptions/export", (e) => {
   const recordTypes = require(domainPath + "/lib/pure/record-types.js");
   if (!e.auth) throw new ForbiddenError("Authentication required");

@@ -40,8 +40,6 @@ export function buildLedger(book: SpreadsheetWorkbook): LedgerIndex {
   const salaryRowsByYear = new Map<number, Set<string>>();
   const entryRows: ExcelValue[][] = entries.map((entry, index) => {
     const r = FIRST_ROW + index, row = rowMap.get(entry.row_id), income = row && row.kind !== "expense";
-    // T preserves literal text (including "0") while turning Excel's blank
-    // VLOOKUP result, numeric zero, back into an actual empty string.
     const lookup = (column: number) => `IFERROR(T(VLOOKUP(K${r},${lookupRange},${column},FALSE)),"")`;
     const eligible = row?.kind === "expense" && !isFinanceDeficitRow(row) && !isCardPaid(entry, row) ? entry.amount : 0;
     const status = income ? l(entry.status === "settled" ? "received" : "expected") : l(entry.status === "settled" ? "paid" : "pending");
@@ -51,8 +49,6 @@ export function buildLedger(book: SpreadsheetWorkbook): LedgerIndex {
     const entryYear = Number(entry.date.slice(0, 4));
     if (!salaryRowsByYear.has(entryYear)) salaryRowsByYear.set(entryYear,
       new Set(financeRowsForYear(rawRows, entryYear, data).filter((item) => item.kind === "salary").map((item) => item.id)));
-    // An unassigned year is exported as blank text. Excel's "" = 0 is
-    // false, so normalize it explicitly before checking legacy shared rows.
     const configuredYear = `IFERROR(N(VLOOKUP(K${r},${lookupRange},2,FALSE)),0)`;
     const noFork = `COUNTIFS(${book.range("rows", "K", rawRows.length)},K${r},${book.range("rows", "B", rawRows.length)},YEAR(F${r}))=0`;
     return [
@@ -100,8 +96,6 @@ export function buildLedger(book: SpreadsheetWorkbook): LedgerIndex {
   });
   const monthlySheet = book.table("monthly", [l("month"), l("receivedIncome"), l("expected"), l("paidExpense"), l("pendingExpense"),
     l("carry"), l("cash"), l("forecast"), l("totalExpenses"), l("totalIncome")], summaryRows, { note: l("cardHelp") });
-  // The rollforward is chronological; this calculated build is not a sortable
-  // input table. Source entry and reference tables remain filterable.
   delete monthlySheet["!autofilter"];
 
   for (const year of years) {
@@ -176,8 +170,6 @@ export function buildLedger(book: SpreadsheetWorkbook): LedgerIndex {
         const matching = entries.filter((entry) => entry.row_id === row.id && entry.date.startsWith(month));
         const address = cellRef(r, column + 1), cell = sheet[address];
         if (matching.length === 1) {
-          // The visible annual table is the editable amount input. Calculations
-          // read it through the detail row, without a circular SUMIFS reference.
           delete cell.f;
           const sourceRow = entryPositions.get(matching[0].id)!;
           sourceSheet[`C${sourceRow}`] = formula(`IF(ISNUMBER(${quoteSheet(String(year))}!${address}),${quoteSheet(String(year))}!${address},"")`, matching[0].amount, moneyFormat());
@@ -202,7 +194,6 @@ export function buildSalary(book: SpreadsheetWorkbook, index: LedgerIndex) {
       return [dateCell(month, true), numeric(reference?.usd || null, "0.0000"), numeric(reference?.eur || null, "0.0000"),
         money(reference?.minimum_wage || null), dateCell(reference?.rate_date), reference?.source || "", reference?.id || ""];
     }), { widths: [19, 18, 18, 21, 18, 48, 23], hidden: [6] });
-  // Remove the title/help content without shifting rate addresses used by formulas.
   delete rateSheet.A1;
   delete rateSheet.A2;
   rateSheet["!merges"] = [];
@@ -237,7 +228,6 @@ export function buildSalary(book: SpreadsheetWorkbook, index: LedgerIndex) {
         formula(`IF(AND(ISNUMBER(B${r}),COUNT(B${r}:B${firstRow + 11})=1),A${r},0)`, recordedMonths[recordedMonths.length - 1]?.month === month ? dateValue(month)! : 0)];
     }), { note: l("ratesHelp"), widths: [19, 22, 22, 24, 21, 21, 22, 34, 18, 18, 22], hidden: [11, 12] });
   const salarySheet = book.workbook.Sheets[book.name("salary")];
-  // First/last-period helpers rely on chronological order in this calculated view.
   delete salarySheet["!autofilter"];
   book.table("salaryYearly", [l("year"), l("start"), l("end"), l("firstSalary"), l("lastSalary"), l("salaryChange"), l("changeRate")],
     index.years.map((year, position) => {

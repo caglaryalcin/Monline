@@ -306,8 +306,6 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
     validStatementDate(row.date) &&
     /^20\d{2}-(0[1-9]|1[0-2])$/.test(period) &&
     row.date.slice(0, 7) !== period &&
-    // Installment rows retain the original purchase date, even in later statements.
-    // A future purchase date or a malformed installment still needs review.
     !(
       row.date.slice(0, 7) < period &&
       row.installment.includes("/") &&
@@ -461,7 +459,6 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
   function parse(source: StatementLine[], selectedPeriod: string, selectedBank = bank) {
     const parsed = parseStatement(source, selectedPeriod, selectedBank);
     setRows(prepareFullStatement(parsed.transactions, matchSubscription));
-    // The parser returns an object even when no summary fields can be read.
     setSummary(parsed.summary);
     setCategoryFilter("all");
     setUnresolved(parsed.unresolved);

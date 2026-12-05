@@ -23,8 +23,6 @@ export function fitMonthColumns(sheet: WorkSheet, rows: number, columns: number)
       const text = utils.format_cell(cell);
       if (context) context.font = `${bold ? "bold " : ""}${size}pt "${CARD_FONT_FAMILY}"`;
       for (const line of text.split(/\r?\n/)) {
-        // Browser exports use the rendered font; non-browser callers use the
-        // same content with a conservative font-width estimate.
         const width = context
           ? context.measureText(line).width
           : (([...line].reduce(
@@ -48,9 +46,6 @@ export function fitMonthColumns(sheet: WorkSheet, rows: number, columns: number)
         pixels = Math.max(pixels, width);
       }
     }
-    // XLSX widths use the Normal font's maximum digit width. SheetJS defaults
-    // to 6 px; the exported Arial 10 font uses 7 px. Leaving that unspecified
-    // makes the imported columns wider than the measured content.
     return { wpx: Math.min(1780, Math.max(48, Math.ceil(pixels + 10))), MDW: 7 };
   }).concat(Array.from({ length: 12 }, () => ({ wpx: 100, MDW: 7, hidden: true })));
 }

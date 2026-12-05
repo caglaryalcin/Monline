@@ -1,6 +1,5 @@
 type TemplateInput = HTMLInputElement | HTMLTextAreaElement;
 
-/** Plan insertion before touching editor state; unavailable fields must stay unchanged. */
 export function notificationTemplateInsertion(
   input: TemplateInput | null | undefined,
   variable: string,

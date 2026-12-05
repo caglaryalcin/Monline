@@ -31,8 +31,6 @@ export function buildCostHistory(
       isCurrent: true,
     });
   }
-  // Confirmed payments replace estimates for their month, including imports
-  // for inactive subscriptions. Never add a snapshot on top of those payments.
   for (const point of payments) {
     const key = `${point.year}/${String(point.month).padStart(2, "0")}`;
     if (point.month < 1 || point.month > 12 || key > currentKey || !Number.isFinite(point.total))
@@ -60,7 +58,6 @@ export function historyDelta(current: CostHistoryPoint, previous?: CostHistoryPo
   return { amount, percent: previous.cost === 0 ? null : (amount / previous.cost) * 100 };
 }
 
-/** January through December of the selected year. Null means unrecorded spending. */
 export function yearMonths(
   data: CostHistoryPoint[],
   year: number,

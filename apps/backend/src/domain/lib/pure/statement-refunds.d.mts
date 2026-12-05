@@ -33,7 +33,6 @@ export interface MerchantRefundGroup<T extends RefundRow = RefundRow> {
   refundTotal: number;
   netAmount: number;
 }
-/** Aggregate source rows from a single statement, without changing their amounts. */
 export function statementMerchantRefundGroups<T extends RefundRow>(rows: T[]): MerchantRefundGroup<T>[];
 export function statementPurchaseTotal(
   row: Pick<RefundRow, "source" | "currency" | "amount">,

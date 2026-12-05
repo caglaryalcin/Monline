@@ -1,4 +1,3 @@
-// Monline record types for Monline
 
 export interface User {
   id: string;
@@ -16,7 +15,7 @@ export interface User {
   color_theme?: string;
   custom_theme_colors?: Record<string, string>;
   custom_css?: string;
-  dark_theme_mode?: number; // 0=light, 1=dark, 2=auto
+  dark_theme_mode?: number;
   monthly_price?: boolean;
   show_original_price?: boolean;
   show_currency_code?: boolean;
@@ -45,7 +44,6 @@ export interface User {
 export interface PaymentRecord {
   id: string;
   subscription_id: string;
-  /** Name and currency for a payment without a subscription. */
   name?: string;
   brand_name?: string;
   currency?: string;
@@ -60,24 +58,22 @@ export interface PaymentRecord {
     payer?: Household;
   };
   user: string;
-  due_date: string; // YYYY-MM-DD
-  scheduled_date?: string; // Original occurrence before moving its calendar date
-  paid_at?: string; // ISO datetime
+  due_date: string;
+  scheduled_date?: string;
+  paid_at?: string;
   auto_paid?: boolean;
   amount?: number;
   notes?: string;
-  proof?: string; // filename
+  proof?: string;
   statement_sources?: string[];
 }
 
-/** One logged change to a subscription, as written by the backend hooks. */
 export type SubscriptionHistoryEventType =
   "created" | "price_changed" | "cycle_changed" | "currency_changed" | "paused" | "resumed";
 
 export interface SubscriptionHistoryEvent {
   id: string;
   event_type: SubscriptionHistoryEventType;
-  /** YYYY-MM-DD the change applies from. */
   effective_date: string;
   old_price: number;
   new_price: number;
@@ -87,20 +83,16 @@ export interface SubscriptionHistoryEvent {
   new_frequency: number;
   old_currency: string;
   new_currency: string;
-  /** "backfilled" on events the upgrade migration synthesised. */
   note?: string;
   created?: string;
 }
 
 export interface SubscriptionHistoryTotals {
-  /** Start of the price timeline; empty when the subscription has no history. */
   since: string;
   until: string;
-  /** Replay of the billing schedule against the price timeline. */
   estimated_total: number;
   estimated_payments: number;
   last_estimated_date: string;
-  /** Payments the user confirmed through payment tracking. */
   paid_total: number;
   paid_payments: number;
   last_paid_date: string;
@@ -128,16 +120,12 @@ export interface SubscriptionHistory {
 }
 
 export interface Subscription {
-  /** Read-only holiday preferences of the subscription owner. */
   billing_calendar?: { country?: string; region?: string };
   is_shared?: boolean;
   calendar_projection_hidden?: boolean;
-  /** Only project scheduled dates on or after this history-clearing boundary. */
   calendar_projection_from?: string;
-  /** Original billing day, preserved when shorter months clamp the due date. */
   billing_anchor_day?: number;
   id: string;
-  /** Present only on the display model of an independent payment. */
   standalone_payment_id?: string;
   name: string;
   brand_name?: string;
@@ -154,7 +142,6 @@ export interface Subscription {
   next_payment: string;
   auto_renew: boolean;
   start_date: string;
-  /** Has been linked to an imported bank statement. */
   statement_imported?: boolean;
   payment_method?: string;
   payer?: string;
@@ -163,24 +150,17 @@ export interface Subscription {
   url?: string;
   notify: boolean;
   notify_days_before: number;
-  /** Null/absent inherits this account's default schedule; an array overrides it. */
   notification_reminders?: NotificationReminder[] | null;
-  /** Saved billing gaps; billing resumes on each exclusive end date. */
   billing_pauses?: { from: string; to: string }[] | null;
   inactive: boolean;
   auto_mark_paid?: boolean;
   cancellation_date?: string;
-  /** Inclusive date of the last scheduled payment. */
   end_date?: string;
-  /** Total number of scheduled payments; zero/absent means unlimited. */
   payment_limit?: number;
-  /** Scheduled payments elapsed for a finite (count- or date-limited) subscription. */
   payments_completed?: number;
   replacement_subscription?: string;
   user: string;
-  /** Missing on legacy records; an absent value is always treated as expense. */
   record_type?: "expense" | "credit";
-  // Expanded relations
   expand?: {
     currency?: Currency;
     cycle?: Cycle;
@@ -242,8 +222,8 @@ export interface Frequency {
 }
 
 export interface NotificationReminder {
-  days: number; // 0 = on payment day, 1 = 1 day before, etc.
-  hour: number; // 0–23
+  days: number;
+  hour: number;
 }
 
 export type NotificationEvent = "payment" | "cancellation";
@@ -267,41 +247,31 @@ export interface NotificationsConfig {
   id: string;
   user: string;
   reminders?: NotificationReminder[];
-  // Email
   email_enabled?: boolean;
   email_to?: string;
-  // Discord
   discord_enabled?: boolean;
   discord_webhook_url?: string;
-  // Telegram
   telegram_enabled?: boolean;
   telegram_bot_token?: string;
   telegram_chat_id?: string;
-  // Gotify
   gotify_enabled?: boolean;
   gotify_url?: string;
   gotify_token?: string;
-  // Pushover
   pushover_enabled?: boolean;
   pushover_user_key?: string;
   pushover_api_token?: string;
-  // ntfy
   ntfy_enabled?: boolean;
   ntfy_url?: string;
   ntfy_topic?: string;
   ntfy_username?: string;
   ntfy_password?: string;
   ntfy_auth_token?: string;
-  // Pushplus
   pushplus_enabled?: boolean;
   pushplus_token?: string;
-  // Mattermost
   mattermost_enabled?: boolean;
   mattermost_webhook_url?: string;
-  // Webhook
   webhook_enabled?: boolean;
   webhook_url?: string;
-  // Serverchan
   serverchan_enabled?: boolean;
   serverchan_send_key?: string;
 }
@@ -352,7 +322,6 @@ export interface YearlyCost {
   total: number;
 }
 
-// ─── API Keys ─────────────────────────────────────────────────────────────────
 
 export type ApiKeyPermission =
   | "subscriptions:read"
@@ -377,7 +346,6 @@ export interface ApiKey {
   created: string;
 }
 
-/** Returned only once, immediately after creation */
 export interface ApiKeyCreated extends ApiKey {
   key: string;
 }

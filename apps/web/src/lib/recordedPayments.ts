@@ -3,7 +3,6 @@ import { isCredit } from "@/lib/recordTypes";
 import { paymentOwnerId, withStandalonePayments } from "@/lib/standalonePayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
-/** Confirmed charges, shared by the monthly and category statistics. */
 export function recordedPayments(
   subscriptions: Subscription[],
   currencies: Currency[],

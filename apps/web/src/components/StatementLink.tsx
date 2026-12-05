@@ -4,8 +4,6 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "target" | "
   statementId: string;
 };
 
-// Warm the module cache before navigating to the statement in the current tab.
-// Loading failure never prevents the ordinary browser link from working.
 function preloadStatementPage() {
   void import("@/pages/StatementsPage").catch(() => {});
 }

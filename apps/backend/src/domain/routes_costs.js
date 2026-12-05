@@ -1,8 +1,5 @@
 const { Record, repository, routerAdd } = require("../runtime.cjs");
 const domainPath = __dirname;
-// ================================================================
-// ROUTE: POST /api/costs/snapshot - calculate & upsert current month cost
-// Called by the dashboard when the current month's subscription total changes.
 routerAdd("POST", "/api/costs/snapshot", (e) => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const recordTypes = require(domainPath + "/lib/pure/record-types.js");
@@ -82,7 +79,6 @@ routerAdd("POST", "/api/costs/snapshot", (e) => {
         },
       );
       if (existing.length > 0) {
-        // Avoid a database write on every unchanged dashboard visit.
         if (existing[0].get("total") !== rounded) {
           existing[0].set("total", rounded);
           tx.save(existing[0]);

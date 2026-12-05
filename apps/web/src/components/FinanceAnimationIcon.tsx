@@ -2,8 +2,6 @@ import { type ReactNode, useId, useMemo } from "react";
 
 import { useAnimationPreferences } from "@/hooks/useAnimationPreferences";
 
-// A fresh image URL restarts finite animations after reload or remount.
-// Keep it stable during ordinary React updates so the animation stays stopped.
 const playbackSession = Date.now().toString(36);
 let playbackSequence = 0;
 

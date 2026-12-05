@@ -1,7 +1,5 @@
 const { validDate } = require("./backfill-schedule.js");
 
-// A skip belongs to one saved month. Keep its amount for an exact undo while
-// the live entry remains zero, so existing ledger totals do not include it.
 function skippedAmount(value, date) {
   if (value == null || value === "") return null;
   if (typeof value !== "string" || value.length > 100) throw new Error("bill_invalid");

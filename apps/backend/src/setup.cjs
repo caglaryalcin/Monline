@@ -145,7 +145,6 @@ function registerSetupApi(app, repository, auth) {
     smtpTesting = true;
     const smtp = req.body.smtp;
     try {
-      // Use the form values without persisting credentials or creating an account.
       await repository
         .newMailClient({
           enabled: true,
@@ -168,7 +167,6 @@ function registerSetupApi(app, repository, auth) {
         );
       res.json({ message: "setup_smtp_test_success" });
     } catch (error) {
-      // Never return provider responses: they can include credentials or private hosts.
       const message =
         error.code === "EAUTH"
           ? "setup_smtp_test_auth_failed"
@@ -189,8 +187,6 @@ function registerSetupApi(app, repository, auth) {
     const password = await bcrypt.hash(data.password, 12);
     let token;
     const id = repository.runInTransaction(() => {
-      // Hashing yields; recheck inside the transaction so only one request can
-      // create the initial account and commit its configuration.
       if (repository.countRecords("users") > 0)
         throw new HttpError(409, "setup_already_complete");
       if (repository.databaseOperation)
@@ -244,7 +240,6 @@ function registerSetupApi(app, repository, auth) {
         if (selected) main = currency.id;
       }
       if (!main) throw new BadRequestError("setup_invalid");
-      // The account creation hook updates this record with its normal defaults.
       const savedUser = repository.findRecordById("users", user.id);
       savedUser.set("main_currency", main);
       repository.save(savedUser);

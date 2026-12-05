@@ -31,7 +31,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  // Cache the admin status so login() doesn't duplicate the request made by refreshUser()
   const isAdminRef = useRef<{ userId: string; value: boolean } | undefined>(undefined);
   const didBootstrapRef = useRef(false);
   const sessionOwner = useRef(authService.getModel()?.id ?? null);
@@ -57,8 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
       if (!authService.isValid()) {
-        // A new tab has no sessionStorage, but shares the HttpOnly session cookie.
-        // Validate that cookie before adopting it; do not make temporary sessions persistent.
         const restored = await authService.restoreSession(controller.signal);
         if (!restored || controller.signal.aborted || authService.isValid()) return;
         owner = restored.record.id;
@@ -73,8 +70,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const record = authService.getModel();
       if (record) {
         setUser(record);
-        // Admin status is supplementary. A temporary failure must not destroy
-        // an otherwise valid login session.
         const admin = await fetchIsAdmin(controller.signal).catch(() => false);
         if (!controller.signal.aborted && authService.getModel()?.id === owner) setIsAdmin(admin);
       }
@@ -96,7 +91,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [fetchIsAdmin, queryClient]);
 
   useEffect(() => {
-    // Listen to changes in the authStore (e.g. token expiration, manual clear)
     const unsubscribe = authService.onChange((token, model) => {
       const nextOwner = token && model ? (model as User).id : null;
       if (nextOwner !== sessionOwner.current) {
@@ -130,7 +124,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser(authData.record as unknown as User);
 
-      // Re-use the admin status already fetched by refreshUser() when possible
       let nextIsAdmin =
         isAdminRef.current?.userId === authData.record.id ? isAdminRef.current.value : undefined;
       if (nextIsAdmin === undefined) {
@@ -152,7 +145,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const contextValue = useMemo(
     () => ({
-      // These features are always enabled, including for cached older sessions.
       user: user
         ? {
             ...user,

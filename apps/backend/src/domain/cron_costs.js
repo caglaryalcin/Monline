@@ -1,7 +1,5 @@
 const { Record, cronAdd, repository } = require("../runtime.cjs");
 const domainPath = __dirname;
-// ================================================================
-// CRON 3: Store Yearly/Monthly Cost Snapshot
 cronAdd("storeYearlyCost", "0 3 1 * *", () => {
   const dateHelpers = require(domainPath + "/lib/date-helpers.js");
   const recordTypes = require(domainPath + "/lib/pure/record-types.js");
@@ -9,7 +7,6 @@ cronAdd("storeYearlyCost", "0 3 1 * *", () => {
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
 
-  // Get all distinct users with active subscriptions
   const users = repository.findRecordsByFilter("users", "", "", 0, 0);
   for (const user of users) {
     const userId = user.id;
@@ -53,7 +50,6 @@ cronAdd("storeYearlyCost", "0 3 1 * *", () => {
       );
     }
 
-    // Upsert yearly_costs record
     const yearlyCostsCol = repository.findCollectionByNameOrId("yearly_costs");
     let existing = [];
     try {

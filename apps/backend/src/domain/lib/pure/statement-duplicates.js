@@ -11,12 +11,10 @@ const plan = (value) => {
 };
 const merchant = (value) => {
   const name = refundMerchantName(value);
-  // Explicit retail aliases only; Prime and other Amazon products stay distinct.
   return ["amazon", "amazon com", "amazon com tr"].includes(name)
     ? "amazon retail"
     : name;
 };
-// Candidate warnings only. No deletion, merging, FX conversion or ledger writes.
 function statementDuplicates(draft, data) {
   const statements = new Map(data.bank_statements.map((row) => [row.id, row]));
   const sourceRows = new Map();
@@ -79,7 +77,6 @@ function statementDuplicates(draft, data) {
         total !== null &&
         previousTotal !== null &&
         Math.round(total * 100) === Math.round(previousTotal * 100);
-      // A different month's installment is expected when importing a new statement.
       if (continuation) continue;
       if (matches.length >= 200) return { matches, has_more: true };
       const sourcePage = existing.page ?? previousRow?.page;

@@ -1,4 +1,3 @@
-// Original brand artwork from official sites and ELDER. See assets/logos/merchants/SOURCES.md.
 export const BILL_PROVIDER_LOGOS: Record<string, string> = {
   "denizbank.com": "bank-denizbank.svg",
   "enpara.com": "bank-enpara.svg",

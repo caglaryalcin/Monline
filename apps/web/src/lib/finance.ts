@@ -34,7 +34,6 @@ export interface FinanceRow {
   origin_row?: string;
   is_deleted?: boolean;
 }
-// Automatic continuation starts with the 2026 ledger; historical years stay saved views.
 const CONTINUATION_START_YEAR = 2026;
 export function loanStartingRow(rows: FinanceRow[], row: FinanceRow) {
   if (!row.is_loan) return undefined;
@@ -64,7 +63,6 @@ export function financeRowsForYear(rows: FinanceRow[], year: number, data: Parti
   const forks = new Set(rows.filter((row) => row.year === year && row.origin_row).map((row) => row.origin_row));
   const visible = rows.filter((row) => !row.is_deleted &&
     (row.year === year || (!row.year && !forks.has(row.id) && (row.is_auto_carryover || active.has(row.id)))));
-  // Resolve the latest yearly version before deciding whether it continues.
   const rootId = (row: FinanceRow) => row.origin_row || row.id;
   const continuations = new Map<string, FinanceRow>();
   for (const row of rows) {
@@ -83,7 +81,6 @@ export function financeRowsForYear(rows: FinanceRow[], year: number, data: Parti
   }
   const all = new Map(rows.map((row) => [row.id, row]));
   const positions = new Map(rows.map((row, index) => [row.id, index]));
-  // A yearly copy occupies its original row's position when saved orders tie.
   const originalPosition = (row: FinanceRow) => positions.get(rootId(row)) ?? positions.get(row.id) ?? 0;
   const cards = new Map(visible.map((row) => [row.origin_row || row.id, row.id]));
   const loanPriority = (row: FinanceRow) => Number((loanStartingRow(rows, row)?.year || year) < year);
@@ -111,8 +108,6 @@ export function financeStartYear(data: FinanceData) {
   const valid = years.filter((year) => Number.isInteger(year) && year >= 1970 && year <= 2200);
   return valid.length ? Math.min(...valid) : null;
 }
-// Preserve historical opening-balance calculations for old manually entered
-// deficit rows. Their names do not make them protected system rows.
 export function isFinanceDeficitRow(row: Pick<FinanceRow, "kind" | "name" | "is_auto_carryover">) {
   const name = row.name
     .normalize("NFD")
@@ -123,7 +118,6 @@ export function isFinanceDeficitRow(row: Pick<FinanceRow, "kind" | "name" | "is_
     .trim();
   return isFinanceCarryoverRow(row) || (row.kind === "expense" && name === "onceki ay eksi");
 }
-// Keep existing saved cards and bill/loan tags compatible with one UI selector.
 export function financeRowTag(row?: FinanceRow): FinanceRowTagValue {
   if (row?.kind === "salary") return row.salary_basis === "gross" ? "salary_gross" : "salary";
   if (row?.kind !== "expense") return "";
@@ -264,7 +258,6 @@ export function financeMonths(data: FinanceMonthData, year: number) {
   let previousRemaining = 0;
   const firstPeriod = [...entriesByMonth.entries()].sort(([left], [right]) => left.localeCompare(right))[0];
   const firstMonth = firstPeriod?.[0];
-  // Preserve an existing opening balance when there is no earlier ledger history.
   const manualOpening = firstPeriod && carryoverRows.size
     ? Math.abs(sumEntries(firstPeriod[1].filter(
         (entry) => carryoverRows.has(entry.row_id),
@@ -275,7 +268,6 @@ export function financeMonths(data: FinanceMonthData, year: number) {
     -previousRemaining,
     month === firstMonth ? cents(manualOpening) : 0,
   );
-  // Empty months preserve a deficit; positive balances are not carried forward.
   for (const month of [...entriesByMonth.keys()].filter((month) => month < `${year}-01`).sort()) {
     const amounts = amountsForMonth(month);
     previousRemaining = cents(amounts.received) - cents(amounts.paid) - carriedAmount(month);
@@ -362,10 +354,8 @@ export function annualSalarySummary(data: FinanceData, year: number) {
     months: recorded.length,
     complete: recorded.length === 12,
     total,
-    // Always use the full calendar year, including when some months are missing.
     average: total == null ? null : total / 12,
     basis,
-    // A mixed year is averaged once across all months, without double-counting job changes.
     comparisonSalary: hasGross ? total! / 12 : recorded.at(-1)?.salary ?? null,
     comparisonComplete: recorded.length > 0 && (!hasGross || recorded.length === 12),
     comparisonMonths: recorded.length,

@@ -1,5 +1,3 @@
-// Match only known brand words in statement descriptors. Never guess a domain
-// from a private person's name, an account number or an arbitrary merchant.
 import { BILL_PROVIDER_CATALOG, findBillProvider } from "./billProviders";
 import type { FinanceRow } from "./finance";
 const MERCHANTS: [RegExp, string, string][] = [
@@ -83,8 +81,6 @@ export function resolveMerchantLogo(choices: MerchantLogoChoice[], name: string,
       : choice.scope === "month" ? choice.start_month === target.month : choice.start_month <= target.month))));
   const annual = candidates.filter((choice) => choice.scope === "year")
     .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""))[0];
-  // A whole-year selection supersedes earlier choices for that year. Later
-  // monthly edits can override it without affecting the other years.
   return candidates.filter((choice) => !annual || choice.id === annual.id ||
     (choice.updated_at || "") > (annual.updated_at || ""))
     .sort((a, b) => Number(!!b.row_id) - Number(!!a.row_id) ||

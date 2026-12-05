@@ -524,7 +524,6 @@ function ImportForm({
     } catch (err) {
       const code = err instanceof Error ? err.message : "";
       if (code === "statement_import_ambiguous" || code === "statement_import_membership_amount") {
-        // Refresh stale matches without discarding the statement or the user's selections.
         await queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all(userId) });
       }
       if (code === "statement_import_payment_review") {

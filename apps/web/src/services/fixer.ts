@@ -16,7 +16,6 @@ export const fixerService = {
       ...(userId ? { userId } : {}),
     }),
 
-  /** Returns the ISO timestamp of the last successful exchange rate update, or null. */
   getLastUpdate: async (): Promise<string | null> => {
     try {
       const result = await client

@@ -1,7 +1,5 @@
 const { DataRecord } = require("../../storage.cjs");
 
-// Called inside the schedule transaction. Existing records (including pending
-// ones) are authoritative: a retry must not overwrite their amount or status.
 function saveScheduledPayment(
   app,
   subscription,

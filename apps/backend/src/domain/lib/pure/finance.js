@@ -53,7 +53,6 @@ function validate(name, value) {
       Object.entries(value.salary_basis_months).some(([month, basis]) =>
         !/^(19[7-9]\d|20\d{2}|21\d{2}|2200)-(0[1-9]|1[0-2])$/.test(month) || !["net", "gross"].includes(basis))
     )) return "finance_invalid_row";
-    // Zero is the legacy fallback to the loan start day.
     if (value.loan_payment_day != null && (!Number.isInteger(value.loan_payment_day) ||
         value.loan_payment_day < 0 || value.loan_payment_day > 31)) return "finance_loan_period_invalid";
     if (value.rent_amount != null && !amount(value.rent_amount)) return "finance_rent_period_invalid";
@@ -158,8 +157,6 @@ function validate(name, value) {
     return "finance_invalid_notes";
   return null;
 }
-// TCMB publishes on business days. A monthly rate is the last available rate
-// on/before month end (or today for the current month), never a future rate.
 function rateDates(month, today) {
   if (
     !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||

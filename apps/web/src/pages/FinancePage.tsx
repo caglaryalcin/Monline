@@ -121,7 +121,6 @@ function savedFinanceYear(userId: string, today: string) {
     const value = userId ? Number(localStorage.getItem(LS_KEYS.financeYear(userId))) : NaN;
     if (Number.isInteger(value) && value >= 1970 && value <= 2200) return value;
   } catch {
-    /* The current year remains available when browser storage is disabled. */
   }
   return Number(today.slice(0, 4));
 }
@@ -132,7 +131,6 @@ function savedDecimalPlaces() {
     const value = stored === null ? NaN : Number(stored);
     if (Number.isInteger(value) && value >= 0 && value <= 6) return value;
   } catch {
-    /* Display preferences also work without browser storage. */
   }
   return 2;
 }
@@ -155,7 +153,6 @@ export function FinancePage() {
     try {
       if (yearOwner) localStorage.setItem(LS_KEYS.financeYear(yearOwner), String(value));
     } catch {
-      /* Keep the selected year in memory when browser storage is disabled. */
     }
   };
   const [sheet, setSheet] = useState("ledger");
@@ -192,7 +189,6 @@ export function FinancePage() {
     try {
       localStorage.setItem(LS_KEYS.FINANCE_DECIMALS, String(decimalPlaces));
     } catch {
-      /* Keep the display setting for this session. */
     }
   }, [decimalPlaces]);
   const [noteEntries, setNoteEntries] = useState<FinanceEntry[] | null>(null);
@@ -378,7 +374,6 @@ export function FinancePage() {
       if (close) setEditor(null);
       return true;
     } catch {
-      /* Keep the form open for correction. */
       return false;
     }
   };

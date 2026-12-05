@@ -18,7 +18,6 @@ export interface MonthlyPaymentTotal {
   subscriptions: SubscriptionPaymentTotal[];
 }
 
-/** Aggregate arrivals in any order while retaining the earliest upcoming date. */
 export function addPaymentToMonth(
   month: MonthlyPaymentTotal,
   subscription: Subscription,
@@ -104,8 +103,6 @@ export function buildPaymentStatistics(
       const savedPayment = getPaymentRecord(calendarRecords, entry.subscription.id, entry.date);
       const canProject =
         entry.subscription.auto_renew || entry.subscription.expand?.cycle?.name === "One-Time";
-      // Saved charges authorize only their own date, even outside the current
-      // renewal schedule. Unrecorded renewals still start at next_payment.
       if (
         (entry.subscription.inactive && !entry.subscription.standalone_payment_id) ||
         !parseLocalDate(entry.date) ||

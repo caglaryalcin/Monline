@@ -39,11 +39,9 @@ export function isTrialDate(subscription, value) {
   return !!end && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     date.slice(0, 7) >= start.slice(0, 7) && date.slice(0, 7) < end.slice(0, 7);
 }
-/** Keep the normal price on the subscription; only dated occurrences become free. */
 export function subscriptionAmount(subscription, date) {
   return isTrialDate(subscription, date) ? 0 : subscriptionPrice(subscription, date);
 }
-/** Legacy trials keep monthly occurrences; flexible trials resume on their exact end date. */
 export function nextTrialPaymentDate(subscription, value, anchorDay, cycleName) {
   const day = dateOnly(value);
   if (!isTrialDate(subscription, day)) return "";

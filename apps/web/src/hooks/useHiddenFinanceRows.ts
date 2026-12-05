@@ -12,7 +12,6 @@ function readRows(key: string | null): string[] {
   }
 }
 
-/** A display preference scoped to the account and year; financial data stays intact. */
 export function useHiddenFinanceRows(userId: string | undefined, year: number) {
   const key = userId ? LS_KEYS.financeHiddenRows(userId, year) : null;
   const [saved, setSaved] = useState(() => ({ key, rows: readRows(key) }));
@@ -29,7 +28,6 @@ export function useHiddenFinanceRows(userId: string | undefined, year: number) {
     try {
       if (key) localStorage.setItem(key, JSON.stringify(next));
     } catch {
-      // Keep the preference in memory when browser storage is unavailable.
     }
   };
   return {

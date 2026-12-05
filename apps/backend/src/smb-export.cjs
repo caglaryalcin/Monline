@@ -59,7 +59,6 @@ function command(file, args, options = {}, input = "") {
       if (!error) return resolve();
       if (options.allowExisting && /NT_STATUS_OBJECT_NAME_COLLISION/.test(stdout + stderr)) return resolve();
       const details = failureCode(error, stdout, stderr);
-      // Child output can include server responses; never log or return it.
       reject(Object.assign(new Error(details.code), { smbDetails: details }));
     });
     child.stdin.on("error", () => {});
@@ -67,8 +66,6 @@ function command(file, args, options = {}, input = "") {
   });
 }
 
-// Configuration and credentials arrive through stdin, never through shell
-// interpolation or process arguments. A temporary PSDrive does not persist.
 const WINDOWS_SCRIPT = [
   "[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)",
   "$ErrorActionPreference = 'Stop'",

@@ -74,8 +74,6 @@ const SelectContent = React.forwardRef<
       position={position}
       {...props}
     >
-      {/* Radix removes scroll buttons at the ends. Keep both slots while the list
-          overflows so an option cannot move underneath the pointer. */}
       <div
         data-select-scroll-slot="up"
         aria-hidden="true"

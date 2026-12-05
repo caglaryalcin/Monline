@@ -16,8 +16,6 @@ const TURKISH_FINANCING_NAMES = {interest: "Alışveriş faizi", kkdf: "Faizleri
 type Item = { name: string; card: string; amount: number; installment: string };
 type CardMonth = { cards: Set<string>; items: Map<StatementCategory, Item[]>; refunds: number[]; financingFees: number[]; statementRows: number[] };
 
-/** One reader column per month, backed by editable numeric inputs in hidden
- * columns. Display text never becomes the source of financial calculations. */
 export function buildCardViews(book: SpreadsheetWorkbook) {
   const l = book.label, locale = book.language.replace(/_/g, "-");
   const language = book.language.startsWith("tr") ? "tr" : book.language.startsWith("de") ? "de" : "en";
@@ -75,8 +73,6 @@ export function buildCardViews(book: SpreadsheetWorkbook) {
   for (const { year, currency, months } of [...years.values()].sort((a, b) => a.year - b.year || Number(a.currency !== "TRY") - Number(b.currency !== "TRY") || a.currency.localeCompare(b.currency))) {
     if (![...months.values()].some((value) => value.refunds.length || [...value.items.values()].some((items) => items.length))) continue;
     const name = `${year}-KK${currency === "TRY" ? "" : ` ${currency}`}`;
-    // Lead with actual imported periods. Empty January–July columns made a
-    // partial year look empty in viewers that ignore the saved scroll offset.
     const monthColumns = new Map([...months.keys()].sort((a, b) => a - b).map((number, column) => [number, column]));
     const sheet = book.table("cardView", Array(12).fill(""), [], { name, widths: Array(12).fill(57) });
     delete sheet["!autofilter"];
@@ -95,7 +91,6 @@ export function buildCardViews(book: SpreadsheetWorkbook) {
     const categoryOrder: StatementCategory[] = [...STATEMENT_CATEGORIES.filter((category) => category !== "other" && category !== "fees"), "other", "fees"];
     const present = categoryOrder.filter((category) => [...months.values()].some((value) => value.items.has(category)));
     const blocks = new Map<StatementCategory, { top: number; height: number }>();
-    // All rendered month numbers come from monthColumns, which uses this map's keys.
     const monthAt = (number: number) => months.get(number)!;
     const gross = (number: number) => roundedSum([...monthAt(number).items.values()].flat().map((item) => item.amount));
     const refunds = (number: number) => roundedSum(monthAt(number).refunds);
@@ -103,8 +98,6 @@ export function buildCardViews(book: SpreadsheetWorkbook) {
     const suffix = currency === "TRY" ? " TL" : ({ USD: "$", EUR: "€", GBP: "£" } as Record<string, string>)[currency] || ` ${currency}`;
     const amounts = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const input = (r: number, c: number) => cellRef(r, c + 12);
-    // FIXED takes the precision as a number. TEXT's decimal/grouping pattern
-    // is interpreted differently by localized Excel installations.
     const amountExpression = (value: string) => {
       const fixed = `FIXED(${value},2,FALSE)`;
       return `IF(FIXED(1.5,1,TRUE)="1.5",SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(${fixed},".","|"),",","."),"|",","),${fixed})`;
@@ -224,8 +217,6 @@ export function buildCardViews(book: SpreadsheetWorkbook) {
         }
       });
     }
-    // Retain the refund and net calculations without adding visible rows to
-    // the concise reference summary requested by the user.
     for (const [number, c] of monthColumns) {
       put(sheet, row, c + 12, { t: "n", v: refunds(number), z: format });
       put(sheet, row + 1, c + 12, formula(`ROUND(SUM(${input(summary, c)},${input(row, c)}),2)`, roundedSum([gross(number), refunds(number)]), format));

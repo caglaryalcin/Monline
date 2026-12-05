@@ -11,6 +11,5 @@ export const savingsService = {
   remove: (id: string) => api.del(`/api/savings/${id}`),
 };
 
-// Re-read the saved snapshot soon after a background refresh, without extra provider calls.
 export const savingsRatesRefetchInterval = (query: { state: { data?: SavingsRates } }) =>
   query.state.data?.refreshing ? 2000 : 60000;

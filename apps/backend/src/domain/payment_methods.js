@@ -13,7 +13,6 @@ function ensureMain(e) {
   );
   if (e.record.getBool("is_main") || !otherMain) {
     e.record.set("is_main", true);
-    // Runs inside the record transaction; selecting a main method cannot leave two mains.
     e.app.connection
       .prepare("UPDATE payment_methods SET is_main=0 WHERE user=? AND id!=?")
       .run(user, e.record.id);

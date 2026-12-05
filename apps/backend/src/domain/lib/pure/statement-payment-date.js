@@ -1,5 +1,3 @@
-// Statement imports start their upcoming schedule next calendar month,
-// independently of the statement's month/year or the recurring billing cycle.
 function nextStatementPayment(date, today) {
   const day = Number(String(date).slice(8, 10));
   const [year, month] = String(today).slice(0, 10).split("-").map(Number);

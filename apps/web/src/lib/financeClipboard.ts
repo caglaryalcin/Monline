@@ -380,7 +380,6 @@ export function prepareFinancePaste(
   };
 }
 
-// Excel quotes names containing tabs, line breaks or quote characters.
 function parseTsv(text: string) {
   const result: string[][] = [[]];
   let field = "",

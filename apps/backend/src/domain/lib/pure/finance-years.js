@@ -1,7 +1,6 @@
 function rootId(row) {
   return row.origin_row || row.id;
 }
-// Automatic continuation starts with the 2026 ledger; historical years stay saved views.
 const CONTINUATION_START_YEAR = 2026;
 function loanStartingRow(rows, row) {
   if (!row.is_loan) return undefined;
@@ -39,7 +38,6 @@ function rowsForYear(rows, year, data = {}, forNewPayment = false) {
     !row.is_deleted && (Number(row.year || 0) === year ||
       (!Number(row.year || 0) && !forks.has(row.id) && (row.is_auto_carryover || active.has(row.id)))),
   );
-  // Resolve the latest yearly version before deciding whether it continues.
   const continuations = new Map();
   for (const row of rows) {
     const rowYear = Number(row.year || 0), root = rootId(row);
@@ -58,7 +56,6 @@ function rowsForYear(rows, year, data = {}, forNewPayment = false) {
   const cards = new Map(visible.map((row) => [rootId(row), row.id]));
   const all = new Map(rows.map((row) => [row.id, row]));
   const positions = new Map(rows.map((row, index) => [row.id, index]));
-  // A yearly copy occupies its original row's position when saved orders tie.
   const originalPosition = (row) => positions.get(rootId(row)) ?? positions.get(row.id) ?? 0;
   const loanPriority = (row) => Number(Number(loanStartingRow(rows, row)?.year || year) < year);
   return visible.map((row) => ({

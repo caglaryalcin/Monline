@@ -1,7 +1,5 @@
 import type { StatementPdfFragment } from "./statementPdfLayout";
 
-// Verified against the visible letters and glyph codes in Enpara's embedded
-// Arial_BoldMT4 subset. This profile is never applied to arbitrary PDF fonts.
 const ENPARA_GLYPHS: Record<number, string> = {
   0: "ö",
   1: "Ö",
@@ -95,8 +93,6 @@ const clone = (s: State): State => ({
   line: [...s.line],
 });
 
-/** Recover letters before getTextContent's whitespace handling can erase Ş.
- * Amount fonts and their glyphs are never replaced by this letter-only profile. */
 export function recoverStatementGlyphs(
   list: StatementOperatorList,
   ops: StatementTextOperators,

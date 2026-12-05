@@ -8,7 +8,6 @@ export function paymentDateForRecord(paidAt?: string) {
   return Number.isFinite(date.getTime()) ? toDateStr(date) : "";
 }
 
-/** Keep an unchanged timestamp exact; a selected day is local, including DST. */
 export function editedPaymentDate(
   paidDate: string,
   record?: Pick<PaymentRecord, "paid_at" | "auto_paid">,
@@ -25,7 +24,6 @@ export function editedPaymentDate(
     paid_at: !record?.paid_at && paidDate === toDateStr(now)
       ? now.toISOString()
       : midnight.toISOString(),
-    // A manually corrected automatic payment must use the selected date in reports.
     auto_paid: false,
   };
 }

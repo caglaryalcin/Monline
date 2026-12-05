@@ -17,18 +17,15 @@ export const formula = (f: string, value: string | number, z?: string): CellObje
   f,
   ...(z ? { z } : {}),
 });
-// Shift decimal digits as text so binary floating-point noise does not alter a tie.
 function shiftDecimal(value: number, places: number): number {
   const [coefficient, exponent] = value.toExponential().split("e");
   return Number(`${coefficient}e${Number(exponent) + places}`);
 }
 function roundForExcel(value: number, decimals: number): number {
   const shifted = shiftDecimal(value, decimals);
-  // Excel ROUND resolves ties away from zero, including negative values.
   return shiftDecimal(Math.sign(shifted) * Math.round(Math.abs(shifted)), -decimals);
 }
 
-/** Link a reader cell to an editable source and retain its cached display value. */
 export function linkedCell(
   sheetName: string,
   address: string,

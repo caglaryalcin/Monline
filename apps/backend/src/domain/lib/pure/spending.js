@@ -49,8 +49,6 @@ function nextMonth(month) {
   return date.toISOString().slice(0, 7);
 }
 
-// A read-only projection. Source IDs are retained so the client can reconcile
-// existing subscription payments rather than persisting duplicate purchases.
 function spendingData(data, { trackingOnly = false } = {}) {
   const loans = require("./loans.js").loanSummaries(data);
   const hiddenStatements = new Set(
@@ -263,8 +261,6 @@ function spendingData(data, { trackingOnly = false } = {}) {
       ? linksByMonth.get(`${row.id}:${entry.date.slice(0, 7)}`)
       : undefined;
     const statement = link ? statementsById.get(link.statement_id) : undefined;
-    // Keep bills with an unknown amount available to the bills page without
-    // treating them as zero-cost expenses in charts, calendars or statistics.
     (amountPending || billSkipped ? pendingBills : events).push({
       id: `ledger:${entry.id}`,
       name: row.name,
@@ -332,7 +328,6 @@ function spendingData(data, { trackingOnly = false } = {}) {
         )
         .map((event) => event.id),
     );
-    // A hidden PDF must not also hide a verified Excel/manual entry.
     for (const event of events) {
       if (!hiddenEvents.has(event.duplicate_of)) continue;
       delete event.duplicate_of;

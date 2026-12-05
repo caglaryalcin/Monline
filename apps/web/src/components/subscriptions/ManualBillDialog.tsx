@@ -62,7 +62,6 @@ export function ManualBillDialog({
   try {
     parsed = parseClipboardAmount(amount);
   } catch {
-    /* Invalid amounts cannot be submitted. */
   }
   const valid =
     !!name.trim() &&

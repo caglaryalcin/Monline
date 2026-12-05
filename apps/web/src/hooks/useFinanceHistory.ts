@@ -26,8 +26,6 @@ export function useFinanceHistory(owner: string | undefined, onSaved: () => Prom
     const generation = accountGeneration.current;
     try {
       const result = await action();
-      // A delayed response from a previous account must not become undoable
-      // in the account now being viewed, even if the user switched back again.
       if (generation !== accountGeneration.current) return result;
       const history = (result as { history?: FinanceHistory } | null)?.history;
       if (

@@ -1,5 +1,3 @@
-// The same source ID may reach accounting through both selected and excluded
-// lists. Distinct IDs remain distinct, even for two identical bank payments.
 export function statementSourceRows(rows) {
   const seen = new Map();
   return rows.filter((row) => {
@@ -13,9 +11,6 @@ export function statementSourceRows(rows) {
   });
 }
 
-// These are source-ledger totals, not a reconstruction of bank summary buckets.
-// Banks may put refunds in Payments or net them from Purchases. Merchant matching
-// must never decide bank accounting or the amount actually paid to the card.
 export function statementPaymentTotals(rows, summary = {}, bank = "") {
   rows = statementSourceRows(rows);
   let repayments = 0, refunds = 0, repaymentCount = 0;
@@ -38,8 +33,6 @@ export function statementPaymentTotals(rows, summary = {}, bank = "") {
     summaryPayments: payments === null ? null : payments / 100,
     refundCredits: refunds / 100,
     cardPayments: repaymentCount ? repayments / 100 : null,
-    // Compatibility field: gross source credits, never compared with an
-    // ambiguously grouped bank Payments subtotal.
     calculatedPayments: (repayments + refunds) / 100,
     repaymentTotal: repayments / 100,
     cancelledRefunds: 0,

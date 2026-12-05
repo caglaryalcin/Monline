@@ -38,8 +38,6 @@ function validate(input, { legacy = false } = {}) {
   )
     invalid();
   const ids = new Set();
-  // Validate excluded source rows just as strictly as saved expenses. They are
-  // retained only for PDF reconciliation and must never become spending events.
   const transactions = [
     ...input.transactions,
     ...(input.excluded_transactions ?? []),

@@ -106,7 +106,6 @@ function registerSpreadsheetSchedules(app, repository, auth) {
   });
   async function writeNas(owner, bytes) {
     if (nasMode() === "smb") return smb.writeSmb(smbConfig(), owner, bytes);
-    // The mount must already exist: never silently create a missing NAS mount.
     const configured = nasDirectory();
     if (!configured) throw new Error("spreadsheet_schedule_nas_config");
     const root = await fs.realpath(configured);
@@ -167,7 +166,6 @@ function registerSpreadsheetSchedules(app, repository, auth) {
       value.last_error = known.includes(error.message) ? error.message
         : target === "nas" ? "spreadsheet_schedule_nas_failed" : "spreadsheet_schedule_drive_failed";
       if (value.last_error === "spreadsheet_schedule_reconnect") value.enabled = false;
-      // A failed target retries independently; a NAS failure never blocks Drive.
       value.next_run = value.enabled ? new Date(Date.now() + 15 * 60000).toISOString() : null;
       store(key, value);
       throw new BadRequestError(value.last_error);
@@ -282,7 +280,6 @@ function registerSpreadsheetSchedules(app, repository, auth) {
           }
           const next = googleConfig();
           if (previous.client_id !== next.client_id || previous.client_secret !== next.client_secret) {
-            // OAuth grants belong to the configured client; reconnect after changing it.
             const entries = repository.connection.prepare(
               "SELECT key,value FROM monline_meta WHERE key LIKE ?").all(PREFIX + "%:drive");
             for (const entry of entries) {
@@ -387,7 +384,7 @@ function registerSpreadsheetSchedules(app, repository, auth) {
         store(jobKey(entry.owner, "drive"), value);
         result = "connected";
       } finally { active.delete(jobKey(entry.owner, "drive")); }
-    } catch { /* Never expose OAuth codes, tokens or provider responses. */ }
+    } catch { }
     res.clearCookie("monline_drive_oauth", { path: callbackUrl()?.pathname || req.path });
     redirect.hash = "drive=" + result;
     res.redirect(303, redirect.href);
@@ -398,7 +395,6 @@ function registerSpreadsheetSchedules(app, repository, auth) {
     const value = job(user.id, "drive"), key = jobKey(user.id, "drive");
     active.add(key);
     try {
-      // Keep the connection if revocation fails, so the user can retry it.
       if (value.refresh_token) await drive.revoke(unseal(value.refresh_token));
       value.refresh_token = "";
       value.enabled = false;
@@ -427,7 +423,7 @@ function registerSpreadsheetSchedules(app, repository, auth) {
       const value = JSON.parse(entry.value);
       if (!value.enabled || !value.next_run || new Date(value.next_run).getTime() > Date.now()) continue;
       if (active.has(entry.key)) continue;
-      try { await run(owner, checkedTarget(target)); } catch { /* Status is visible in the account UI. */ }
+      try { await run(owner, checkedTarget(target)); } catch { }
     }
   });
 }

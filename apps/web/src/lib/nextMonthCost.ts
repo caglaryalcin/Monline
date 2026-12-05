@@ -5,7 +5,6 @@ import type { Currency, Subscription } from "@/types";
 
 import type { CostHistoryPoint } from "./costHistory";
 
-/** Scheduled renewals in the next calendar month, at current prices and exchange rates. */
 export function nextMonthCost(
   subscriptions: Subscription[],
   currencies: Currency[],
@@ -22,7 +21,6 @@ export function nextMonthCost(
   let cents = 0;
   for (const entry of buildMonthlyBudget(renewing, currencies, [], false, nextMonth)) {
     const next = parseLocalDate(entry.subscription.next_payment);
-    // The calendar also reconstructs history; a forecast starts at the actual next payment.
     if (!next || entry.date < toDateStr(next) || !Number.isFinite(entry.amount) || entry.amount < 0)
       continue;
     cents += Math.round(entry.amount * 100);
@@ -30,7 +28,6 @@ export function nextMonthCost(
   return cents / 100;
 }
 
-/** Every remaining month this year; in December keep next January visible too. */
 export function upcomingMonthCosts(
   subscriptions: Subscription[],
   currencies: Currency[],

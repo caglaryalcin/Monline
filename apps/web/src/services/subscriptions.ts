@@ -14,21 +14,18 @@ export const subscriptionsService = {
       "/api/subscriptions/delete-all",
       { confirmed: true },
     ),
-  /** All subscriptions for a user (active + inactive), with full relations. */
   list: (userId: string) =>
     client.collection("subscriptions").getFullList<Subscription>({
       filter: client.filter("user = {:userId}", { userId }),
       expand: FULL_EXPAND,
     }),
 
-  /** Only active subscriptions - used by dashboard summary. */
   listActive: (userId: string) =>
     client.collection("subscriptions").getFullList<Subscription>({
       filter: client.filter("user = {:userId} && inactive = false", { userId }),
       expand: "currency,cycle",
     }),
 
-  /** Only active subscriptions with full expand - used by statistics. */
   listActiveExpanded: (userId: string) =>
     client.collection("subscriptions").getFullList<Subscription>({
       filter: client.filter("user = {:userId} && inactive = false", { userId }),

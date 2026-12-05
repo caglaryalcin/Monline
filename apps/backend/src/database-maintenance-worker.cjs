@@ -28,7 +28,6 @@ function statistics(database, file) {
 }
 
 function checkIntegrity(database) {
-  // Keep both checks on the same snapshot even if normal requests are writing.
   database.exec("BEGIN");
   try {
     const errors = database.prepare("PRAGMA integrity_check(20)").all();
@@ -57,7 +56,6 @@ async function run() {
       throw new Error("Unsupported maintenance action");
 
     const disk = fs.statfsSync(directory);
-    // VACUUM needs working space; also reserve space for the safety backup.
     if (
       Number(disk.bavail) * Number(disk.bsize) <
       before.logicalBytes * 3 + 16 * 1024 * 1024
@@ -67,7 +65,6 @@ async function run() {
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     safetyBackup = `before-maintenance-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.db`;
     const target = path.join(folder, safetyBackup);
-    // Open privately before SQLite writes any credentials to the backup.
     fs.closeSync(fs.openSync(target, "wx", 0o600));
     try {
       await backup(database, target);
@@ -89,7 +86,6 @@ async function run() {
       checkpointBusy: Number(checkpoint.busy) !== 0,
     };
   } catch (error) {
-    // Return only fixed error codes; SQL, user data and filesystem paths stay private.
     return {
       error:
         error.errcode === 5 || error.errcode === 6

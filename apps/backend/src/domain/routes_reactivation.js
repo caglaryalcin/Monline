@@ -45,7 +45,6 @@ routerAdd("POST", "/api/subscriptions/{id}/reactivate", (e) => {
       tx.save(payment);
     }
     sub.set("__monline_reactivation_dates", true);
-    // Keep historical prices; the confirmed renewal amount is effective at the next occurrence.
     if (sub.getString("record_type") === "credit") sub.set("price", body.price);
     else sub.set("price_changes", [...(sub.get("price_changes") || [])
       .filter((change) => change.effective_date !== body.next_payment),

@@ -14,7 +14,6 @@ export function parseDateInput(value: string) {
   return date ? `${date[3]}-${date[2]}-${date[1]}` : value;
 }
 
-/** Calendar dates keep their stored day; timestamps use the viewer's local day. */
 export function formatDisplayDate(value: string | Date) {
   if (typeof value === "string" && isValidISODate(value)) return displayDateInput(value);
   const date = typeof value === "string" ? new Date(value.replace(" ", "T")) : value;
@@ -24,7 +23,6 @@ export function formatDisplayDate(value: string | Date) {
   }).format(date);
 }
 
-/** Numeric UI timestamps always use day/month/year and a 24-hour clock. */
 export function formatDisplayDateTime(value: string | Date) {
   const date = typeof value === "string" ? new Date(value.replace(" ", "T")) : value;
   if (!Number.isFinite(date.getTime())) return "-";

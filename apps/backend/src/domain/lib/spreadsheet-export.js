@@ -2,8 +2,6 @@ const { loadSpendingData } = require("./spending-data.js");
 const { spendingData } = require("./pure/spending.js");
 const { COLLECTIONS } = require("./pure/finance.js");
 
-// A single read-only account snapshot. Credentials, files and server settings
-// are deliberately outside this financial document's collection allowlist.
 function spreadsheetSnapshot(tx, owner, now = new Date()) {
   const owned = (name) => tx.findRecordsByFilter(name, "user = {:owner}", "", 0, 0, { owner })
     .map((record) => {

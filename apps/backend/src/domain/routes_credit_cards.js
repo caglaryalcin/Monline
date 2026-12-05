@@ -34,7 +34,6 @@ function assign(tx, card, ids, user) {
 for (const hook of [onRecordCreate, onRecordUpdate]) {
   hook(e => {
     const values = validate(Object.fromEntries(["bank", "name", "last_four", "expiry", "statement_day", "statement_weekend_adjust", "network"].map(key => [key, e.record.get(key)])));
-    // A bank edit must not invalidate the bank identity of archived statements.
     const linked = repository.connection.prepare("SELECT bank FROM bank_statements WHERE user=? AND credit_card=?").all(e.record.getString("user"), e.record.id);
     if (linked.some(statement => statement.bank !== values.bank)) throw new BadRequestError("credit_cards_bank_locked");
     for (const [key, value] of Object.entries(values)) e.record.set(key, value);

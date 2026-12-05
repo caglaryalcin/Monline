@@ -91,8 +91,6 @@ async function main() {
   });
   require("./runtime.cjs").configure(app, repository, auth);
   require("./spreadsheet-schedules.cjs").registerSpreadsheetSchedules(app, repository, auth);
-  // Each domain module registers Monline routes, lifecycle rules or scheduled jobs.
-  // The pure money/date helpers remain shared with existing application behavior.
   const domain = path.join(__dirname, "domain");
   for (const entry of fs
     .readdirSync(domain)
@@ -119,8 +117,6 @@ async function main() {
     console.info(
       `[Monline] Corrected ${repairedSchedules} imported subscription schedule(s)`,
     );
-  // Catch up after downtime before serving requests. Each schedule and its
-  // payment records commit together, so restarts are safe to retry.
   require("./domain/lib/subscription-schedule.js").advanceDueSubscriptions(
     repository,
     require("./domain/lib/date-helpers.js").formatLocalDate(new Date()),
@@ -177,7 +173,6 @@ async function main() {
             String(error.message).includes("UNIQUE constraint failed")
           ? 400
           : 500);
-    // Do not send SQL, uploaded statements, credentials or provider responses to logs.
     if (status === 500)
       console.error(
         "[Monline] Request failed:",

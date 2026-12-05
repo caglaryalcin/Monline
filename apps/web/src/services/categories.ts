@@ -8,7 +8,6 @@ export const categoriesService = {
       sort: "name",
     }),
 
-  /** Counts both active and inactive subscriptions without fetching the whole list. */
   subscriptionCount: async (userId: string, categoryId: string) => {
     const result = await client.collection("subscriptions").getList(1, 1, {
       filter: client.filter("user = {:userId} && category = {:categoryId}", {

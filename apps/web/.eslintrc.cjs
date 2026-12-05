@@ -14,17 +14,17 @@ module.exports = {
   overrides: [
     {
       files: ["**/*.test.ts", "**/*.test.tsx"],
-      // Test doubles deliberately supply partial browser and component objects.
-      // Application code and TypeScript checking retain their strict rules.
       rules: { "@typescript-eslint/no-explicit-any": "off" },
+    },
+    {
+      files: ["src/pages/auth/setup.schema.ts"],
+      rules: { "no-control-regex": "off" },
     },
   ],
   rules: {
-    // react-refresh is a HMR concern, not a code-quality rule.
-    // Legitimate patterns (AuthContext, shadcn CVA exports) would all trigger it.
+    "no-empty": ["error", { allowEmptyCatch: true }],
     "react-refresh/only-export-components": "off",
 
-    // TypeScript
     "@typescript-eslint/no-explicit-any": "error",
     "@typescript-eslint/no-unused-vars": [
       "error",
@@ -34,7 +34,6 @@ module.exports = {
     "simple-import-sort/imports": "error",
     "simple-import-sort/exports": "error",
 
-    // General
     "no-console": ["warn", { allow: ["error", "warn"] }],
   },
 };

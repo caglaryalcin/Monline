@@ -3,7 +3,6 @@ const MASK = /[*xX•●·∗#]/;
 const CARD_LABEL = /\b(?:kart(?:i|inizin|iniz|in)?\s*(?:numara(?:si|niz)?|no(?:\.?su)?|bilgi(?:leri)?)|(?:asil|ek|sanal)\s+kart|(?:credit\s+)?card\s*(?:number|no\b|ending)|kreditkarten(?:nummer)?)\b/;
 const EXPIRY = /\b(?:son\s+kullan(?:ma|im)(?:\s+tarihi)?|s\.?k\.?t\.?|valid\s*(?:thru|through|until)|expir(?:y|ation)(?:\s+date)?|expires|gultig\s+bis)\s*[:.\-]?\s*(0?[1-9]|1[0-2])\s*[/.-]\s*(20\d{2}|\d{2})(?!\d|[/.-]\d)/g;
 
-/** Keep only the suffix and an explicitly labelled expiry; never return a full PAN. */
 export function detectStatementCard(lines) {
   const suffixes = new Set(), expiries = new Set();
   const source = (Array.isArray(lines) ? lines : []).filter(line => typeof line?.text === "string").slice(0, 25000);
@@ -12,15 +11,12 @@ export function detectStatementCard(lines) {
     if (line.layout_issue) continue;
     const next = source[index + 1];
     const text = fold(line.text);
-    // A label and its value can be on separate PDF lines, but not separate pages.
     const labelled = CARD_LABEL.test(text);
     const window = text + (next?.page === line.page && !next.layout_issue ? " " + fold(next.text) : "");
     for (const match of window.matchAll(EXPIRY)) {
       const year = match[2].length === 2 ? `20${match[2]}` : match[2];
       expiries.add(`${year}-${match[1].padStart(2, "0")}`);
     }
-    // Masked numbers can be recognized by shape even when their label is absent.
-    // Do not join lines here: doing so can swallow the start of a transaction.
     for (const match of line.text.matchAll(/(?<![\d*xX•●·∗#])(?:\d[ \t\u00a0-]*){0,8}(?:[*xX•●·∗#][ \t\u00a0-]*){4,15}\d(?:[ \t-]?\d){3}(?!\d)/g)) {
       const token = match[0].replace(/[\s-]/g, "");
       if (token.length >= 8 && token.length <= 19 && /^\d{4}$/.test(token.slice(-4)) &&
@@ -32,7 +28,6 @@ export function detectStatementCard(lines) {
       const afterLabel = window.slice(window.search(CARD_LABEL));
       for (const match of afterLabel.matchAll(/(?<!\d)(?:\d[ \t-]?){12,18}\d(?!\d)/g)) {
         const digits = match[0].replace(/\D/g, "");
-        // Unmasked numbers require both an explicit card label and a valid checksum.
         if (digits.length < 13 || digits.length > 19 || !/^[3456]/.test(digits)) continue;
         let sum = 0;
         for (let position = 0; position < digits.length; position++) {

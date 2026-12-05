@@ -4,8 +4,6 @@ const { DatabaseSync, backup } = require("node:sqlite");
 const schema = require("./schema.json");
 const quote = (name) => '"' + name.replace(/"/g, '""') + '"';
 
-// Copy application tables and assets to a separate directory. The source is
-// opened read-only; its database, superusers, sessions and files are never changed.
 async function migrateLegacy(directory, legacyDirectory) {
   const target = path.resolve(directory),
     source = path.resolve(legacyDirectory);
@@ -67,8 +65,6 @@ async function migrateLegacy(directory, legacyDirectory) {
     output.exec(
       "CREATE TABLE monline_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL)",
     );
-    // SMTP settings were stored separately from account records. Preserve them
-    // when readable; encrypted legacy settings require the old encryption key.
     const row = input
       .prepare("SELECT value FROM _params WHERE id='settings'")
       .get();

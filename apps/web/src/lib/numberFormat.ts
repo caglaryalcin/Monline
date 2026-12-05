@@ -12,7 +12,6 @@ export function supportedNumberLocale(value: string) {
   }
 }
 
-/** Number formatting is independent of the interface/translation language. */
 export function resolveNumberLocale(value = preference): string {
   const selected = value && supportedNumberLocale(value);
   if (selected) return selected;
@@ -63,7 +62,6 @@ export function formatNumber(
   return numberFormatter(options, locale).format(value);
 }
 
-/** Accept localized grouped values and either decimal separator without changing stored numbers. */
 export function parseNumberInput(raw: string, locale = resolveNumberLocale()): number {
   const parts = numberFormatter({}, locale).formatToParts(12345.6);
   const decimal = parts.find((part) => part.type === "decimal")?.value || ".";

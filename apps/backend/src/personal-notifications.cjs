@@ -9,7 +9,6 @@ function recordFor(repository, owner) {
     record = new DataRecord(repository.findCollectionByNameOrId("notifications_config"));
     record.set("user", owner);
   }
-  // Freeze the previous default once; subsequent changes belong to this account.
   if (!record.get("delivery_settings")?.reminders_personal) {
     const existing = record.get("reminders");
     record.set("reminders", normalizeReminderSlots(Array.isArray(existing) && existing.length

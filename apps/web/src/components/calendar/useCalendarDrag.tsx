@@ -88,8 +88,6 @@ export function useCalendarDrag(
         value.active || Math.hypot(event.clientX - value.startX, event.clientY - value.startY) >= 5,
     };
     if (previewFrame.current !== null) return;
-    // One hit test per frame. Changing days updates only their outlines, never
-    // the calendar tree or its subscription logos and currency formatting.
     previewFrame.current = window.requestAnimationFrame(() => {
       previewFrame.current = null;
       const latest = current.current;
@@ -155,8 +153,6 @@ export function useCalendarDrag(
           event.stopPropagation();
           suppressUntil.current = Date.now() + 400;
         }
-        // A quick release must use the final pointer position even when the
-        // queued visual frame has not run yet.
         const target = targetAt(event.clientX, event.clientY, value.entry)?.dataset.calendarDate;
         finish();
         const date = target && parseLocalDate(target);

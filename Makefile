@@ -2,7 +2,6 @@ IMAGE    := monline
 VERSION  ?= beta-$(shell git rev-parse --short=12 HEAD)
 REPO     ?=
 
-# ── Multi-arch build (OCI tar, sem push) ─────────────────────────────────────
 .PHONY: build
 build:
 	docker buildx build \
@@ -14,7 +13,6 @@ build:
 		.
 	@echo "Imagem salva em ./$(IMAGE).tar"
 
-# ── Multi-arch push (beta + commit) ────────────────────────────────────────
 .PHONY: push
 push:
 	@test -n "$(REPO)" || (echo "Set REPO to your Monline registry path before publishing." >&2; exit 1)
@@ -26,7 +24,6 @@ push:
 		--push \
 		.
 
-# ── Builds individuais (carregam no daemon local) ────────────────────────────
 .PHONY: build-amd64
 build-amd64:
 	docker buildx build --no-cache --platform linux/amd64 -t $(IMAGE):$(VERSION) -t $(IMAGE):beta --load .
@@ -35,7 +32,6 @@ build-amd64:
 build-arm64:
 	docker buildx build --no-cache --platform linux/arm64 -t $(IMAGE):$(VERSION) -t $(IMAGE):beta --load .
 
-# ── Dev local (sobe com docker compose) ──────────────────────────────────────
 .PHONY: up
 up:
 	docker compose up -d --build

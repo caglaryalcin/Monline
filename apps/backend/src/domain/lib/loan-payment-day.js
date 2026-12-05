@@ -1,6 +1,5 @@
 const { validDate } = require("./pure/backfill-schedule.js");
 
-// A loan has one installment day across its full history. Actual paid dates stay separate.
 function updateLoanPaymentDay(repository, owner, rows, day) {
   const ids = new Set(rows.map((row) => row.id));
   for (const row of rows)
@@ -18,7 +17,6 @@ function updateLoanPaymentDay(repository, owner, rows, day) {
         !["planned", "settled"].includes(entry.getString("status"))) continue;
     const date = previous.slice(0, 7) + "-" + String(Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate())).padStart(2, "0");
     if (date === previous) continue;
-    // Preserve the former paid-date fallback on legacy records without an explicit paid date.
     if (entry.getString("status") === "settled" && !entry.getString("settled_date"))
       entry.set("settled_date", previous);
     entry.set("date", date);

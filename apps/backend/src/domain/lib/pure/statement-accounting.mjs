@@ -1,7 +1,6 @@
 import { statementSourceRows } from "./statement-payments.mjs";
 import { statementRefundSourceSafe } from "./statement-refunds.mjs";
 
-// The review screen and server must share the entire cent-based calculation.
 export function statementUnitemizedFees(rows, summary = {}, excluded = []) {
   if (summary.fees === undefined || !Number.isFinite(summary.fees) || summary.fees < 0) return 0;
   let itemized = 0;
@@ -20,8 +19,6 @@ export function statementUnitemizedFees(rows, summary = {}, excluded = []) {
 const monetary = (value) => typeof value === "number" && Number.isFinite(value) &&
   value >= 0 && value <= 100000000 && Math.abs(value * 100 - Math.round(value * 100)) < 0.00001;
 
-// Refund identity and user selection have no role here. Verify conservation of
-// money from every original posting, independently of bank refund presentation.
 export function inspectStatementAccounting(rows, summary = {}, bank = "", context = {}) {
   rows = statementSourceRows(rows);
   const issues = [];

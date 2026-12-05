@@ -13,8 +13,6 @@ const { BadRequestError, ForbiddenError, HttpError } = require("./errors.cjs");
 const FORMAT = "monline-instance-backup";
 const UPLOAD_LIMIT = 500 * 1024 * 1024;
 const EXPANDED_LIMIT = 2 * 1024 * 1024 * 1024;
-// These collections were introduced in v2. A v1 instance backup legitimately
-// has none of them; existing v2 backups must still contain them.
 const V2_COLLECTIONS = new Set([
   "finance_rows",
   "finance_entries",
@@ -25,7 +23,6 @@ const V2_COLLECTIONS = new Set([
   "merchant_logos",
   "manual_bills",
 ]);
-// Match the additive migrations in Repository. All other columns remain required.
 const MIGRATED_COLUMNS = {
   users: ["disabled", "show_currency_code", "number_locale", "country", "region", "disable_gifs", "loop_gifs"],
   payment_records: [
@@ -71,8 +68,6 @@ function temporaryDirectory(repository) {
 
 function snapshot(repository, destination) {
   fs.mkdirSync(destination, { recursive: true, mode: 0o700 });
-  // Keep the database and file snapshot in the same event-loop turn so uploads,
-  // deletes and background jobs cannot change one without the other.
   const database = path.join(destination, "monline.db");
   repository.connection.exec(`VACUUM INTO '${database.replace(/'/g, "''")}'`);
   fs.chmodSync(database, 0o600);
@@ -212,8 +207,6 @@ function validateDatabase(file, { allowV1Schema = false } = {}) {
     input = new DatabaseSync(file, { readOnly: true });
     if (Object.values(input.prepare("PRAGMA quick_check").get())[0] !== "ok")
       throw new Error("Invalid database");
-    // Early full backups have no appVersion in their manifest. Treat them as
-    // v1 only if no v2 collection exists; never accept a partial v2 schema.
     const tables = new Set(input.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((table) => table.name));
     allowV1Schema = allowV1Schema && ![...V2_COLLECTIONS].some((name) => tables.has(name));
     for (const entry of schema) {
@@ -234,7 +227,6 @@ function validateDatabase(file, { allowV1Schema = false } = {}) {
       );
       if (
         !columns.size &&
-        // Additive collections are absent from backups made before they existed.
         (["budget_matches", "calendar_moves", "sharing_groups", "savings", "credit_cards"].includes(entry.name) ||
           (allowV1Schema && V2_COLLECTIONS.has(entry.name)))
       )
@@ -248,7 +240,6 @@ function validateDatabase(file, { allowV1Schema = false } = {}) {
       )
         throw new Error("Incompatible database");
     }
-    // Validate metadata before touching the running instance.
     input.prepare("SELECT key,value FROM monline_meta").all();
     return input;
   } catch {
@@ -272,8 +263,6 @@ function replaceDatabase(repository, input) {
       .filter((field) => columns.has(field));
     repository.connection.exec(`DELETE FROM ${identifier(entry.name)}`);
     if (!fields.length) continue;
-    // Omit newly added columns so SQLite applies the current schema defaults,
-    // including NOT NULL text/number fields, rather than inserting null.
     const insert = repository.connection.prepare(
       `INSERT INTO ${identifier(entry.name)} (${fields.map(identifier)}) VALUES (${fields.map(() => "?")})`,
     );
@@ -408,8 +397,6 @@ function registerBackupApi(app, repository, auth) {
         try {
           if (!req.file || !work)
             throw new BadRequestError("Select a Monline backup");
-          // Multer always writes this server-selected name in a private temp directory.
-          // Never use a path or original filename supplied by the upload metadata.
           const uploadPath = path.join(work, "upload");
           const header = Buffer.alloc(16);
           const descriptor = fs.openSync(uploadPath, "r");
@@ -455,8 +442,6 @@ function registerBackupApi(app, repository, auth) {
           let installed = false;
           try {
             repository.runInTransaction(() => {
-              // Extraction and compression yield. Never overwrite an account
-              // created by another request while the initial backup was uploading.
               if (setupOnly) requireEmptySetup();
               replaceDatabase(repository, input);
               if (!legacy) {
@@ -474,8 +459,6 @@ function registerBackupApi(app, repository, auth) {
                 fs.rmSync(storage, { recursive: true, force: true });
               if (moved) fs.renameSync(previous, storage);
             } catch (rollbackError) {
-              // Retain the original storage as well as the safety archive if the
-              // filesystem prevents rollback; never delete its only working copy.
               preserveWork = true;
               throw rollbackError;
             }

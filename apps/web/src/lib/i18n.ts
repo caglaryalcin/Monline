@@ -93,8 +93,6 @@ i18n
       uk: { translation: uk },
       cs: { translation: cs },
       da: { translation: da },
-      // Keep Bulgarian core workflows native. The additional v2 finance
-      // sections retain the same English fallback used by other new locales.
       bg: { translation: {
         ...en, ...statementTranslations.en, ...financeTranslations.en,
         ...spendingTranslations.en, ...budgetTranslations.en, ...spreadsheetScheduleTranslations.en, ...bg,

@@ -1,9 +1,3 @@
-/**
- * Authenticated HTTP client built on top of native `fetch`.
- *
- * Automatically injects `Authorization: Bearer <client token>` so callers
- * never have to touch `client.authStore` directly.
- */
 import client from "./client";
 
 type ApiError = { error?: string; message?: string };
@@ -11,11 +5,8 @@ type RequestOptions = RequestInit & { timeoutMs?: number };
 
 function normalizePath(path: string): string {
   if (!path) return path;
-  // Absolute URL (http/https) or protocol-relative URL
   if (/^(https?:)?\/\//i.test(path)) return path;
-  // Already absolute in current origin
   if (path.startsWith("/")) return path;
-  // Prevent accidental relative fetch from nested routes (e.g. /settings/api/...)
   return `/${path}`;
 }
 
@@ -46,8 +37,6 @@ async function performRequest<T = void>(
 
   let res = await doFetch(normalizedPath);
 
-  // Dev fallback: if /api resolves to app-shell HTML, retry against
-  // Monline directly to bypass proxy/base-path mismatch.
   const firstContentType = res.headers.get("content-type") || "";
   const isLocalDevHost =
     typeof window !== "undefined" &&
@@ -61,7 +50,6 @@ async function performRequest<T = void>(
     try {
       res = await doFetch(`http://localhost:8080${normalizedPath}`);
     } catch (_) {
-      // Keep original response if direct retry fails
     }
   }
 
@@ -81,7 +69,6 @@ async function performRequest<T = void>(
     throw new Error(`HTTP ${res.status} (${contentType ?? "unknown"}) ${snippet}`);
   }
 
-  // 204 No Content - nothing to parse
   if (res.status === 204) return undefined as T;
 
   if (!isJsonResponse(contentType)) {
@@ -109,7 +96,6 @@ async function request<T = void>(
     timeoutMs,
   );
   try {
-    // Keep the deadline active while reading the response body as well.
     return await performRequest<T>(path, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timeout);
@@ -129,10 +115,6 @@ export const api = {
   del: <T = void>(path: string, init?: RequestOptions) =>
     request<T>(path, { method: "DELETE", ...init }),
 
-  /**
-   * Multipart/form-data upload - omits `Content-Type` so the browser sets
-   * the boundary automatically.
-   */
   postForm: <T = void>(path: string, body: FormData, init?: RequestOptions): Promise<T> =>
     request<T>(path, { method: "POST", body, ...init }),
 };

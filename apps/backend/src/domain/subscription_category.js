@@ -8,7 +8,6 @@ const {
 } = require("./lib/subscription-category.js");
 
 onRecordCreate((event) => {
-  // Restore historical backups faithfully, including older uncategorized records.
   if (event.record.get("__monline_restore") !== true)
     requireSubscriptionCategory(event.app, event.record);
   event.next();
@@ -20,7 +19,6 @@ onRecordUpdateRequest((event) => {
 }, "subscriptions");
 
 onRecordUpdate((event) => {
-  // Background payment/schedule updates must continue for legacy records.
   if (
     event.record.get("__monline_restore") !== true &&
     event.record.original().getString("category") &&

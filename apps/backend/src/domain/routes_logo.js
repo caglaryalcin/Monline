@@ -1,8 +1,5 @@
 const { files, httpClient, routerAdd } = require("../runtime.cjs");
 const domainPath = __dirname;
-// ================================================================
-// ROUTE: Logo Search
-// ================================================================
 routerAdd("GET", "/api/logo_search", async (e) => {
   const logoUtils = require(domainPath + "/lib/pure/logo-utils.js");
   const { getQueryParam } = require(domainPath + "/lib/pure/request-query.js");

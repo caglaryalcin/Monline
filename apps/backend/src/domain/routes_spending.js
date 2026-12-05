@@ -21,7 +21,6 @@ routerAdd("PUT", "/api/loans/{id}/payment-day", (e) => {
     const row = rows.find((record) => record.id === e.request.pathValue("id"));
     if (!row || !isLoanRow(row.publicExport())) throw new NotFoundError();
     const key = loanKey(row.getString("name"));
-    // Use the same grouping as the loan card and its existing principal editor.
     return updateLoanPaymentDay(tx, e.auth.id, rows.filter((record) =>
       isLoanRow(record.publicExport()) && loanKey(record.getString("name")) === key), day);
   });

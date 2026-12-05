@@ -52,8 +52,6 @@ function repairImportedSchedules(repository, today) {
         bySubscription.get(subscription.id) || [],
         subscription,
       );
-      // The old importer copied the historical charge into next_payment. Do
-      // not rewrite a valid future date or an unpaid date after the last charge.
       if (!latest || !next || next > today || next > latest) continue;
       subscription.set("next_payment", nextStatementPayment(latest, today));
       repository.save(subscription);

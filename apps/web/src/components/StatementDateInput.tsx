@@ -14,7 +14,6 @@ interface Props {
   title?: string;
 }
 
-/** Statement dates always use day/month/year, independent of the browser locale. */
 export function StatementDateInput({ value, onChange, disabled, className, ...props }: Props) {
   const { t, i18n } = useTranslation();
   const hintId = useId();

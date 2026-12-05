@@ -1,8 +1,4 @@
-/** Keep custom number formats out of Excel's reserved built-in ID range. */
 export function normalizeSpreadsheetNumberFormats(styles: string) {
-  // SheetJS can allocate custom formats in the reserved built-in range
-  // (60–163). Excel tolerates this, but other importers can interpret those
-  // IDs as built-ins instead of the supplied currency/month format.
   const customFormats = new Map<number, number>();
   let nextFormat = 164;
   styles = styles.replace(

@@ -2,8 +2,6 @@ const { rowForYear } = require("./finance-years.js");
 const { statementPaymentTotals, statementSourceRows } = require("./statement-payments.mjs");
 const { inspectStatementAccounting } = require("./statement-accounting.mjs");
 
-// Keep the selected ledger cell fixed. PDF payment dates describe the source;
-// they must never silently switch the comparison to a different ledger month.
 function compareCardPayment(data, rowId, statement, ledgerMonth, allowMonthBoundary = false) {
   const statementMonth = statement.period;
   const sourceRows = statementSourceRows([...(statement.transactions || []), ...(statement.excluded_transactions || [])]);

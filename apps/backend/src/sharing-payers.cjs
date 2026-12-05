@@ -25,7 +25,6 @@ function payerOptions(repository, subscription, viewerId) {
     for (const person of confirmedPeople) addPerson(person);
   const participants = subscriptionRecipients(repository, subscription);
   participants.add(ownerId);
-  // Shared editors see consenting participants, without unrelated contact details.
   for (const person of confirmedPeople)
     if (participants.has(person.getString("account"))) addPerson(person);
   const current = confirmedPeople.find(
@@ -42,7 +41,6 @@ function applyPayer(repository, subscription, value, viewerId) {
     subscription.set("payer", "");
     return;
   }
-  // Keep a historical payer on unrelated edits, even after its account is unlinked.
   if (value === subscription.original().getString("payer")) {
     subscription.set("payer", value);
     return;

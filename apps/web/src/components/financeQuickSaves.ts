@@ -11,7 +11,6 @@ interface QuickSaveContext {
   run: (action: () => Promise<unknown>, close?: boolean) => Promise<boolean>;
 }
 
-/** Keep quick edits in their original budget month and close them only after a successful save. */
 export function createFinanceQuickSavers(
   grid: QuickGridState,
   { year, today, run }: QuickSaveContext,
