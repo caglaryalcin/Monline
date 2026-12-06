@@ -360,7 +360,11 @@ export function DataTransferPage() {
               role="status"
               className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm"
             >
-              {t("transfer_import_result", { imported: result.imported, skipped: result.skipped })}
+              {t("transfer_import_result", {
+                imported: result.imported,
+                updated: result.updated ?? 0,
+                skipped: result.skipped,
+              })}
             </div>
           )}
         </CardContent>

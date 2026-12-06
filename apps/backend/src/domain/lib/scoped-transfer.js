@@ -80,8 +80,13 @@ function importScope(app, userId, scope, input) {
       for (const payment of backup.data.payment_records || []) {
         let linked;
         const sourceId = payment.subscription_id;
-        const targetId = backup.accountId === userId ? sourceId : sourceId ? security.sha256(userId + ":subscriptions:" + sourceId).slice(0, 15) : "";
-        try { linked = tx.findRecordById("subscriptions", targetId); } catch (_) {}
+        if (sourceId) {
+          const mappedId = security.sha256(userId + ":subscriptions:" + sourceId).slice(0, 15);
+          for (const id of backup.accountId === userId ? [sourceId] : [sourceId, mappedId]) {
+            try { linked = tx.findRecordById("subscriptions", id); } catch (_) {}
+            if (linked?.getString("user") === userId) break;
+          }
+        }
         if (linked?.getString("user") !== userId) payment.subscription_id = "";
         if (!payment.subscription_id && (!payment.name || !payment.currency)) throw new Error("transfer_invalid_backup");
       }
@@ -94,7 +99,7 @@ function importScope(app, userId, scope, input) {
       }
     return account.importAccount(tx, userId, backup, false, {
       recoverHistory: false,
-      overwriteSubscriptions: scope === "subscriptions",
+      scope,
     });
   });
 }

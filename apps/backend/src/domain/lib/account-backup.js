@@ -242,6 +242,11 @@ const CALENDAR_PROJECTION_FIELDS = new Set([
   "calendar_projection_hidden",
   "calendar_projection_from",
 ]);
+const DEFERRED_RELATIONS = {
+  subscriptions: { replacement_subscription: "subscriptions" },
+  finance_rows: { origin_row: "finance_rows", payment_card: "finance_rows" },
+  payment_methods: { finance_card: "finance_rows" },
+};
 const RELATIONS = {
   credit_card: "credit_cards",
   statement_id: "bank_statements",
@@ -278,14 +283,14 @@ function values(record, fields) {
 function fileKey(collection, id, field) {
   return JSON.stringify([collection, id, field]);
 }
-function hasSubscriptionLogo(app, record, bytes) {
-  const name = record.getString("logo");
+function hasSameFile(app, record, collection, field, bytes) {
+  const name = record.getString(field);
   if (!name || name !== path.win32.basename(name) || name === "." || name === ".." || name.includes("\0")) {
     return false;
   }
   try {
     return fs.readFileSync(
-      path.join(app.dataDir(), "storage", "subscriptions", record.id, name),
+      path.join(app.dataDir(), "storage", collection, record.id, name),
     ).equals(bytes);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
@@ -398,8 +403,11 @@ function validateBackup(backup) {
         throw new Error("transfer_invalid_backup");
       ids.add(row.id);
       if (name === "credit_cards") {
-        try { Object.assign(row, require("./pure/credit-cards.js").validate(row)); }
-        catch { throw new Error("transfer_invalid_backup"); }
+        try {
+          const card = require("./pure/credit-cards.js").validate(row);
+          for (const field of Object.keys(row))
+            if (Object.hasOwn(card, field)) row[field] = card[field];
+        } catch { throw new Error("transfer_invalid_backup"); }
       }
       if (name === "subscriptions") {
         try {
@@ -415,7 +423,8 @@ function validateBackup(backup) {
       }
       if (name === "savings") {
         try {
-          row.banknotes = require("./pure/savings.js").validate(row).banknotes;
+          const savings = require("./pure/savings.js").validate(row);
+          if (Object.hasOwn(row, "banknotes")) row.banknotes = savings.banknotes;
         } catch {
           throw new Error("transfer_invalid_backup");
         }
@@ -434,9 +443,7 @@ function validateBackup(backup) {
           throw new Error("transfer_invalid_backup");
         }
       }
-      if (name === "finance_rows" && row.salary_basis === undefined) row.salary_basis = "";
-      if (name === "finance_rows" && row.salary_basis_months === undefined) row.salary_basis_months = null;
-      if (name === "finance_rows" && row.kind === "expense")
+      if (name === "finance_rows" && row.kind === "expense" && Object.hasOwn(row, "expense_type"))
         row.expense_type = require("./pure/finance.js").normalizeExpenseType(
           row.expense_type,
         );
@@ -455,10 +462,9 @@ function validateBackup(backup) {
         throw new Error("transfer_invalid_backup");
       if (name === "bank_statements") {
         try {
-          Object.assign(
-            row,
-            require("./bank-statements.js").validate(row, { legacy: true }),
-          );
+          const statement = require("./bank-statements.js").validate(row, { legacy: true });
+          for (const field of Object.keys(row))
+            if (Object.hasOwn(statement, field)) row[field] = statement[field];
         } catch (_) {
           throw new Error("transfer_invalid_backup");
         }
@@ -520,13 +526,13 @@ function importAccount(
   userId,
   backup,
   restoreSettings,
-  { recoverHistory = true, overwriteSubscriptions = false } = {},
+  { recoverHistory = true, scope = "account" } = {},
 ) {
   const files = validateBackup(backup);
   const result = {
     imported: 0,
     skipped: 0,
-    ...(overwriteSubscriptions ? { updated: 0 } : {}),
+    updated: 0,
     collections: {},
   };
   app.runInTransaction((tx) => {
@@ -571,7 +577,6 @@ function importAccount(
     rateFactor = positive(rateFactor);
     const maps = Object.create(null);
     const records = Object.create(null);
-    const created = Object.create(null);
     const lookup = (name, id) => {
       try {
         return tx.findRecordById(name, id);
@@ -581,6 +586,9 @@ function importAccount(
     };
     const sameOwner = (name, record) =>
       record && record.getString(ownerField(name)) === userId;
+    const importedId = (name, id) => backup.accountId === userId
+      ? id
+      : security.sha256(userId + ":" + name + ":" + id).slice(0, 15);
     maps.cycles = Object.create(null);
     for (const cycle of backup.cycles) {
       if (
@@ -605,11 +613,20 @@ function importAccount(
     for (const name of Object.keys(FIELDS)) {
       maps[name] = Object.create(null);
       records[name] = Object.create(null);
-      created[name] = Object.create(null);
+      const rows = backup.data[name];
+      if (!rows.length) continue;
       const existing = own(tx, name, userId);
-      for (const row of backup.data[name]) {
-        let record = lookup(name, row.id);
-        if (!sameOwner(name, record)) record = null;
+      const existingById = new Map(existing.map((record) => [record.id, record]));
+      const exact = new Map(rows.map((row) => [
+        row.id,
+        existingById.get(row.id) || existingById.get(importedId(name, row.id)),
+      ]));
+      // Reserve identity matches before using shared fields to find other records.
+      const claimed = new Set([...exact.values()].filter(Boolean).map((record) => record.id));
+      const assigned = new Set();
+      const findAvailable = (matches) => existing.find((entry) => !claimed.has(entry.id) && matches(entry));
+      for (const row of rows) {
+        let record = exact.get(row.id);
         if (
           !record &&
           ["categories", "household", "payment_methods", "currencies"].includes(
@@ -617,39 +634,42 @@ function importAccount(
           )
         ) {
           const field = name === "currencies" ? "code" : "name";
-          record = existing.find(
+          record = findAvailable(
             (entry) =>
               entry.getString(field).toLowerCase() ===
               String(row[field]).toLowerCase(),
           );
         }
-        if (
-          !record &&
-          ["notifications_config", "fixer_settings"].includes(name)
-        )
-          record = existing[0];
+        if (!record && name === "notifications_config")
+          record = findAvailable(() => true);
         if (!record && name === "payment_records" && row.subscription_id)
-          record = matchingPayment(row);
+          record = matchingPayment(row, claimed);
+        if (!record && name === "notification_log" && row.subscription_id) {
+          const subscription = subscriptionId(row.subscription_id);
+          record = findAvailable((entry) => entry.getString("subscription_id") === subscription &&
+            entry.getString("sent_date") === row.sent_date &&
+            entry.getString("reminder_key") === (row.reminder_key || ""));
+        }
         if (!record && name === "yearly_costs")
-          record = existing.find(
+          record = findAvailable(
             (entry) =>
               entry.get("year") === row.year &&
               entry.get("month") === row.month,
           );
         if (!record && name === "salary_history")
-          record = existing.find(
+          record = findAvailable(
             (entry) => entry.getString("effective_date") === row.effective_date,
           );
         if (!record && name === "finance_benchmarks")
-          record = existing.find(
+          record = findAvailable(
             (entry) => entry.getString("month") === row.month,
           );
         if (!record && name === "bank_statements")
-          record = existing.find(
+          record = findAvailable(
             (entry) => entry.getString("file_hash") === row.file_hash,
           );
         if (!record && name === "merchant_logos")
-          record = existing.find(
+          record = findAvailable(
             (entry) =>
               entry.getString("merchant_key") ===
                 require("./pure/merchant-logos.js").key(row.merchant_name) &&
@@ -658,17 +678,29 @@ function importAccount(
               entry.getString("start_month") === (row.start_month || "") &&
               entry.getString("scope") === (row.scope || ""),
           );
-        const targetId = record
-          ? record.id
-          : backup.accountId === userId
-            ? row.id
-            : security.sha256(userId + ":" + name + ":" + row.id).slice(0, 15);
-        if (!record) {
-          record = lookup(name, targetId);
-          if (record && !sameOwner(name, record))
-            throw new Error("transfer_invalid_backup");
+        if (!record && name === "finance_statement_links")
+          record = findAvailable((entry) =>
+            entry.getString("statement_id") === maps.bank_statements[row.statement_id] ||
+            (entry.getString("row_id") === maps.finance_rows[row.row_id] && entry.getString("month") === row.month),
+          );
+        if (!record && name === "budget_matches" && row.relation === "same")
+          record = findAvailable((entry) => entry.getString("relation") === "same" && (
+            (entry.getString("target_type") === row.target_type &&
+              entry.getString("target_id") === maps[row.target_type]?.[row.target_id]) ||
+            (entry.getString("statement_id") === maps.bank_statements[row.statement_id] &&
+              entry.getString("transaction_id") === row.transaction_id)
+          ));
+        if (!record && name === "calendar_moves") {
+          const sourceId = calendarMoveSourceId(row);
+          record = findAvailable((entry) => entry.getString("source") === row.source &&
+            entry.getString("source_id") === sourceId);
         }
-        maps[name][row.id] = record ? record.id : targetId;
+        const targetId = record?.id ?? importedId(name, row.id);
+        if (assigned.has(targetId) || (!record && lookup(name, targetId)))
+          throw new Error("transfer_invalid_backup");
+        assigned.add(targetId);
+        claimed.add(targetId);
+        maps[name][row.id] = targetId;
         records[name][row.id] = record;
       }
     }
@@ -681,14 +713,20 @@ function importAccount(
     function subscriptionId(value) {
       if (typeof value !== "string" || !/^[a-z0-9]{15}$/.test(value))
         throw new Error("transfer_invalid_backup");
-      return (
-        maps.subscriptions[value] ||
-        (backup.accountId === userId
-          ? value
-          : security.sha256(userId + ":subscriptions:" + value).slice(0, 15))
-      );
+      const mapped = maps.subscriptions[value];
+      if (mapped) return mapped;
+      return sameOwner("subscriptions", lookup("subscriptions", value))
+        ? value
+        : importedId("subscriptions", value);
     }
-    function matchingPayment(row) {
+    function calendarMoveSourceId(row) {
+      const ref = require("./calendar-placement.js").sourceReference(row.source, row.source_id);
+      const { validDate } = require("./pure/backfill-schedule.js");
+      if (!ref || !validDate(row.date) || !validDate(row.source_date))
+        throw new Error("transfer_invalid_backup");
+      return `${ref.prefix}:${relation(ref.collection, ref.recordId)}${ref.suffix}`;
+    }
+    function matchingPayment(row, claimed) {
       const day = String(row.due_date || "").slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
       return (
@@ -696,7 +734,7 @@ function importAccount(
           "payment_records",
           "user = {:owner} && subscription_id = {:subscription} && due_date >= {:day} && due_date < {:until}",
           "-paid_at,id",
-          1,
+          0,
           0,
           {
             owner: userId,
@@ -704,46 +742,35 @@ function importAccount(
             day,
             until: day + "~",
           },
-        )[0] || null
+        ).find((entry) => !claimed.has(entry.id)) || null
       );
     }
-    function setFields(record, row, name, fields, overwritingSubscription = false) {
+    function setFields(record, row, name, fields, existing) {
       for (const field of fields) {
+        // Scoped exports reset these fields or leave their linked collection out.
         if (
           field === "id" ||
-          field === "replacement_subscription" ||
-          field === "payment_card" ||
-          field === "origin_row" ||
-          field === "finance_card" ||
-          (overwritingSubscription && CALENDAR_PROJECTION_FIELDS.has(field)) ||
+          (existing && scope !== "account" && name === "subscriptions" && CALENDAR_PROJECTION_FIELDS.has(field)) ||
+          (existing && scope === "installments" && name === "bank_statements" && field === "credit_card") ||
           !Object.prototype.hasOwnProperty.call(row, field)
         )
           continue;
-        if (FILE_FIELDS[name]?.includes(field)) {
+        const deferred = DEFERRED_RELATIONS[name]?.[field];
+        if (deferred) {
+          if (existing && record.getString(field) !== relation(deferred, row[field]))
+            record.set(field, "");
+        } else if (FILE_FIELDS[name]?.includes(field)) {
           const file = files[fileKey(name, row.id, field)];
-          if (file && (!overwritingSubscription || !hasSubscriptionLogo(tx, record, file.bytes))) {
-            const fileName = overwritingSubscription
-              ? file.name.replace(/^(?:[a-f0-9]{16}_)+/i, "") || "logo"
+          if (file && (!existing || !hasSameFile(tx, record, name, field, file.bytes))) {
+            const fileName = existing
+              ? file.name.replace(/^(?:[a-f0-9]{16}_)+/i, "") || field
               : file.name;
             record.set(field, fileHelpers.fileFromBytes(file.bytes, fileName));
-          } else if (!file && overwritingSubscription) {
+          } else if (!file && existing) {
             record.set(field, "");
           }
         } else if (name === "calendar_moves" && field === "source_id") {
-          const ref = require("./calendar-placement.js").sourceReference(
-            row.source,
-            row.source_id,
-          );
-          if (
-            !ref ||
-            !require("./pure/backfill-schedule.js").validDate(row.date) ||
-            !require("./pure/backfill-schedule.js").validDate(row.source_date)
-          )
-            throw new Error("transfer_invalid_backup");
-          record.set(
-            field,
-            `${ref.prefix}:${relation(ref.collection, ref.recordId)}${ref.suffix}`,
-          );
+          record.set(field, calendarMoveSourceId(row));
         } else if (name === "budget_matches" && field === "target_id") {
           if (
             !Object.hasOwn(
@@ -768,12 +795,7 @@ function importAccount(
           record.set(
             field,
             row[field]
-              ? maps.payment_records[row[field]] ||
-                  (backup.accountId === userId
-                    ? row[field]
-                    : security
-                        .sha256(userId + ":payment_records:" + row[field])
-                        .slice(0, 15))
+              ? maps.payment_records[row[field]] || importedId("payment_records", row[field])
               : "",
           );
         else if (name === "manual_bills" && field === "currency")
@@ -786,49 +808,15 @@ function importAccount(
       }
     }
     for (const name of Object.keys(FIELDS)) {
-      const overwrite = overwriteSubscriptions && name === "subscriptions";
       const summary = {
         imported: 0,
         skipped: 0,
-        ...(overwrite ? { updated: 0 } : {}),
+        updated: 0,
       };
       result.collections[name] = summary;
       for (const row of backup.data[name]) {
         let record = records[name][row.id];
-        const settings = ["notifications_config", "fixer_settings"].includes(
-          name,
-        );
-        if (
-          (record && !overwrite && !(settings && restoreSettings)) ||
-          (settings && !restoreSettings)
-        ) {
-          summary.skipped++;
-          result.skipped++;
-          continue;
-        }
-        if (!record && name === "payment_records" && row.subscription_id) {
-          const duplicate = matchingPayment(row);
-          if (duplicate) {
-            summary.skipped++;
-            result.skipped++;
-            continue;
-          }
-        }
-        if (
-          !record &&
-          name === "bank_statements" &&
-          tx.findRecordsByFilter(
-            name,
-            "user = {:owner} && file_hash = {:hash}",
-            "",
-            1,
-            0,
-            {
-              owner: userId,
-              hash: row.file_hash,
-            },
-          ).length
-        ) {
+        if (name === "notifications_config" && !restoreSettings) {
           summary.skipped++;
           result.skipped++;
           continue;
@@ -839,20 +827,18 @@ function importAccount(
           record.id = maps[name][row.id];
         }
         record.set(ownerField(name), userId);
-        const overwritingSubscription = overwrite && !isNew;
-        setFields(record, row, name, FIELDS[name], overwritingSubscription);
-        if (name === "currencies" && !restoringBase)
+        if (!isNew && name === "savings" && !Object.hasOwn(row, "banknotes") &&
+            (record.getString("asset") !== row.asset || record.getFloat("quantity") !== row.quantity))
+          record.set("banknotes", null);
+        setFields(record, row, name, FIELDS[name], !isNew);
+        if (name === "currencies" && !restoringBase && Object.hasOwn(row, "rate"))
           record.set("rate", positive(positive(row.rate) * rateFactor));
-        if (
-          ["currencies", "payment_methods", "household"].includes(name) &&
-          !restoreSettings &&
-          own(tx, name, userId).some((entry) => entry.getBool("is_main"))
-        )
-          record.set("is_main", false);
-        if (["subscriptions", "finance_rows"].includes(name))
+        if (!restoreSettings && ["currencies", "payment_methods", "household"].includes(name)) {
+          const main = own(tx, name, userId).find((entry) => entry.getBool("is_main"));
+          if (main) record.set("is_main", main.id === record.id);
+        }
+        if (["subscriptions", "finance_rows", "finance_entries"].includes(name))
           record.set("__monline_restore", true);
-        if (name === "fixer_settings" && !record.getString("api_key"))
-          record.set("enabled", false);
         tx.save(record);
         if (
           ["subscription_history", "bank_statements"].includes(name) &&
@@ -875,8 +861,7 @@ function importAccount(
             .execute();
         }
         records[name][row.id] = record;
-        if (isNew) created[name][row.id] = true;
-        if (overwritingSubscription) {
+        if (!isNew) {
           summary.updated++;
           result.updated++;
         } else {
@@ -885,31 +870,18 @@ function importAccount(
         }
       }
     }
-    for (const row of backup.data.subscriptions) {
-      if (created.subscriptions[row.id]) {
-        if (!row.replacement_subscription) continue;
-      } else if (!overwriteSubscriptions || !Object.hasOwn(row, "replacement_subscription")) {
-        continue;
+    for (const [name, fields] of Object.entries(DEFERRED_RELATIONS)) {
+      for (const [field, collection] of Object.entries(fields)) {
+        for (const row of backup.data[name]) {
+          if (!row[field]) continue;
+          const record = records[name][row.id];
+          const linked = relation(collection, row[field]);
+          if (record.getString(field) === linked) continue;
+          record.set(field, linked);
+          tx.save(record);
+        }
       }
-      const record = records.subscriptions[row.id];
-      const replacement = relation("subscriptions", row.replacement_subscription);
-      if (record.getString("replacement_subscription") === replacement) continue;
-      record.set("replacement_subscription", replacement);
-      record.set("__monline_restore", true);
-      tx.save(record);
     }
-    for (const [name, field] of [
-      ["finance_rows", "origin_row"],
-      ["finance_rows", "payment_card"],
-      ["payment_methods", "finance_card"],
-    ])
-      for (const row of backup.data[name]) {
-        if (!created[name][row.id] || !row[field]) continue;
-        const record = records[name][row.id];
-        record.set(field, relation("finance_rows", row[field]));
-        if (name === "finance_rows") record.set("__monline_restore", true);
-        tx.save(record);
-      }
     tx.repairStatementImportMarkers();
     tx.repairMainPaymentMethods();
     tx.repairMainHousehold();
@@ -923,13 +895,14 @@ function importAccount(
         },
         "users",
         PROFILE,
+        true,
       );
       account.set("__monline_restore", true);
       tx.save(account);
       const mainId = account.getString("main_currency");
       if (restoringBase) {
         const restoredRates = new Map(
-          backup.data.currencies.map((row) => [
+          backup.data.currencies.filter((row) => Object.hasOwn(row, "rate")).map((row) => [
             maps.currencies[row.id],
             positive(row.rate),
           ]),
