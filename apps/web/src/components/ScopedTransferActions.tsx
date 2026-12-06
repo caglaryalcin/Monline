@@ -131,9 +131,10 @@ export function ScopedTransferActions({
                     await queryClient.invalidateQueries();
                     setSelected(null);
                     toast.success(
-                      t("transfer_scope_result", {
+                      t(scope === "subscriptions" ? "subscriptions_transfer_result" : "transfer_scope_result", {
                         imported: result.imported,
                         skipped: result.skipped,
+                        updated: result.updated ?? 0,
                       }),
                     );
                   });

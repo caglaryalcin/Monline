@@ -27,6 +27,7 @@ import type {
 } from "@/components/subscriptions/subscriptionsPage.types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
@@ -409,14 +410,15 @@ export function SubscriptionCard({
   const currentPrice = subscriptionAmount(sub);
   const nextPriceChange = sub.price_changes?.filter((change) => change.effective_date > localToday())
     .sort((a, b) => a.effective_date.localeCompare(b.effective_date))[0];
-  const scheduledPriceDetails = nextPriceChange ? (
-    <p className="mt-1 text-xs text-muted-foreground">
-      {t("price_changes_upcoming", {
-        amount: formatPrice(nextPriceChange.price, currency?.symbol || "", { currencyCode: currency?.code, showCurrencyCode }),
+  const scheduledPriceDetails = nextPriceChange
+    ? t("price_changes_upcoming", {
+        amount: formatPrice(nextPriceChange.price, currency?.symbol || "", {
+          currencyCode: currency?.code,
+          showCurrencyCode,
+        }),
         date: formatDate(nextPriceChange.effective_date),
-      })}
-    </p>
-  ) : null;
+      })
+    : null;
   const rawPrice = normalizePeriod
     ? toMonthly(currentPrice, cycleName, sub.frequency || 1) * (priceDisplay === "yearly" ? 12 : 1)
     : currentPrice;
@@ -428,6 +430,10 @@ export function SubscriptionCard({
   const price = shouldConvert ? toMainCurrency(rawPrice, currency) : rawPrice;
   const displayCurrency = shouldConvert ? mainCurrency : currency;
   const symbol = displayCurrency?.symbol ?? "$";
+  const formattedPrice = `${credit ? "+" : ""}${formatPrice(price, symbol, {
+    currencyCode: displayCurrency?.code,
+    showCurrencyCode,
+  })}`;
   const showOriginalPrice =
     shouldConvert ||
     (normalizePeriod &&
@@ -525,17 +531,15 @@ export function SubscriptionCard({
                     : credit && "text-green-600 dark:text-green-400",
                 )}
               >
-                {credit ? "+" : ""}
-                {formatPrice(price, symbol, {
-                  currencyCode: displayCurrency?.code,
-                  showCurrencyCode,
-                })}
+                {formattedPrice}
               </p>
               <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                 {displayPeriod}
               </p>
               {originalPriceDetails}
-              {scheduledPriceDetails}
+              {scheduledPriceDetails && (
+                <p className="mt-1 text-xs text-muted-foreground">{scheduledPriceDetails}</p>
+              )}
               {isTrialDate(sub) && <Badge variant="secondary" className="mt-1 text-[10px]">{t("trial_period")}</Badge>}
             </div>
             {statusToggle && <div className="shrink-0 pt-0.5">{statusToggle}</div>}
@@ -599,7 +603,7 @@ export function SubscriptionCard({
         sub.inactive && "bg-muted/40 text-muted-foreground",
       )}
     >
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2">
+      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="h-10 w-10 shrink-0 rounded-xl overflow-hidden bg-background shadow-sm border flex items-center justify-center text-xl font-bold">
             <SubscriptionLogo
@@ -655,11 +659,29 @@ export function SubscriptionCard({
                     : "text-foreground",
               )}
             >
-              {credit ? "+" : ""}
-              {formatPrice(price, symbol, {
-                currencyCode: displayCurrency?.code,
-                showCurrencyCode,
-              })}
+              {scheduledPriceDetails ? (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="ml-auto block rounded-sm underline decoration-primary decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      title={t("price_changes_title")}
+                      aria-label={`${formattedPrice} · ${t("price_changes_title")}`}
+                    >
+                      {formattedPrice}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="end"
+                    aria-label={t("price_changes_title")}
+                    className="max-w-60 px-3 py-2 text-sm [overflow-wrap:anywhere]"
+                  >
+                    {scheduledPriceDetails}
+                  </PopoverContent>
+                </Popover>
+              ) : (
+                formattedPrice
+              )}
             </p>
             <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider whitespace-nowrap">
               {displayPeriod}
@@ -667,11 +689,6 @@ export function SubscriptionCard({
           </div>
           {statusToggle && <div className="shrink-0 pt-0.5">{statusToggle}</div>}
         </div>
-        {scheduledPriceDetails && (
-          <div className="col-span-2 min-w-0 [overflow-wrap:anywhere]">
-            {scheduledPriceDetails}
-          </div>
-        )}
       </div>
 
       <div className="space-y-3">

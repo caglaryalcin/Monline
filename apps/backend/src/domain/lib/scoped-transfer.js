@@ -92,7 +92,10 @@ function importScope(app, userId, scope, input) {
         sub.calendar_projection_hidden = false;
         sub.calendar_projection_from = "";
       }
-    return account.importAccount(tx, userId, backup, false, { recoverHistory: false });
+    return account.importAccount(tx, userId, backup, false, {
+      recoverHistory: false,
+      overwriteSubscriptions: scope === "subscriptions",
+    });
   });
 }
 module.exports = { exportScope, importScope };

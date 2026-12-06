@@ -1,3 +1,5 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { Record, security, files: fileHelpers } = require("../../runtime.cjs");
 const PROFILE = [
   "name",
@@ -235,6 +237,11 @@ const FILE_FIELDS = {
   payment_methods: ["icon"],
   payment_records: ["proof", "logo"],
 };
+const CALENDAR_PROJECTION_FIELDS = new Set([
+  "calendar_history_recovery_passes",
+  "calendar_projection_hidden",
+  "calendar_projection_from",
+]);
 const RELATIONS = {
   credit_card: "credit_cards",
   statement_id: "bank_statements",
@@ -270,6 +277,20 @@ function values(record, fields) {
 }
 function fileKey(collection, id, field) {
   return JSON.stringify([collection, id, field]);
+}
+function hasSubscriptionLogo(app, record, bytes) {
+  const name = record.getString("logo");
+  if (!name || name !== path.win32.basename(name) || name === "." || name === ".." || name.includes("\0")) {
+    return false;
+  }
+  try {
+    return fs.readFileSync(
+      path.join(app.dataDir(), "storage", "subscriptions", record.id, name),
+    ).equals(bytes);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return false;
+  }
 }
 function exportAccount(app, userId) {
   let backup;
@@ -382,15 +403,12 @@ function validateBackup(backup) {
       }
       if (name === "subscriptions") {
         try {
-          row.billing_pauses = require("./pure/subscription-pauses.mjs").validateBillingPauses(row.billing_pauses);
-          row.price_changes =
-            require("./pure/subscription-prices.mjs").validatePriceChanges(
-              row.price_changes,
-            );
-          row.notification_reminders =
-            require("./pure/subscription-reminders.js").validateSubscriptionReminders(
-              row.notification_reminders,
-            );
+          if (Object.hasOwn(row, "billing_pauses"))
+            row.billing_pauses = require("./pure/subscription-pauses.mjs").validateBillingPauses(row.billing_pauses);
+          if (Object.hasOwn(row, "price_changes"))
+            row.price_changes = require("./pure/subscription-prices.mjs").validatePriceChanges(row.price_changes);
+          if (Object.hasOwn(row, "notification_reminders"))
+            row.notification_reminders = require("./pure/subscription-reminders.js").validateSubscriptionReminders(row.notification_reminders);
         } catch {
           throw new Error("transfer_invalid_backup");
         }
@@ -502,12 +520,13 @@ function importAccount(
   userId,
   backup,
   restoreSettings,
-  { recoverHistory = true } = {},
+  { recoverHistory = true, overwriteSubscriptions = false } = {},
 ) {
   const files = validateBackup(backup);
   const result = {
     imported: 0,
     skipped: 0,
+    ...(overwriteSubscriptions ? { updated: 0 } : {}),
     collections: {},
   };
   app.runInTransaction((tx) => {
@@ -688,7 +707,7 @@ function importAccount(
         )[0] || null
       );
     }
-    function setFields(record, row, name, fields) {
+    function setFields(record, row, name, fields, overwritingSubscription = false) {
       for (const field of fields) {
         if (
           field === "id" ||
@@ -696,13 +715,20 @@ function importAccount(
           field === "payment_card" ||
           field === "origin_row" ||
           field === "finance_card" ||
+          (overwritingSubscription && CALENDAR_PROJECTION_FIELDS.has(field)) ||
           !Object.prototype.hasOwnProperty.call(row, field)
         )
           continue;
         if (FILE_FIELDS[name]?.includes(field)) {
           const file = files[fileKey(name, row.id, field)];
-          if (file)
-            record.set(field, fileHelpers.fileFromBytes(file.bytes, file.name));
+          if (file && (!overwritingSubscription || !hasSubscriptionLogo(tx, record, file.bytes))) {
+            const fileName = overwritingSubscription
+              ? file.name.replace(/^(?:[a-f0-9]{16}_)+/i, "") || "logo"
+              : file.name;
+            record.set(field, fileHelpers.fileFromBytes(file.bytes, fileName));
+          } else if (!file && overwritingSubscription) {
+            record.set(field, "");
+          }
         } else if (name === "calendar_moves" && field === "source_id") {
           const ref = require("./calendar-placement.js").sourceReference(
             row.source,
@@ -760,9 +786,11 @@ function importAccount(
       }
     }
     for (const name of Object.keys(FIELDS)) {
+      const overwrite = overwriteSubscriptions && name === "subscriptions";
       const summary = {
         imported: 0,
         skipped: 0,
+        ...(overwrite ? { updated: 0 } : {}),
       };
       result.collections[name] = summary;
       for (const row of backup.data[name]) {
@@ -771,7 +799,7 @@ function importAccount(
           name,
         );
         if (
-          (record && !(settings && restoreSettings)) ||
+          (record && !overwrite && !(settings && restoreSettings)) ||
           (settings && !restoreSettings)
         ) {
           summary.skipped++;
@@ -811,7 +839,8 @@ function importAccount(
           record.id = maps[name][row.id];
         }
         record.set(ownerField(name), userId);
-        setFields(record, row, name, FIELDS[name]);
+        const overwritingSubscription = overwrite && !isNew;
+        setFields(record, row, name, FIELDS[name], overwritingSubscription);
         if (name === "currencies" && !restoringBase)
           record.set("rate", positive(positive(row.rate) * rateFactor));
         if (
@@ -847,18 +876,25 @@ function importAccount(
         }
         records[name][row.id] = record;
         if (isNew) created[name][row.id] = true;
-        summary.imported++;
-        result.imported++;
+        if (overwritingSubscription) {
+          summary.updated++;
+          result.updated++;
+        } else {
+          summary.imported++;
+          result.imported++;
+        }
       }
     }
     for (const row of backup.data.subscriptions) {
-      if (!created.subscriptions[row.id] || !row.replacement_subscription)
+      if (created.subscriptions[row.id]) {
+        if (!row.replacement_subscription) continue;
+      } else if (!overwriteSubscriptions || !Object.hasOwn(row, "replacement_subscription")) {
         continue;
+      }
       const record = records.subscriptions[row.id];
-      record.set(
-        "replacement_subscription",
-        relation("subscriptions", row.replacement_subscription),
-      );
+      const replacement = relation("subscriptions", row.replacement_subscription);
+      if (record.getString("replacement_subscription") === replacement) continue;
+      record.set("replacement_subscription", replacement);
       record.set("__monline_restore", true);
       tx.save(record);
     }

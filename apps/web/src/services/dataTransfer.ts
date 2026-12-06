@@ -40,6 +40,7 @@ export interface AccountBackup {
 export interface ImportResult {
   imported: number;
   skipped: number;
+  updated?: number;
   errors?: { index: number; name?: string; reason?: string; warning?: string }[];
 }
 const MAX_BYTES = 100 * 1024 * 1024;
