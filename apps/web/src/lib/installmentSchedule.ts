@@ -40,6 +40,9 @@ export function manualInstallmentSchedule(plan: Subscription): ManualInstallment
   const anchorNumber = Math.min(completed + 1, total);
   const savedStart = plan.start_date?.slice(0, 10) ?? "";
   const start = isValidISODate(savedStart) && savedStart >= "1970-01-01" ? savedStart : anchor;
+  // Manual card plans can store the next unpaid installment as their start date.
+  // The completed count still places the installments that precede it.
+  const historyStart = plan.credit_card ? "1970-01-01" : start;
   const end = [plan.end_date, plan.cancellation_date]
     .map((date) => date?.slice(0, 10) ?? "")
     .filter(isValidISODate)
@@ -48,7 +51,7 @@ export function manualInstallmentSchedule(plan: Subscription): ManualInstallment
   let previous = anchor;
   for (let current = anchorNumber - 1, offset = -1; current > 0; offset--) {
     const date = dateAt(offset);
-    if (!date || date >= previous || date < start) break;
+    if (!date || date >= previous || date < historyStart) break;
     previous = date;
     if (isBillingPaused(plan, date)) continue;
     if (date <= end) past.push({ date, current });
