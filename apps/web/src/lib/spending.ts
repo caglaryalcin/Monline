@@ -130,7 +130,7 @@ export function currentSpendingMonth(now = new Date()) {
   }).formatToParts(now);
   return `${parts.find((part) => part.type === "year")!.value}-${parts.find((part) => part.type === "month")!.value}`;
 }
-export function estimatedInstallmentTotal(plan: InstallmentPlan) {
+export function estimatedInstallmentTotal(plan: Pick<InstallmentPlan, "total_amount" | "amount" | "total">) {
   if (plan.total_amount !== undefined) return plan.total_amount;
   const cents = Math.round(plan.amount * 100) * plan.total;
   return Number.isSafeInteger(cents) ? cents / 100 : null;

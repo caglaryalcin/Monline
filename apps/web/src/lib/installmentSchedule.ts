@@ -1,8 +1,22 @@
+import { isValidISODate } from "@/lib/dateInput";
 import type { InstallmentPlan, SpendingData, SpendingEvent } from "@/lib/spending";
+import { isBillingPaused } from "@/lib/subscriptionPauses";
+import { paymentDateAtOffset } from "@/lib/subscriptionStartDate";
+import type { Subscription } from "@/types";
 
 export interface ScheduledInstallment extends InstallmentPlan {
   source_period: string;
   projected: boolean;
+}
+
+export interface ManualInstallmentMonth {
+  plan: Subscription;
+  date: string;
+  period: string;
+  current: number;
+  total: number;
+  remaining: number;
+  next_month: string;
 }
 
 const monthIndex = (month: string) =>
@@ -13,6 +27,59 @@ const monthName = (index: number) =>
   `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 const normalize = (name: string) =>
   name.normalize("NFKC").trim().toLocaleLowerCase("tr").replace(/\s+/g, " ");
+
+export function manualInstallmentSchedule(plan: Subscription): ManualInstallmentMonth[] {
+  const total = plan.payment_limit ?? 0;
+  const anchor = plan.next_payment.slice(0, 10);
+  const cycle = plan.expand?.cycle?.name ?? "Monthly";
+  const dateAt = (offset: number) => paymentDateAtOffset(anchor, cycle, plan.frequency || 1, offset,
+    plan.billing_calendar, plan.billing_anchor_day);
+  if (!Number.isSafeInteger(total) || total < 2 || !dateAt(0) || anchor < "1970-01-01" || anchor > "2200-12-31") return [];
+
+  const completed = Math.min(total, Math.max(0, Math.floor(plan.payments_completed || 0)));
+  const anchorNumber = Math.min(completed + 1, total);
+  const savedStart = plan.start_date?.slice(0, 10) ?? "";
+  const start = isValidISODate(savedStart) && savedStart >= "1970-01-01" ? savedStart : anchor;
+  const end = [plan.end_date, plan.cancellation_date]
+    .map((date) => date?.slice(0, 10) ?? "")
+    .filter(isValidISODate)
+    .sort()[0] ?? "2200-12-31";
+  const past: { date: string; current: number }[] = [];
+  let previous = anchor;
+  for (let current = anchorNumber - 1, offset = -1; current > 0; offset--) {
+    const date = dateAt(offset);
+    if (!date || date >= previous || date < start) break;
+    previous = date;
+    if (isBillingPaused(plan, date)) continue;
+    if (date <= end) past.push({ date, current });
+    current--;
+  }
+
+  const occurrences = past.reverse();
+  if (plan.inactive) {
+    if (completed === total && anchor >= start && anchor <= end && !isBillingPaused(plan, anchor)) {
+      occurrences.push({ date: anchor, current: anchorNumber });
+    }
+  } else {
+    previous = "";
+    for (let current = anchorNumber, offset = 0; current <= total; offset++) {
+      const date = dateAt(offset);
+      if (!date || date <= previous || date > end || date > "2200-12-31") break;
+      previous = date;
+      if (date < start || isBillingPaused(plan, date)) continue;
+      occurrences.push({ date, current });
+      current++;
+    }
+  }
+
+  const months = new Map<string, ManualInstallmentMonth>();
+  for (const [index, { date, current }] of occurrences.entries()) {
+    const period = date.slice(0, 7);
+    months.set(period, { plan, date, period, current, total, remaining: total - current,
+      next_month: occurrences[index + 1]?.date.slice(0, 7) ?? "" });
+  }
+  return [...months.values()];
+}
 
 export function installmentSchedule(
   data: Pick<SpendingData, "installments"> & { events: Pick<SpendingEvent, "statement_id" | "bank">[] },

@@ -33,7 +33,7 @@ import { usePersistentDisclosure } from "@/hooks/usePersistentDisclosure";
 import { useQuickPayments } from "@/hooks/useQuickPayments";
 import { useSubscriptionSort } from "@/hooks/useSubscriptionSort";
 import { creditCardsKey } from "@/lib/creditCards";
-import { installmentSchedule } from "@/lib/installmentSchedule";
+import { installmentSchedule, manualInstallmentSchedule } from "@/lib/installmentSchedule";
 import { queryKeys } from "@/lib/queryKeys";
 import { EMPTY_SPENDING, isBillRecord, spendingKey, subscriptionSection } from "@/lib/spending";
 import { toast } from "@/lib/toast";
@@ -340,6 +340,7 @@ export function SubscriptionSections({
     disabledToBottom: user?.disabled_to_bottom,
     hideDisabled: user?.hide_disabled,
   });
+  const manualInstallments = section === "installments" ? filteredSubscriptions.flatMap(manualInstallmentSchedule) : [];
 
   const handleCreate = () => {
     if (section === "bills") {
@@ -452,7 +453,7 @@ export function SubscriptionSections({
                   ...new Set([
                     ...(spending.data?.statement_months ?? []),
                     ...installmentPayments.map((plan) => plan.period),
-                    ...filteredSubscriptions.flatMap((plan) => plan.next_payment ? [plan.next_payment.slice(0, 7)] : []),
+                    ...manualInstallments.map((plan) => plan.period),
                     ...(debts.data ?? []).flatMap((debt) => debt.next_date ? [debt.next_date.slice(0, 7)] : []),
                   ]),
                 ]
@@ -537,7 +538,7 @@ export function SubscriptionSections({
           month={section === "bills" ? billFilterMonth : month}
           year={section === "bills" && !billMonth ? selectedBillYear : undefined}
           layout={view}
-          manualPlans={section === "installments" ? filteredSubscriptions : undefined}
+          manualPlans={manualInstallments.filter((plan) => plan.period === month)}
           cardDebts={debts.data}
           creditCards={creditCards}
           onEditPlan={handleEdit}
@@ -593,8 +594,16 @@ export function SubscriptionSections({
           paymentMethods={paymentMethods}
           household={household}
           onClose={() => setShowForm(false)}
-          onSaved={() => {
+          onSaved={(saved) => {
             setShowForm(false);
+            if (section === "installments" && saved) {
+              const schedule = manualInstallmentSchedule({ ...saved, expand: saved.expand ?? editSubscription?.expand });
+              if (!schedule.some((plan) => plan.period === month)) {
+                const dueMonth = saved.next_payment.slice(0, 7);
+                const next = schedule.find((plan) => plan.period >= dueMonth) ?? schedule.at(-1);
+                if (next) setMonth(next.period);
+              }
+            }
             queryClient.invalidateQueries();
           }}
         />

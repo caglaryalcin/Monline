@@ -80,7 +80,7 @@ interface Props {
   paymentMethods: PaymentMethod[];
   household: Household[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved?: Subscription) => void;
 }
 
 export function SubscriptionFormModal({
@@ -234,6 +234,11 @@ export function SubscriptionFormModal({
       }
       const inactive = data.inactive ||
         (installment && Number(data.payments_completed) === Number(data.payment_limit));
+      const installmentStart = installment ? sub?.start_date?.slice(0, 10) : undefined;
+      const originalNextPayment = sub?.next_payment.slice(0, 10);
+      const rescheduledFirstInstallment = installmentStart &&
+        data.next_payment !== originalNextPayment &&
+        (data.next_payment < installmentStart || originalNextPayment === installmentStart);
       const body: Record<string, unknown> = {
         record_type: isCredit ? "credit" : "expense",
         name: data.name,
@@ -297,6 +302,7 @@ export function SubscriptionFormModal({
           ? { historical_payments: backfill.input }
           : {}),
       };
+      if (rescheduledFirstInstallment) body.start_date = data.next_payment;
 
       let result: Subscription;
       let logoToUpload = await logo.resolveLogoFile(data.brand_name?.trim() || data.name);
@@ -355,9 +361,8 @@ export function SubscriptionFormModal({
         }
       }
 
-      void result;
       toast.success(t("success"));
-      onSaved();
+      onSaved(result);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t("unknown_error");
       toast.error(

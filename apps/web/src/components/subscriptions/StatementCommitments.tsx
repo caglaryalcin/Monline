@@ -8,16 +8,18 @@ import { Separator } from "@/components/ui/separator";
 import { MerchantLogosContext } from "@/contexts/MerchantLogosContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { type CreditCard, creditCardLabel } from "@/lib/creditCards";
-import { installmentSchedule } from "@/lib/installmentSchedule";
+import { installmentSchedule, type ManualInstallmentMonth } from "@/lib/installmentSchedule";
 import { findLogoService } from "@/lib/logoServices";
 import { type MerchantLogoTarget, resolveMerchantLogo } from "@/lib/merchantLogo";
 import {
   currentSpendingMonth,
   estimatedInstallmentTotal,
+  type InstallmentPlan,
   isBillRecord,
   type SpendingData,
   spendingTotals,
 } from "@/lib/spending";
+import { subscriptionPrice } from "@/lib/subscriptionTrial";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { CardDebt } from "@/services/cardDebts";
 import type { Subscription } from "@/types";
@@ -49,7 +51,7 @@ export function StatementCommitments({
   month?: string;
   layout?: "grid" | "list";
   year?: number;
-  manualPlans?: Subscription[];
+  manualPlans?: ManualInstallmentMonth[];
   cardDebts?: CardDebt[];
   creditCards?: CreditCard[];
   onEditPlan?: (plan: Subscription) => void;
@@ -102,6 +104,17 @@ export function StatementCommitments({
     billGroups.set(period, group);
   }
   const money = (amount: number, currency: string) => formatCurrency(amount, currency, {});
+  const installmentDetails = (plan: Pick<InstallmentPlan, "current" | "total" | "remaining" | "amount" | "currency" | "total_amount" | "next_month">) => {
+    const total = estimatedInstallmentTotal(plan);
+    const format = (amount: number) => plan.currency ? money(amount, plan.currency) : amount;
+    return [
+      { label: t("spending_installment_progress"), value: `${plan.current}/${plan.total}`, highlight: true },
+      { label: t("spending_remaining_count"), value: plan.remaining },
+      { label: t("spending_installment_amount"), value: format(plan.amount) },
+      { label: t("spending_purchase_total"), value: total == null ? "—" : format(total) },
+      { label: t("spending_next_period"), value: plan.remaining ? plan.next_month || "—" : t("spending_completed") },
+    ];
+  };
   const cardNames = new Map(creditCards.map((card) => [card.id, creditCardLabel(card)]));
   const manualSource = (id: string | undefined, label: string) =>
     [id && cardNames.get(id), label].filter(Boolean).join(" · ");
@@ -126,20 +139,10 @@ export function StatementCommitments({
           </p>
         ) : (
           <div className={layout === "list" ? "grid gap-4" : "grid items-start gap-4 lg:grid-cols-2"}>
-            {manualPlans.map((plan) => {
-              const total = plan.payment_limit ?? 0;
-              const paid = Math.min(total, plan.payments_completed ?? 0);
-              const currency = plan.expand?.currency?.code ?? "";
-              const amount = currency ? money(plan.price, currency) : plan.price;
-              const original = (Math.round(plan.price * 100) * total) / 100;
+            {manualPlans.map((installment) => {
+              const { plan, date } = installment;
               return <InstallmentCard key={plan.id} name={plan.name} source={manualSource(plan.credit_card, t("spending_manual_installment"))}
-                details={[
-                  { label: t("spending_installments_paid"), value: `${paid}/${total}`, highlight: true },
-                  { label: t("spending_remaining_count"), value: total - paid },
-                  { label: t("spending_installment_amount"), value: amount },
-                  { label: t("spending_purchase_total"), value: currency ? money(original, currency) : original },
-                  { label: t("spending_installment_next_payment"), value: paid === total ? t("paid") : plan.inactive ? t("inactive_label") : formatDate(plan.next_payment) },
-                ]} actions={<>
+                details={installmentDetails({ ...installment, amount: subscriptionPrice(plan, date), currency: plan.expand?.currency?.code ?? "" })} actions={<>
                   <Button size="sm" variant="outline" onClick={() => onEditPlan?.(plan)}>{t("edit")}</Button>
                   <Button size="sm" variant="ghost" onClick={() => onHistory?.(plan)}>{t("history")}</Button>
                   <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDeletePlan?.(plan.id)}>{t("delete")}</Button>
@@ -157,18 +160,11 @@ export function StatementCommitments({
                 <Button size="sm" variant="outline" onClick={() => onEditDebt?.(debt)}>{t("edit")}</Button>
                 <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDeleteDebt?.(debt)}>{t("delete")}</Button>
               </>} />)}
-            {plans.map((plan) => {
-              const total = estimatedInstallmentTotal(plan);
-              return <InstallmentCard key={plan.id} name={plan.name} fromStatement
+            {plans.map((plan) => (
+              <InstallmentCard key={plan.id} name={plan.name} fromStatement
                 source={`${plan.card_name ? `${plan.card_name} · ` : ""}${t("spending_installment_statement", { period: periodName(plan.source_period) })}`}
-                details={[
-                  { label: t("spending_installment_progress"), value: `${plan.current}/${plan.total}`, highlight: true },
-                  { label: t("spending_remaining_count"), value: plan.remaining },
-                  { label: t("spending_installment_amount"), value: money(plan.amount, plan.currency) },
-                  { label: t("spending_purchase_total"), value: total == null ? "—" : money(total, plan.currency) },
-                  { label: t("spending_next_period"), value: plan.remaining ? plan.next_month : t("spending_completed") },
-                ]} />;
-            })}
+                details={installmentDetails(plan)} />
+            ))}
           </div>
         )
       ) : (
