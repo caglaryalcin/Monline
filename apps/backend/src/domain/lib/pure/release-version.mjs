@@ -1,8 +1,9 @@
 export function parseReleaseVersion(value) {
   if (typeof value !== "string") return null;
+  const normalized = value.replace(/^v?(0|[1-9]\d*)(-beta\.(?:0|[1-9]\d*))$/, "$1.0.0$2");
   const match =
     /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.(0|[1-9]\d*))?$/.exec(
-      value,
+      normalized,
     );
   if (!match) return null;
   const core = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -17,6 +18,14 @@ export function parseReleaseVersion(value) {
     beta,
     version: core.join(".") + (beta === null ? "" : `-beta.${beta}`),
   };
+}
+
+export function formatReleaseTag(value) {
+  const parsed = parseReleaseVersion(value);
+  if (!parsed) return null;
+  const [major, minor, patch] = parsed.core;
+  if (parsed.beta !== null && minor === 0 && patch === 0) return `v${major}-beta.${parsed.beta}`;
+  return `v${parsed.version}`;
 }
 
 export function compareReleaseVersions(left, right) {

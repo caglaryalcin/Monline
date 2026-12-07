@@ -5,6 +5,7 @@ export interface ReleaseVersion {
 }
 
 export function parseReleaseVersion(value: unknown): ReleaseVersion | null;
+export function formatReleaseTag(value: unknown): string | null;
 export function compareReleaseVersions(
   left: unknown,
   right: unknown,

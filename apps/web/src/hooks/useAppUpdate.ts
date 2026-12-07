@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
-import { compareReleaseVersions, parseReleaseVersion } from "@/lib/version";
+import { compareReleaseVersions, formatReleaseTag, parseReleaseVersion } from "@/lib/version";
 
 import manifest from "../../package.json";
 
@@ -30,7 +30,7 @@ export function useAppUpdate() {
   const tag = query.data?.tag;
   const releaseTag = tag && parseReleaseVersion(tag)?.version === version ? tag : `v${version}`;
   return {
-    version,
+    version: formatReleaseTag(version)?.slice(1) ?? version,
     url: `https://github.com/caglaryalcin/Monline/releases/tag/${encodeURIComponent(releaseTag)}`,
   };
 }

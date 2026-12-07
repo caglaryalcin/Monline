@@ -5,6 +5,7 @@ on:
     branches: [beta]
     tags:
       - "v*.*.*"
+      - "v*-beta.*"
   workflow_dispatch:
     inputs:
       version:
@@ -48,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ -z "$VERSION" || "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          [[ -z "$VERSION" || "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ || "$VERSION" =~ ^v[0-9]+-beta\.[0-9]+$ ]]
           test -n "$DOCKERHUB_USERNAME"
           test -n "$DOCKERHUB_TOKEN"
 

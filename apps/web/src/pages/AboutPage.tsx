@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { LogoIcon } from "@/components/AppLogo";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatReleaseTag } from "@/lib/version";
 
 import manifest from "../../package.json";
 
@@ -17,7 +18,7 @@ export function AboutPage() {
         <LogoIcon className="h-12 w-12" />
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">Monline</h1>
-          <p className="mt-1 text-sm text-muted-foreground">v{manifest.version}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{formatReleaseTag(manifest.version)}</p>
         </div>
       </header>
 

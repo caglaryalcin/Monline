@@ -1,3 +1,5 @@
+const { formatReleaseTag } = require("../apps/backend/src/domain/lib/pure/release-version.mjs");
+
 const stableVersion = /^1\.(\d+)\.(\d+)$/;
 const betaVersion = /^\d+\.\d+\.\d+-beta\.\d+$/;
 const validVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -27,7 +29,7 @@ function publicationPlan({
     channel = "beta";
     tags = ["beta", `beta-${revision.slice(0, 12)}`];
   } else {
-    if (releaseTag !== `v${version}`)
+    if (releaseTag !== `v${version}` && releaseTag !== formatReleaseTag(version))
       throw new Error("The release tag must match the package version.");
     if (stableVersion.test(version) && onMain) {
       channel = "stable";

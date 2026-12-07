@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const { execFileSync, spawnSync } = require("node:child_process");
+const { formatReleaseTag } = require("../apps/backend/src/domain/lib/pure/release-version.mjs");
 const { publicationPlan } = require("./publish-policy.cjs");
 
 const version = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
@@ -8,12 +9,10 @@ for (const file of ["apps/web/package.json", "apps/backend/package.json"]) {
     throw new Error("Root, web and server package versions must match.");
 }
 const compose = fs.readFileSync("docker-compose.yml", "utf8");
-if (
-  !new RegExp(
-    `^\\s+image:\\s+monline:${version.replaceAll(".", "\\.")}(?:\\s|$)`,
-    "m",
-  ).test(compose)
-)
+const composeTag = /^\s+image:\s+monline:(\S+)/m.exec(compose)?.[1];
+const releaseTag = formatReleaseTag(version);
+const shortBetaTag = releaseTag !== `v${version}` ? releaseTag : null;
+if (!composeTag || (composeTag !== version && composeTag !== shortBetaTag))
   throw new Error(
     "The local Compose image tag must match the package version.",
   );

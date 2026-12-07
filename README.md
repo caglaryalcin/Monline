@@ -78,7 +78,7 @@ Data persists in `monline-volume`, mounted at `/data`. The database and uploaded
 
 HTTP requests are limited per client IP and running instance: 600 requests per minute, 10 combined instance backup/restore requests per 15 minutes, and 20 account import requests per 15 minutes. Sign-in and verification retain their stricter limits. `/api/health` remains available independently of these limits.
 
-Monline checks its official GitHub releases automatically. Newer stable versions appear in the sidebar with a release-notes link. Checks are cached for one hour. Install updates by pulling the new Docker image and recreating the container.
+Monline checks its official GitHub releases automatically. The sidebar shows newer releases with a link to their release notes. Beta installations also check prereleases and display beta versions in the form `v2-beta.83`. Checks are cached for one hour. Install updates by pulling the new Docker image and recreating the container.
 
 GitHub Actions publishes the same **AMD64 and ARM64** image to both registries:
 
@@ -90,8 +90,9 @@ GitHub Actions publishes the same **AMD64 and ARM64** image to both registries:
 | Trigger | Image tags |
 | ------- | ---------- |
 | Release tag, e.g. `v1.5.0` | `v1.5.0`, `1.5.0`, `1.5`, `1`, `latest` |
+| Beta release tag, e.g. `v2-beta.83` | `v2-beta.83`, `2.0.0-beta.83`, `beta`, `beta-<short-sha>` |
 
-Images are published for version tags or by manually running the Docker Publish workflow for an existing release tag; pushes to `main` do not publish images. Release tags must match the root, frontend and server package versions. Prereleases publish only their full version tags and leave `latest` unchanged.
+Images are published for version tags or by manually running the Docker Publish workflow for an existing release tag. Pushes to `beta` also update `beta` and `beta-<short-sha>`. Release tags must correspond to the matching root, frontend and server package versions. Beta release tags use `v<major>-beta.<number>`, with the corresponding `major.0.0-beta.number` in package manifests. Beta publication leaves `latest` unchanged.
 
 For prebuilt deployment, use `image: ghcr.io/caglaryalcin/monline:1.5.0` or `image: caglaryalcin/monline:1.5.0`, omit `build`, and run `docker compose up -d`.
 

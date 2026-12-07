@@ -1,5 +1,6 @@
 export {
   compareReleaseVersions,
+  formatReleaseTag,
   parseReleaseVersion,
 } from "../../../backend/src/domain/lib/pure/release-version.mjs";
 

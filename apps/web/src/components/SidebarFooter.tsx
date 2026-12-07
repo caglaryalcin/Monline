@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 import { cn } from "@/lib/utils";
+import { formatReleaseTag } from "@/lib/version";
 
 import manifest from "../../package.json";
 
@@ -40,7 +41,7 @@ export function SidebarFooter({
             </span>
           </a>
         ) : (
-          <span className="text-[11px] tabular-nums">v{manifest.version}</span>
+          <span className="text-[11px] tabular-nums">{formatReleaseTag(manifest.version)}</span>
         )}
         <nav aria-label={t("project_links")} className="flex shrink-0 items-center gap-1">
           <a
