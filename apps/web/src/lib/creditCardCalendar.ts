@@ -85,3 +85,9 @@ export function cardCalendarLabel(event: CreditCardClosing) {
   if (event.kind === "payment_due") return "credit_cards_payment_due";
   return "card_calendar_payment";
 }
+
+export function statementClosingBank(event: CreditCardClosing) {
+  return event.kind === "closing" && event.card.statement_count > 0
+    ? supportedCardBank(event.card.bank)
+    : "";
+}

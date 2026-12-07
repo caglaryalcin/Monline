@@ -304,6 +304,7 @@ export function Layout() {
             "monline-page min-h-0 min-w-0 flex-1 overflow-y-auto w-full max-w-[1600px] mx-auto p-4 md:p-8 lg:p-10",
             pathname.startsWith("/calendar") && "monline-calendar-content",
             pathname === "/dashboard" && "monline-dashboard-content",
+            pathname === "/subscriptions" && "max-w-[1760px] lg:pr-6",
             financeWorkspace && "monline-finance-workspace overflow-y-hidden",
             ["/subscriptions", "/statistics"].includes(pathname) &&
               "pt-3 md:pt-3 lg:pt-3",

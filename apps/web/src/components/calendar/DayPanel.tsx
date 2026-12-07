@@ -2,13 +2,14 @@ import "./payment-colors.css";
 
 import { CircleAlert, Info, X } from "lucide-react";
 
+import { StatementBankLogo } from "@/components/StatementBankLogo";
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatBillingPeriod } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
-import { canMarkCardPayment, cardCalendarLabel, type CreditCardClosing } from "@/lib/creditCardCalendar";
+import { canMarkCardPayment, cardCalendarLabel, type CreditCardClosing, statementClosingBank } from "@/lib/creditCardCalendar";
 import { creditCardLabel } from "@/lib/creditCards";
 import { isCredit } from "@/lib/recordTypes";
 import { cn, formatCurrency, formatDate, formatPrice } from "@/lib/utils";
@@ -95,20 +96,28 @@ export function DayPanel({
 
         {cardClosings.length > 0 && <section className="space-y-3 border-b p-4" aria-label={t("credit_cards_calendar_dates")}>
           <h3 className="text-sm font-semibold">{t("credit_cards_calendar_dates")}</h3>
-          {cardClosings.map(event => <div key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`} className="space-y-1 text-sm">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span>{t(cardCalendarLabel(event))}</span>
-              {event.paymentStatus && <Badge variant="outline" className={cn(event.paymentStatus === "paid" && "text-emerald-600 dark:text-emerald-400", event.paymentStatus === "unpaid" && "text-destructive")}>
-                {t(`card_calendar_${event.paymentStatus}`)}
-              </Badge>}
-              {event.payment?.amount != null && event.payment.currency && <span className="font-medium tabular-nums">{formatCurrency(event.payment.amount, event.payment.currency, {})}</span>}
-            </div>
-            <a href="/statements" className="font-medium text-primary underline underline-offset-2">{creditCardLabel(event.card)}</a>
-            {event.date !== event.original_date && <p className="text-xs text-muted-foreground">{formatDate(event.original_date)} → {formatDate(event.date)}</p>}
-            {canMarkCardPayment(event) && <div>
-              <Button type="button" size="sm" variant="outline" onClick={() => onMarkCardPaid(event)}>{t("card_calendar_mark_paid")}</Button>
-            </div>}
-          </div>)}
+          {cardClosings.map(event => {
+            const bank = statementClosingBank(event);
+            return (
+              <div key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`} className="space-y-1 text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span>{t(cardCalendarLabel(event))}</span>
+                  {event.paymentStatus && <Badge variant="outline" className={cn(event.paymentStatus === "paid" && "text-emerald-600 dark:text-emerald-400", event.paymentStatus === "unpaid" && "text-destructive")}>
+                    {t(`card_calendar_${event.paymentStatus}`)}
+                  </Badge>}
+                  {event.payment?.amount != null && event.payment.currency && <span className="font-medium tabular-nums">{formatCurrency(event.payment.amount, event.payment.currency, {})}</span>}
+                </div>
+                <a href="/statements" className="flex w-fit max-w-full items-center gap-2 font-medium text-primary underline underline-offset-2">
+                  {bank && <StatementBankLogo bank={bank} className="h-6 w-12 rounded-md px-1 py-0.5" />}
+                  <span>{creditCardLabel(event.card)}</span>
+                </a>
+                {event.date !== event.original_date && <p className="text-xs text-muted-foreground">{formatDate(event.original_date)} → {formatDate(event.date)}</p>}
+                {canMarkCardPayment(event) && <div>
+                  <Button type="button" size="sm" variant="outline" onClick={() => onMarkCardPaid(event)}>{t("card_calendar_mark_paid")}</Button>
+                </div>}
+              </div>
+            );
+          })}
         </section>}
         {entries.length > 0 && (
           <div className="divide-y">

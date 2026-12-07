@@ -19,10 +19,11 @@ import {
   PAYMENT_COLORS,
   toDateStr,
 } from "@/components/calendar/types";
+import { StatementBankLogo } from "@/components/StatementBankLogo";
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { cardCalendarLabel, type CreditCardClosing } from "@/lib/creditCardCalendar";
+import { cardCalendarLabel, type CreditCardClosing, statementClosingBank } from "@/lib/creditCardCalendar";
 import { creditCardLabel } from "@/lib/creditCards";
 import { resolveLocale } from "@/lib/locale";
 import { isCredit } from "@/lib/recordTypes";
@@ -272,18 +273,45 @@ export function CalendarMonthCard({
                   </div>
 
                   {closings.length > 0 && <div className="mb-1 space-y-1">
-                    {closings.map(event => <span key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`} title={[t(cardCalendarLabel(event)), creditCardLabel(event.card), event.paymentStatus && t(`card_calendar_${event.paymentStatus}`)].filter(Boolean).join(" · ")}
-                      className={cn("flex min-w-0 items-center justify-center gap-1 rounded-md border px-0.5 py-1 sm:justify-start sm:px-1.5",
-                        event.kind === "closing"
-                          ? isOtherMonth
-                            ? "border-border/40 bg-muted/20 text-muted-foreground"
-                            : "border-amber-400/40 bg-amber-100 text-amber-950 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
-                          : "border-primary/30 bg-background",
-                        event.paymentStatus === "paid" && "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-                        event.paymentStatus === "unpaid" && "border-destructive/40 bg-destructive/10 text-destructive")}>
-                      <CreditCard aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="truncate text-[10px] font-medium">•• {event.card.last_four}</span>
-                      <span className="sr-only">{t(cardCalendarLabel(event))} · {creditCardLabel(event.card)} {event.paymentStatus && t(`card_calendar_${event.paymentStatus}`)}</span>
-                    </span>)}
+                    {closings.map(event => {
+                      const bank = statementClosingBank(event);
+                      const description = [
+                        t(cardCalendarLabel(event)),
+                        creditCardLabel(event.card),
+                        event.paymentStatus && t(`card_calendar_${event.paymentStatus}`),
+                      ].filter(Boolean).join(" · ");
+                      return (
+                        <span
+                          key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`}
+                          title={description}
+                          className={cn(
+                            "flex min-w-0 items-center justify-center gap-1 rounded-md border px-0.5 py-1 sm:justify-start sm:px-1.5",
+                            bank && "flex-col gap-0.5 sm:flex-row sm:gap-1",
+                            event.kind === "closing"
+                              ? isOtherMonth
+                                ? "border-border/40 bg-muted/20 text-muted-foreground"
+                                : "border-amber-400/40 bg-amber-100 text-amber-950 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
+                              : "border-primary/30 bg-background",
+                            event.paymentStatus === "paid" && "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                            event.paymentStatus === "unpaid" && "border-destructive/40 bg-destructive/10 text-destructive",
+                          )}
+                        >
+                          {bank ? (
+                            <StatementBankLogo
+                              bank={bank}
+                              className={cn(
+                                "h-3.5 w-7 rounded-[3px] p-0.5 sm:h-4 sm:w-9 [&>svg]:size-3",
+                                isOtherMonth && "grayscale opacity-60",
+                              )}
+                            />
+                          ) : (
+                            <CreditCard aria-hidden="true" className="h-3 w-3 shrink-0" />
+                          )}
+                          <span className="max-w-full truncate text-[10px] font-medium">•• {event.card.last_four}</span>
+                          <span className="sr-only">{description}</span>
+                        </span>
+                      );
+                    })}
                   </div>}
                   {!loading ? (
                     <div className="space-y-1">
