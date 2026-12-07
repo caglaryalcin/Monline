@@ -434,6 +434,40 @@ export function SubscriptionCard({
     currencyCode: displayCurrency?.code,
     showCurrencyCode,
   })}`;
+  const priceInfo = [
+    {
+      key: "subscription_ends",
+      icon: Hourglass,
+      detail: !credit && sub.end_date
+        ? t(sub.inactive ? "ended_on" : "ends_on", { date: formatDate(sub.end_date) })
+        : null,
+    },
+    { key: "price_changes_title", icon: RefreshCw, detail: scheduledPriceDetails },
+  ].map(({ key, icon: Icon, detail }) => {
+    if (!detail) return null;
+    const label = t(key);
+    return (
+      <Popover key={key}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground before:absolute before:-inset-0.5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            title={label}
+            aria-label={label}
+          >
+            <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          aria-label={label}
+          className="max-w-60 px-3 py-2 text-sm [overflow-wrap:anywhere]"
+        >
+          {detail}
+        </PopoverContent>
+      </Popover>
+    );
+  });
   const showOriginalPrice =
     shouldConvert ||
     (normalizePeriod &&
@@ -525,21 +559,19 @@ export function SubscriptionCard({
             <div className="min-w-[7rem] text-left sm:text-right">
               <p
                 className={cn(
-                  "font-mono font-bold tracking-tight whitespace-nowrap",
+                  "flex items-center gap-1 whitespace-nowrap font-mono font-bold tracking-tight sm:justify-end",
                   sub.inactive
                     ? "text-muted-foreground"
                     : credit && "text-green-600 dark:text-green-400",
                 )}
               >
+                {priceInfo}
                 {formattedPrice}
               </p>
               <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                 {displayPeriod}
               </p>
               {originalPriceDetails}
-              {scheduledPriceDetails && (
-                <p className="mt-1 text-xs text-muted-foreground">{scheduledPriceDetails}</p>
-              )}
               {isTrialDate(sub) && <Badge variant="secondary" className="mt-1 text-[10px]">{t("trial_period")}</Badge>}
             </div>
             {statusToggle && <div className="shrink-0 pt-0.5">{statusToggle}</div>}
@@ -651,7 +683,7 @@ export function SubscriptionCard({
           <div className="text-right">
             <p
               className={cn(
-                "font-extrabold text-xl font-mono tracking-tight whitespace-nowrap",
+                "flex items-center justify-end gap-1 whitespace-nowrap font-mono text-xl font-extrabold tracking-tight",
                 sub.inactive
                   ? "text-muted-foreground"
                   : credit
@@ -659,29 +691,8 @@ export function SubscriptionCard({
                     : "text-foreground",
               )}
             >
-              {scheduledPriceDetails ? (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className="ml-auto block rounded-sm underline decoration-primary decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                      title={t("price_changes_title")}
-                      aria-label={`${formattedPrice} · ${t("price_changes_title")}`}
-                    >
-                      {formattedPrice}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="end"
-                    aria-label={t("price_changes_title")}
-                    className="max-w-60 px-3 py-2 text-sm [overflow-wrap:anywhere]"
-                  >
-                    {scheduledPriceDetails}
-                  </PopoverContent>
-                </Popover>
-              ) : (
-                formattedPrice
-              )}
+              {priceInfo}
+              {formattedPrice}
             </p>
             <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider whitespace-nowrap">
               {displayPeriod}
@@ -701,15 +712,13 @@ export function SubscriptionCard({
           </div>
         )}
 
-        {!credit && ((sub.payment_limit ?? 0) > 0 || sub.end_date) && (
+        {!credit && (sub.payment_limit ?? 0) > 0 && (
           <div className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
             <Hourglass className="h-3.5 w-3.5" />
-            {(sub.payment_limit ?? 0) > 0
-              ? t("payments_progress", {
-                  completed: sub.payments_completed ?? 0,
-                  total: sub.payment_limit,
-                })
-              : t(sub.inactive ? "ended_on" : "ends_on", { date: formatDate(sub.end_date!) })}
+            {t("payments_progress", {
+              completed: sub.payments_completed ?? 0,
+              total: sub.payment_limit,
+            })}
           </div>
         )}
 
