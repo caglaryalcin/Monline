@@ -3,8 +3,8 @@ const { security } = require("../../runtime.cjs");
 const LOOKUPS = ["categories", "currencies", "payment_methods", "household"];
 const SCOPES = {
   calendar: ["payment_records"],
-  subscriptions: ["subscriptions", "subscription_history"],
-  installments: ["subscriptions", "subscription_history", "bank_statements"],
+  subscriptions: ["subscriptions", "subscription_history", "credit_cards"],
+  installments: ["subscriptions", "subscription_history", "bank_statements", "credit_cards"],
 };
 function collections(app, scope) {
   if (!Object.hasOwn(SCOPES, scope)) throw new Error("transfer_invalid_backup");
@@ -53,7 +53,7 @@ function exportScope(app, userId, scope) {
       sub.calendar_projection_from = "";
     }
   const source = scope === "calendar" ? backup.data.payment_records : backup.data.subscriptions;
-  for (const [collection, field] of Object.entries({ categories: "category", currencies: "currency", payment_methods: "payment_method", payment_accounts: "payment_account", household: "payer" })) {
+  for (const [collection, field] of Object.entries({ categories: "category", currencies: "currency", payment_methods: "payment_method", payment_accounts: "payment_account", household: "payer", credit_cards: "credit_card" })) {
     if (!backup.data[collection]) continue;
     const ids = new Set(source.map((row) => row[field]).filter(Boolean));
     backup.data[collection] = backup.data[collection].filter((row) => ids.has(row.id));

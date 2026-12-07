@@ -30,11 +30,13 @@ import { useLocalToday } from "@/hooks/useLocalToday";
 import { usePersistentDisclosure } from "@/hooks/usePersistentDisclosure";
 import { useQuickPayments } from "@/hooks/useQuickPayments";
 import { useSubscriptionSort } from "@/hooks/useSubscriptionSort";
+import { creditCardsKey } from "@/lib/creditCards";
 import { installmentSchedule } from "@/lib/installmentSchedule";
 import { queryKeys } from "@/lib/queryKeys";
 import { EMPTY_SPENDING, isBillRecord, spendingKey, subscriptionSection } from "@/lib/spending";
 import { toast } from "@/lib/toast";
 import { categoriesService } from "@/services/categories";
+import { creditCardsService } from "@/services/creditCards";
 import { currenciesService } from "@/services/currencies";
 import { fixerService } from "@/services/fixer";
 import { householdService } from "@/services/household";
@@ -126,6 +128,12 @@ export function SubscriptionSections({
     queryFn: () => paymentMethodsService.listForForm(userId),
     enabled: !!userId,
   });
+
+  const creditCards = useQuery({
+    queryKey: creditCardsKey(userId),
+    queryFn: creditCardsService.list,
+    enabled: !!userId && section === "installments",
+  }).data?.cards;
 
   const { data: household = [] } = useQuery({
     queryKey: queryKeys.household.all(userId),
@@ -349,7 +357,13 @@ export function SubscriptionSections({
           createAction={
             <SubscriptionsPageHeader
               onCreate={handleCreate}
-              createLabel={section === "bills" ? t("spending_add_bill") : undefined}
+              createLabel={
+                section === "installments"
+                  ? t("spending_add_installment")
+                  : section === "bills"
+                    ? t("spending_add_bill")
+                    : undefined
+              }
             />
           }
           searchTerm={searchTerm}
@@ -448,6 +462,7 @@ export function SubscriptionSections({
               layout={view}
               mainCurrency={mainCurrency}
               currencies={currencies}
+              creditCards={section === "installments" ? creditCards : undefined}
               convertCurrency={user?.convert_currency}
               showCurrencyCode={user?.show_currency_code}
               showProgress={user?.subscription_progress}
@@ -526,6 +541,8 @@ export function SubscriptionSections({
       {showForm ? (
         <SubscriptionFormModal
           sub={editSubscription}
+          installment={section === "installments"}
+          creditCards={creditCards}
           userId={userId}
           currencies={currencies}
           categories={categories}

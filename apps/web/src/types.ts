@@ -144,6 +144,7 @@ export interface Subscription {
   start_date: string;
   statement_imported?: boolean;
   payment_method?: string;
+  credit_card?: string;
   payer?: string;
   category?: string;
   notes?: string;

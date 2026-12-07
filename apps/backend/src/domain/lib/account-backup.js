@@ -122,6 +122,7 @@ const FIELDS = {
     "calendar_projection_from",
     "category",
     "payment_method",
+    "credit_card",
     "payer",
     "replacement_subscription",
     "next_payment",

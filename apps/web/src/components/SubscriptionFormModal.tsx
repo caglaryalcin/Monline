@@ -16,6 +16,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -43,6 +44,7 @@ import {
   CYCLE_NAME_KEYS,
   formatBillingPeriod,
 } from "@/lib/billingPeriods";
+import { type CreditCard as SavedCreditCard, creditCardLabel } from "@/lib/creditCards";
 import { displayDateInput } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import { compressImage } from "@/lib/image";
@@ -70,6 +72,8 @@ const TRIAL_PRESETS = [
 
 interface Props {
   sub: Subscription | null;
+  installment?: boolean;
+  creditCards?: SavedCreditCard[];
   userId: string;
   currencies: Currency[];
   categories: Category[];
@@ -81,6 +85,8 @@ interface Props {
 
 export function SubscriptionFormModal({
   sub,
+  installment = false,
+  creditCards = [],
   userId,
   currencies,
   categories,
@@ -132,6 +138,7 @@ export function SubscriptionFormModal({
     formState: { errors, isSubmitting },
   } = useSubscriptionForm({
     sub,
+    installment,
     currencies,
     categories: formCategories,
     household,
@@ -153,16 +160,19 @@ export function SubscriptionFormModal({
   const watchedBrand = watch("brand_name");
   const brandChanged = (watchedBrand?.trim() || "") !== (sub?.brand_name?.trim() || "");
   const logo = useLogoSearch(
-    watchedBrand?.trim() || watchedName || "",
+    installment ? "" : watchedBrand?.trim() || watchedName || "",
     !!sub?.logo && !brandChanged,
   );
   const watchedEndMode = watch("end_mode");
   const isCredit = sub?.record_type === "credit";
-  const isPaid = !sub && !isCredit && watch("payment_status") === "paid";
+  const canSetInitialPayment = !sub && !isCredit && !installment;
+  const isPaid = canSetInitialPayment && watch("payment_status") === "paid";
   const dateLabel = t(
     isCredit
       ? "received_on"
-      : isPaid
+      : installment
+        ? "spending_installment_next_payment"
+        : isPaid
         ? "historical_paid_date"
         : watchedTrial && !sub
           ? "trial_start_date"
@@ -222,6 +232,8 @@ export function SubscriptionFormModal({
         toast.error(t("backfill_confirm_required"));
         return;
       }
+      const inactive = data.inactive ||
+        (installment && Number(data.payments_completed) === Number(data.payment_limit));
       const body: Record<string, unknown> = {
         record_type: isCredit ? "credit" : "expense",
         name: data.name,
@@ -242,7 +254,7 @@ export function SubscriptionFormModal({
         next_payment: data.next_payment,
         ...(!sub
           ? {
-              start_date: data.trial_enabled
+              start_date: installment || data.trial_enabled
                 ? data.next_payment
                 : backfill.input && backfill.startDate
                   ? backfill.startDate
@@ -250,24 +262,25 @@ export function SubscriptionFormModal({
             }
           : {}),
         payment_method: data.payment_method || null,
+        ...(installment ? { credit_card: data.credit_card } : {}),
         payer: data.payer || null,
         category: data.category,
         notes: data.notes,
         url: sub?.url || "",
         auto_renew:
-          isCredit || data.inactive ? false : data.end_mode === "never" ? data.auto_renew : true,
+          isCredit || inactive ? false : data.end_mode === "never" ? data.auto_renew : true,
         notify: isCredit ? false : data.notify,
         notify_days_before: parseInt(data.notify_days_before),
         notification_reminders:
           !isCredit && data.notification_mode === "custom" ? data.notification_reminders : null,
-        inactive: data.inactive,
+        inactive,
         billing_pauses: isCredit || cycles.find(cycle => cycle.id === data.cycle)?.name === "One-Time" ? [] : billingPauses,
         auto_mark_paid: isCredit ? false : data.auto_mark_paid,
         cancellation_date: data.cancellation_date || null,
         end_date: !isCredit && data.end_mode === "date" ? data.end_date : "",
-        payment_limit: !isCredit && data.end_mode === "payments" ? parseInt(data.payment_limit) : 0,
+        payment_limit: !isCredit && data.end_mode === "payments" ? Number(data.payment_limit) : 0,
         payments_completed:
-          isCredit || data.end_mode === "never" ? 0 : parseInt(data.payments_completed) || 0,
+          isCredit || data.end_mode === "never" ? 0 : Number(data.payments_completed) || 0,
         user: userId,
         ...(isPaid
           ? {
@@ -370,19 +383,28 @@ export function SubscriptionFormModal({
         }}
       >
         <DialogHeader className="shrink-0">
-          <DialogTitle>{sub ? t("edit_subscription") : t("add_subscription")}</DialogTitle>
+          <DialogTitle>
+            {installment
+              ? t(sub ? "spending_edit_installment" : "spending_add_installment")
+              : t(sub ? "edit_subscription" : "add_subscription")}
+          </DialogTitle>
+          {installment && (
+            <DialogDescription>{t("spending_manual_installment_help")}</DialogDescription>
+          )}
         </DialogHeader>
 
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col gap-4">
           <div className="relative z-10 shrink-0 space-y-4 bg-background">
             <div className="space-y-2">
-              <Label htmlFor="subscription-name">{t("brand_display_name")} *</Label>
+              <Label htmlFor="subscription-name">
+                {t(installment ? "spending_installment_name" : "brand_display_name")} *
+              </Label>
               <div className="relative">
                 <span
                   className="pointer-events-none absolute left-1.5 top-1.5 flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border bg-background"
                   aria-hidden="true"
                 >
-                  {watchedBrand?.trim() || watchedName?.trim() || logo.logoPreview || sub?.logo ? (
+                  {!installment && (watchedBrand?.trim() || watchedName?.trim() || logo.logoPreview || sub?.logo) ? (
                     <SubscriptionLogo
                       sub={{
                         name: watchedName || "",
@@ -411,29 +433,63 @@ export function SubscriptionFormModal({
           </div>
 
           <div className="-ml-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain py-1 pl-1 pr-4 [scroll-padding-block:0.25rem] [scrollbar-gutter:stable]">
-            <div className="space-y-2">
-              <Label htmlFor="subscription-brand">{t("brand_name_label")}</Label>
-              <Input
-                id="subscription-brand"
-                maxLength={120}
-                placeholder={t("brand_name_placeholder")}
-                {...register("brand_name")}
-                {...invalidProps("brand_name")}
-              />
-              <p className="text-xs text-muted-foreground">{t("brand_name_help")}</p>
-              {renderError("brand_name")}
-            </div>
-            <SubscriptionLogoSection {...logo} />
+            {!installment && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="subscription-brand">{t("brand_name_label")}</Label>
+                  <Input
+                    id="subscription-brand"
+                    maxLength={120}
+                    placeholder={t("brand_name_placeholder")}
+                    {...register("brand_name")}
+                    {...invalidProps("brand_name")}
+                  />
+                  <p className="text-xs text-muted-foreground">{t("brand_name_help")}</p>
+                  {renderError("brand_name")}
+                </div>
+                <SubscriptionLogoSection {...logo} />
+              </>
+            )}
+
+            {installment && (
+              <div className="space-y-2">
+                <Label htmlFor="installment-credit-card">{t("finance_credit_card")}</Label>
+                <Controller
+                  name="credit_card"
+                  control={control}
+                  render={({ field }) => (
+                    <Select
+                      value={field.value || "none"}
+                      onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
+                    >
+                      <SelectTrigger id="installment-credit-card">
+                        <SelectValue placeholder={t("credit_cards_choose")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("spending_installment_no_card")}</SelectItem>
+                        {creditCards.map((card) => (
+                          <SelectItem key={card.id} value={card.id}>
+                            {creditCardLabel(card)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="subscription-price">
                   {t(
-                    watch("price_changes").length
-                      ? "price_changes_base_price"
-                      : watchedTrial
-                        ? "trial_regular_price"
-                        : "price",
+                    installment
+                      ? "finance_loan_installment_amount"
+                      : watch("price_changes").length
+                        ? "price_changes_base_price"
+                        : watchedTrial
+                          ? "trial_regular_price"
+                          : "price",
                   )}{" "}
                   *
                 </Label>
@@ -485,7 +541,7 @@ export function SubscriptionFormModal({
               </div>
             </div>
 
-            {!isCredit && (
+            {!isCredit && !installment && (
               <SubscriptionPriceChangesEditor
                 control={control}
                 errors={errors}
@@ -494,7 +550,7 @@ export function SubscriptionFormModal({
               />
             )}
 
-            {!isCredit && (
+            {!isCredit && !installment && (
               <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
                 <div className="flex items-center gap-2">
                   <Controller
@@ -588,7 +644,7 @@ export function SubscriptionFormModal({
               </div>
             )}
 
-            {!isCredit ? (
+            {!installment && (!isCredit ? (
               <div className="space-y-3">
                 <div className="space-y-2">
                   <Label htmlFor="subscription-billing-period">{t("billing_period")}</Label>
@@ -667,11 +723,12 @@ export function SubscriptionFormModal({
                 <p className="text-sm font-medium">{t("one_time_payout")}</p>
                 <p className="text-xs text-muted-foreground">{t("one_time_payout_hint")}</p>
               </div>
-            )}
+            ))}
+            {installment && renderError("cycle")}
 
             <div className="space-y-2">
-              <div className={!sub && !isCredit ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : ""}>
-                {!sub && !isCredit && (
+              <div className={canSetInitialPayment ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : ""}>
+                {canSetInitialPayment && (
                   <div className="space-y-2">
                     <Label htmlFor="subscription-payment-status">{t("payment_status")}</Label>
                     <Controller
@@ -723,7 +780,7 @@ export function SubscriptionFormModal({
                   )}
                 </div>
               </div>
-              {!sub && !isCredit && (
+              {canSetInitialPayment && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {isPaid
                     ? t("subscription_paid_date_hint", {
@@ -738,26 +795,28 @@ export function SubscriptionFormModal({
 
             {!isCredit && (
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
-                <div className="space-y-2">
-                  <Label>{t("subscription_ends")}</Label>
-                  <Controller
-                    name="end_mode"
-                    control={control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="never">{t("never")}</SelectItem>
-                          <SelectItem value="date">{t("on_date")}</SelectItem>
-                          <SelectItem value="payments">{t("after_payments")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <p className="text-xs text-muted-foreground">{t("finite_subscription_hint")}</p>
-                </div>
+                {!installment && (
+                  <div className="space-y-2">
+                    <Label>{t("subscription_ends")}</Label>
+                    <Controller
+                      name="end_mode"
+                      control={control}
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="never">{t("never")}</SelectItem>
+                            <SelectItem value="date">{t("on_date")}</SelectItem>
+                            <SelectItem value="payments">{t("after_payments")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <p className="text-xs text-muted-foreground">{t("finite_subscription_hint")}</p>
+                  </div>
+                )}
 
                 {watchedEndMode === "date" && (
                   <div className="space-y-2">
@@ -780,10 +839,13 @@ export function SubscriptionFormModal({
                 {watchedEndMode === "payments" && (
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
-                      <Label>{t("number_of_payments")}</Label>
+                      <Label htmlFor="subscription-payment-limit">
+                        {t(installment ? "spending_installment_count" : "number_of_payments")}
+                      </Label>
                       <Input
+                        id="subscription-payment-limit"
                         type="number"
-                        min="1"
+                        min={installment ? 2 : 1}
                         step="1"
                         {...register("payment_limit")}
                         {...invalidProps("payment_limit")}
@@ -791,8 +853,11 @@ export function SubscriptionFormModal({
                       {renderError("payment_limit")}
                     </div>
                     <div className="space-y-2">
-                      <Label>{t("payments_already_made")}</Label>
+                      <Label htmlFor="subscription-payments-completed">
+                        {t(installment ? "spending_installments_paid" : "payments_already_made")}
+                      </Label>
                       <Input
+                        id="subscription-payments-completed"
                         type="number"
                         min="0"
                         step="1"
@@ -804,13 +869,13 @@ export function SubscriptionFormModal({
                   </div>
                 )}
 
-                {isFiniteSchedule && (
+                {isFiniteSchedule && !installment && (
                   <p className="text-xs text-muted-foreground">{t("finite_auto_renew_hint")}</p>
                 )}
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={installment ? "space-y-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
               <div className="space-y-2">
                 <Label htmlFor="subscription-category">{t("category")} *</Label>
                 <Controller
@@ -848,7 +913,7 @@ export function SubscriptionFormModal({
                   </p>
                 )}
               </div>
-              <div className="space-y-2">
+              <div className={installment ? "hidden" : "space-y-2"}>
                 <Label htmlFor="subscription-payer">{t("payer")}</Label>
                 <Controller
                   name="payer"
@@ -887,7 +952,7 @@ export function SubscriptionFormModal({
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className={installment ? "hidden" : "space-y-2"}>
               <Label>{t("payment_method")}</Label>
               <Controller
                 name="payment_method"
@@ -914,7 +979,7 @@ export function SubscriptionFormModal({
               <Textarea {...register("notes")} rows={2} />
             </div>
 
-            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <div className={installment ? "hidden" : "grid grid-cols-1 items-start gap-4 sm:grid-cols-2"}>
               {!isCredit && (
                 <div className="flex items-center justify-between">
                   <Label htmlFor="subscription-auto-renew">{t("auto_renew")}</Label>
@@ -1003,7 +1068,7 @@ export function SubscriptionFormModal({
               )}
             </div>
 
-            {!isCredit && watchedCycleName && watchedCycleName !== "One-Time" && (
+            {!installment && !isCredit && watchedCycleName && watchedCycleName !== "One-Time" && (
               <SubscriptionPauseEditor
                 subscription={{ ...sub, next_payment: watchedNextPayment, frequency: watchedFrequency,
                   billing_anchor_day: sub?.next_payment.slice(0, 10) === watchedNextPayment ? sub?.billing_anchor_day : undefined,
@@ -1016,7 +1081,7 @@ export function SubscriptionFormModal({
                 cycleName={watchedCycleName} value={billingPauses} onChange={setBillingPauses}
               />
             )}
-            {watchedNotify && !isCredit && (
+            {!installment && watchedNotify && !isCredit && (
               <div className="space-y-3 rounded-2xl border bg-muted/20 p-4">
                 <Label htmlFor="subscription-notification-mode">
                   {t("subscription_notification_schedule")}
@@ -1064,7 +1129,7 @@ export function SubscriptionFormModal({
               </div>
             )}
 
-            {watchedInactive && !isCredit && (
+            {!installment && watchedInactive && !isCredit && (
               <div className="space-y-2">
                 <Label>{t("cancellation_date")}</Label>
                 <Controller
@@ -1075,7 +1140,7 @@ export function SubscriptionFormModal({
               </div>
             )}
 
-            {!sub && !isCredit && !isPaid && (
+            {canSetInitialPayment && !isPaid && (
               <BackfillPaymentsEditor
                 calendar={billingCalendar}
                 start={

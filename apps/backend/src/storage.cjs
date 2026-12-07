@@ -256,6 +256,8 @@ class Repository {
         );
     if (!this.connection.prepare('PRAGMA table_info("bank_statements")').all().some(column => column.name === "credit_card"))
       this.connection.exec("ALTER TABLE bank_statements ADD COLUMN credit_card TEXT NOT NULL DEFAULT ''");
+    if (!this.connection.prepare('PRAGMA table_info("subscriptions")').all().some(column => column.name === "credit_card"))
+      this.connection.exec("ALTER TABLE subscriptions ADD COLUMN credit_card TEXT NOT NULL DEFAULT ''");
     for (const field of ["statement_day", "statement_weekend_adjust"])
       if (!this.connection.prepare('PRAGMA table_info("credit_cards")').all().some(column => column.name === field))
         this.connection.exec(`ALTER TABLE credit_cards ADD COLUMN ${identifier(field)} INTEGER NOT NULL DEFAULT 0`);

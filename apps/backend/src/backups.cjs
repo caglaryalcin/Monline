@@ -40,6 +40,7 @@ const MIGRATED_COLUMNS = {
     "billing_pauses",
     "brand_name",
     "sharing",
+    "credit_card",
     "notification_reminders",
     "statement_imported",
     "billing_anchor_day",

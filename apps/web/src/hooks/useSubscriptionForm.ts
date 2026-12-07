@@ -31,6 +31,7 @@ const _schemaShape = z.object({
   payment_status: z.enum(["unpaid", "paid"]),
   start_date: z.string(),
   payment_method: z.string(),
+  credit_card: z.string(),
   payer: z.string(),
   category: z.string(),
   notes: z.string(),
@@ -57,6 +58,7 @@ export type SubscriptionFormValues = z.infer<typeof _schemaShape>;
 
 interface UseSubscriptionFormInput {
   sub: Subscription | null;
+  installment?: boolean;
   currencies: Currency[];
   categories: Category[];
   household: Household[];
@@ -76,6 +78,7 @@ const toDateOnly = (value: string | null | undefined): string => {
 
 export function useSubscriptionForm({
   sub,
+  installment = false,
   currencies,
   categories,
   household,
@@ -97,7 +100,11 @@ export function useSubscriptionForm({
         .number()
         .nonnegative()
         .nullable()
-        .refine((value) => value !== null, t("required")),
+        .refine((value) => value !== null, t("required"))
+        .refine(
+          (value) => !installment || value === null || value > 0 || value === sub?.price,
+          t("spending_installment_positive_amount"),
+        ),
       currency: z.string().min(1, t("required")),
       price_changes: z
         .array(
@@ -125,6 +132,7 @@ export function useSubscriptionForm({
         .refine((date) => !date || isValidISODate(date), t("validation_date")),
       start_date: z.string(),
       payment_method: z.string(),
+      credit_card: z.string(),
       payer: z.string(),
       category: z
         .string()
@@ -244,11 +252,11 @@ export function useSubscriptionForm({
       if (values.end_mode === "payments") {
         const limit = Number(values.payment_limit);
         const completed = Number(values.payments_completed);
-        if (!Number.isInteger(limit) || limit < 1) {
+        if (!Number.isSafeInteger(limit) || limit < (installment ? 2 : 1)) {
           context.addIssue({
             code: "custom",
             path: ["payment_limit"],
-            message: t("positive_payment_limit"),
+            message: t(installment ? "spending_installment_min_count" : "positive_payment_limit"),
           });
         }
         if (
@@ -262,7 +270,7 @@ export function useSubscriptionForm({
             path: ["payments_completed"],
             message: t(values.payments_completed.trim() ? "payments_completed_range" : "required"),
           });
-        } else if (completed === limit && !values.inactive) {
+        } else if (completed === limit && !values.inactive && !installment) {
           context.addIssue({
             code: "custom",
             path: ["payments_completed"],
@@ -289,6 +297,7 @@ export function useSubscriptionForm({
       payment_status: "unpaid",
       start_date: new Date().toISOString().split("T")[0],
       payment_method: "",
+      credit_card: "",
       payer: "",
       category: "",
       notes: "",
@@ -305,7 +314,7 @@ export function useSubscriptionForm({
       inactive: false,
       auto_mark_paid: false,
       cancellation_date: "",
-      end_mode: "never",
+      end_mode: installment ? "payments" : "never",
       end_date: "",
       payment_limit: "",
       payments_completed: "0",
@@ -336,6 +345,7 @@ export function useSubscriptionForm({
         payment_status: "unpaid",
         start_date: toDateOnly(sub.start_date) || new Date().toISOString().split("T")[0],
         payment_method: sub.payment_method || "",
+        credit_card: sub.credit_card || "",
         payer: sub.payer || "",
         category: sub.category || "",
         notes: sub.notes || "",
@@ -368,12 +378,13 @@ export function useSubscriptionForm({
         price_changes: [],
         currency: mainCur?.id || currencies[0]?.id || "",
         frequency: "1",
-        cycle: monthCycle?.id || cycles[0]?.id || "",
+        cycle: monthCycle?.id || (installment ? "" : cycles[0]?.id) || "",
         billing_preset: monthCycle ? "monthly" : "custom",
         next_payment: nextMonthDate(),
         payment_status: "unpaid",
         start_date: new Date().toISOString().split("T")[0],
-        payment_method: paymentMethods?.find((method) => method.is_main)?.id || "",
+        payment_method: installment ? "" : paymentMethods?.find((method) => method.is_main)?.id || "",
+        credit_card: "",
         payer: defaultPayer,
         category: "",
         notes: "",
@@ -390,13 +401,13 @@ export function useSubscriptionForm({
         inactive: false,
         auto_mark_paid: false,
         cancellation_date: "",
-        end_mode: "never",
+        end_mode: installment ? "payments" : "never",
         end_date: "",
         payment_limit: "",
         payments_completed: "0",
       });
     }
-  }, [sub, currencies, cycles, household, paymentMethods, reset]);
+  }, [sub, installment, currencies, cycles, household, paymentMethods, reset]);
 
   const watchedCurrency = watch("currency");
   const selectedCurrency = currencies.find((c) => c.id === watchedCurrency);
