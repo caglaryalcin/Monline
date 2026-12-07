@@ -1,4 +1,4 @@
-import { type ReactNode,useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -10,6 +10,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 interface ConfirmDialogProps {
@@ -21,6 +22,7 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   confirmOnEnter?: boolean;
   confirmDisabled?: boolean;
+  trigger?: ReactNode;
 }
 
 export function ConfirmDialog({
@@ -32,12 +34,14 @@ export function ConfirmDialog({
   onConfirm,
   confirmOnEnter = false,
   confirmDisabled = false,
+  trigger,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
   const confirmRef = useRef<HTMLButtonElement>(null);
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent
         className="rounded-3xl border-border/50 shadow-2xl"
         onOpenAutoFocus={(event) => {

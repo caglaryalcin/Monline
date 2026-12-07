@@ -1,8 +1,10 @@
 const {
   repository, Record, routerAdd, UnauthorizedError, NotFoundError, BadRequestError,
-  onRecordCreate, onRecordUpdate, apiLimits,
+  onRecordCreate, onRecordUpdate, onRecordDelete, apiLimits,
 } = require("../runtime.cjs");
 const cards = require("./lib/pure/credit-cards.js");
+const { validDate } = require("./lib/pure/backfill-schedule.js");
+const { ledgerCardResolver } = require("./lib/pure/card-calendar-payments.js");
 
 function owner(e) {
   if (!e.auth || e.auth.collection().name !== "users") throw new UnauthorizedError();
@@ -90,3 +92,47 @@ routerAdd("DELETE", "/api/credit-cards/{id}", e => {
   repository.runInTransaction(tx => tx.delete(owned(tx, "credit_cards", e.request.pathValue("id"), user)));
   return e.json(200, { deleted: true });
 });
+onRecordDelete((e) => {
+  for (const payment of e.app.findRecordsByFilter("credit_card_payments", "credit_card = {:card}", "", 0, 0, { card: e.record.id }))
+    e.app.delete(payment);
+  return e.next();
+}, "credit_cards");
+
+routerAdd("POST", "/api/credit-cards/{id}/payments", (e) => {
+  const user = owner(e);
+  const { paid_date, ledger_entry_id, cycle_month } = e.requestInfo().body || {};
+  const ledger = ledger_entry_id !== undefined;
+  if (!validDate(paid_date) || paid_date < "1970-01-01" || paid_date > "2200-12-31" ||
+      (ledger ? typeof ledger_entry_id !== "string" || cycle_month !== undefined :
+        typeof cycle_month !== "string" || !validDate(`${cycle_month}-01`)))
+    throw new BadRequestError("card_calendar_payment_invalid");
+  repository.runInTransaction((tx) => {
+    const card = owned(tx, "credit_cards", e.request.pathValue("id"), user);
+    if (ledger) {
+      const entry = owned(tx, "finance_entries", ledger_entry_id, user);
+      const row = owned(tx, "finance_rows", entry.getString("row_id"), user);
+      if (row.getString("kind") !== "expense" || row.getString("expense_type") !== "credit_card" || row.getBool("is_deleted"))
+        throw new BadRequestError("card_calendar_payment_invalid");
+      const data = Object.fromEntries(["finance_rows", "bank_statements", "finance_statement_links"].map((collection) => [collection,
+        tx.findRecordsByFilter(collection, "user = {:user}", "", 0, 0, { user }).map((record) => record.publicExport()),
+      ]));
+      if (ledgerCardResolver(data)(row.id, entry.getString("date").slice(0, 7)) !== card.id)
+        throw new BadRequestError("card_calendar_payment_invalid");
+      if (entry.getString("status") === "settled") return;
+      if (entry.getString("status") !== "planned") throw new BadRequestError("card_calendar_payment_invalid");
+      entry.set("status", "settled");
+      entry.set("settled_date", paid_date);
+      tx.save(entry);
+      return;
+    }
+    const [existing] = tx.findRecordsByFilter("credit_card_payments",
+      "user = {:user} && credit_card = {:card} && cycle_month = {:cycle}", "", 1, 0,
+      { user, card: card.id, cycle: cycle_month });
+    if (existing) return;
+    const payment = new Record(tx.findCollectionByNameOrId("credit_card_payments"));
+    for (const [key, value] of Object.entries({ user, credit_card: card.id, cycle_month, paid_date }))
+      payment.set(key, value);
+    tx.save(payment);
+  });
+  return e.json(200, { paid: true });
+}, apiLimits.bodyLimit(2048));

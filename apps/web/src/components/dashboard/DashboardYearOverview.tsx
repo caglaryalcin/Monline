@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import type { BudgetPeriod } from "@/lib/budgetPeriod";
 import client from "@/lib/client";
+import { LS_KEYS } from "@/lib/constants";
 import {
   dashboardPaymentHistory,
   type DashboardPaymentSection,
@@ -43,10 +44,9 @@ const PAYMENT_GRAPH_COLORS: Record<DashboardPaymentSection, string> = {
   bills: "hsl(var(--primary))",
   loans: "hsl(var(--primary))",
 };
-const paymentSectionKey = (userId: string) => `monline-dashboard-payment-section:${userId}`;
 function savedPaymentSection(userId: string): DashboardPaymentSection {
   try {
-    const saved = localStorage.getItem(paymentSectionKey(userId));
+    const saved = localStorage.getItem(LS_KEYS.dashboardPaymentSection(userId));
     if (saved && Object.prototype.hasOwnProperty.call(PAYMENT_GRAPH_COLORS, saved))
       return saved as DashboardPaymentSection;
   } catch {
@@ -75,7 +75,7 @@ export function DashboardYearOverview({
   useEffect(() => {
     if (!userId) return;
     try {
-      localStorage.setItem(paymentSectionKey(userId), section);
+      localStorage.setItem(LS_KEYS.dashboardPaymentSection(userId), section);
     } catch {
     }
   }, [userId, section]);

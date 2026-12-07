@@ -10,6 +10,8 @@ export const creditCardsService = {
   create: (value: CreditCardInput, statement_ids: string[]) => api.post<CreditCard>("/api/credit-cards", { ...value, statement_ids }),
   update: (id: string, value: CreditCardInput) => api.put<CreditCard>(`/api/credit-cards/${id}`, value),
   remove: (id: string) => api.del(`/api/credit-cards/${id}`),
+  markPaid: (id: string, value: { paid_date: string } & ({ ledger_entry_id: string } | { cycle_month: string })) =>
+    api.post<{ paid: boolean }>(`/api/credit-cards/${id}/payments`, value),
   assign: (id: string, statement_ids: string[]) => api.post(`/api/credit-cards/${id}/statements`, { statement_ids }),
   sourceDetails: async (id: string) => savedStatementCard(await client.collection("bank_statements").getOne<SavedStatement>(id)),
   saveDetails: (id: string, file_hash: string, card_details: StatementCardDetails) =>

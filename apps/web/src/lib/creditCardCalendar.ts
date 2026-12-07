@@ -1,11 +1,15 @@
-import { type CreditCard,supportedCardBank } from "@/lib/creditCards";
+import { type CreditCard, supportedCardBank } from "@/lib/creditCards";
+import type { CardCalendarPayment } from "@/lib/spending";
 
 export interface CreditCardClosing {
-  kind: "closing" | "payment_due";
+  kind: "closing" | "payment_due" | "payment";
   card: CreditCard;
   date: string;
   original_date: string;
   cycle_month: string;
+  payment?: CardCalendarPayment;
+  paymentStatus?: "paid" | "partial" | "unpaid" | "recorded" | "unknown";
+  ledgerEntryId?: string;
 }
 function dateString(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -40,4 +44,44 @@ export function creditCardClosings(cards: CreditCard[], year: number, month: num
       return events.filter(item => item.date >= from && item.date <= to);
     });
   }).sort((a, b) => a.date.localeCompare(b.date) || a.card.id.localeCompare(b.card.id));
+}
+
+export function calendarCardEvents(cards: CreditCard[], payments: CardCalendarPayment[], year: number, month: number, adjacent = false) {
+  const from = dateString(new Date(year, month - 1, adjacent ? -5 : 1, 12));
+  const to = dateString(new Date(year, month, adjacent ? 6 : 0, 12));
+  const cardById = new Map(cards.map((card) => [card.id, card]));
+  const scheduled = creditCardClosings(cards, year, month, adjacent).map((event): CreditCardClosing => {
+    if (event.kind !== "payment_due") return event;
+    const [cycleYear, cycleMonth] = event.cycle_month.split("-").map(Number);
+    const close = creditCardClosing(event.card, cycleYear, cycleMonth)?.date ?? event.date;
+    const related = payments.filter((payment) => payment.card_id === event.card.id &&
+      (payment.manual_cycle ? payment.manual_cycle === event.cycle_month :
+        payment.payment_month === event.date.slice(0, 7) || (payment.paid && payment.date >= close && payment.date <= event.date)));
+    const paid = related.some((payment) => payment.paid);
+    const planned = related.filter((payment) => !payment.paid);
+    const confirmed = related.some((payment) => payment.paid && (payment.manual_cycle || payment.id.startsWith("ledger:")));
+    return { ...event, ledgerEntryId: planned.length === 1 ? planned[0].id.slice("ledger:".length) : undefined,
+      paymentStatus: paid && planned.length ? "partial" : planned.length ? "unpaid" : confirmed ? "paid" : paid ? "recorded" : "unknown" };
+  });
+  for (const payment of payments) {
+    const card = cardById.get(payment.card_id);
+    if (!card || payment.date < from || payment.date > to) continue;
+    if (payment.manual_cycle && payments.some((entry) =>
+      entry.paid && !entry.manual_cycle && entry.card_id === payment.card_id && entry.date === payment.date)) continue;
+    scheduled.push({ kind: "payment", card, date: payment.date, original_date: payment.date,
+      cycle_month: payment.manual_cycle || payment.payment_month, payment, paymentStatus: payment.paid ? "paid" : "unpaid",
+      ledgerEntryId: !payment.paid && payment.id.startsWith("ledger:") ? payment.id.slice("ledger:".length) : undefined });
+  }
+  return scheduled.sort((a, b) => a.date.localeCompare(b.date) || a.card.id.localeCompare(b.card.id));
+}
+
+export function canMarkCardPayment(event: CreditCardClosing) {
+  return !!event.ledgerEntryId || (event.kind === "payment_due" &&
+    (event.paymentStatus === "unknown" || event.paymentStatus === "recorded"));
+}
+
+export function cardCalendarLabel(event: CreditCardClosing) {
+  if (event.kind === "closing") return "credit_cards_statement_day";
+  if (event.kind === "payment_due") return "credit_cards_payment_due";
+  return "card_calendar_payment";
 }

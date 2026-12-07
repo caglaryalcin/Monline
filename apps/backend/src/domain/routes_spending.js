@@ -74,9 +74,12 @@ routerAdd("GET", "/api/spending", (e) => {
     throw new UnauthorizedError();
   let result;
   repository.runInTransaction((tx) => {
-    result = spendingData(loadSpendingData(tx, e.auth.id), {
+    const data = loadSpendingData(tx, e.auth.id);
+    result = spendingData(data, {
       trackingOnly: true,
     });
+    result.card_calendar_payments = require("./lib/pure/card-calendar-payments.js")
+      .cardCalendarPayments(data, result.events);
   });
   return e.json(200, result);
 });

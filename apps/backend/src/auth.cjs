@@ -16,6 +16,7 @@ const cookieValue = (req, name) =>
     ?.slice(name.length + 1) || "";
 const tokens = () => crypto.randomBytes(32).toString("base64url");
 const DAY = 24 * 60 * 60 * 1000;
+const passwordValid = (password, stored) => bcrypt.compare(String(password), stored || "");
 
 function createAuth(repository) {
   const db = repository.connection;
@@ -99,8 +100,6 @@ function createAuth(repository) {
       remember: sessionDetails(token)?.remember === 1,
     });
   };
-  const passwordValid = (password, stored) =>
-    bcrypt.compare(String(password), stored || "");
   const requireUser = (req) => {
     if (!req.user) throw new UnauthorizedError();
     return req.user;
@@ -416,4 +415,4 @@ function validatePassword(value) {
       },
     );
 }
-module.exports = { createAuth, validatePassword, hash };
+module.exports = { createAuth, passwordValid, validatePassword, hash };

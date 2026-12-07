@@ -263,15 +263,9 @@ class Repository {
         this.connection.exec(`ALTER TABLE credit_cards ADD COLUMN ${identifier(field)} INTEGER NOT NULL DEFAULT 0`);
     if (!this.connection.prepare('PRAGMA table_info("credit_cards")').all().some(column => column.name === "network"))
       this.connection.exec("ALTER TABLE credit_cards ADD COLUMN network TEXT NOT NULL DEFAULT ''");
-    if (
-      !this.connection
-        .prepare('PRAGMA table_info("bank_statements")')
-        .all()
-        .some((column) => column.name === "tracking_hidden")
-    )
-      this.connection.exec(
-        "ALTER TABLE bank_statements ADD COLUMN tracking_hidden INTEGER NOT NULL DEFAULT 0",
-      );
+    for (const field of ["tracking_hidden", "installments_hidden"])
+      if (!this.connection.prepare('PRAGMA table_info("bank_statements")').all().some((column) => column.name === field))
+        this.connection.exec(`ALTER TABLE bank_statements ADD COLUMN ${identifier(field)} INTEGER NOT NULL DEFAULT 0`);
     if (
       !this.connection
         .prepare('PRAGMA table_info("subscriptions")')
@@ -1040,16 +1034,18 @@ class Repository {
           meta: { senderAddress: "", senderName: "Monline" },
         };
   }
-  cleanupFiles() {
+  cleanupFiles(onlyRecords) {
     let deleted = 0;
     for (const entry of schema) {
       const fields = entry.fields.filter((field) => field.type === "file");
-      if (!fields.length) continue;
+      const selected = onlyRecords?.get(entry.name);
+      if (!fields.length || (onlyRecords && !selected?.size)) continue;
       const root = path.join(this.directory, "storage", entry.name);
       if (!fs.existsSync(root)) continue;
       for (const folder of fs.readdirSync(root, { withFileTypes: true })) {
         if (!folder.isDirectory() || !/^[a-z0-9]{15}$/.test(folder.name))
           continue;
+        if (selected && !selected.has(folder.name)) continue;
         let record = null;
         try {
           record = this.findRecordById(entry.name, folder.name);

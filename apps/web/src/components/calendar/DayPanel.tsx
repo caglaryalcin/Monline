@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatBillingPeriod } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
-import type { CreditCardClosing } from "@/lib/creditCardCalendar";
+import { canMarkCardPayment, cardCalendarLabel, type CreditCardClosing } from "@/lib/creditCardCalendar";
 import { creditCardLabel } from "@/lib/creditCards";
 import { isCredit } from "@/lib/recordTypes";
-import { cn, formatDate, formatPrice } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, formatPrice } from "@/lib/utils";
 import type { Currency, PaymentRecord } from "@/types";
 
 import { paymentAppearance } from "./paymentAppearance";
@@ -31,6 +31,7 @@ interface DayPanelProps {
   paymentTracking: boolean;
   paymentRecords: PaymentRecord[];
   onSelectEntry: (entry: DayEntry) => void;
+  onMarkCardPaid: (event: CreditCardClosing) => void;
   onClose: () => void;
 }
 
@@ -47,6 +48,7 @@ export function DayPanel({
   t,
   paymentRecords,
   onSelectEntry,
+  onMarkCardPaid,
   onClose,
 }: DayPanelProps) {
   const dateLabel = formatDate(toDateStr(new Date(year, month - 1, day)));
@@ -82,9 +84,9 @@ export function DayPanel({
                   })}
                 </span>
               </p>
-            ) : (
+            ) : cardClosings.length === 0 ? (
               <p className="text-xs text-muted-foreground mt-0.5">{t("no_subscriptions_due")}</p>
-            )}
+            ) : null}
           </div>
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}>
             <X className="h-4 w-4" />
@@ -93,10 +95,19 @@ export function DayPanel({
 
         {cardClosings.length > 0 && <section className="space-y-3 border-b p-4" aria-label={t("credit_cards_calendar_dates")}>
           <h3 className="text-sm font-semibold">{t("credit_cards_calendar_dates")}</h3>
-          {cardClosings.map(event => <div key={`${event.card.id}-${event.cycle_month}-${event.kind}`} className="space-y-1 text-sm">
-            <p className="flex items-center gap-2 text-xs"><span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-sm", event.kind === "payment_due" ? "bg-white ring-1 ring-inset ring-primary/40" : "bg-amber-300")} />{t(event.kind === "payment_due" ? "credit_cards_payment_due" : "credit_cards_statement_day")}</p>
+          {cardClosings.map(event => <div key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`} className="space-y-1 text-sm">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span>{t(cardCalendarLabel(event))}</span>
+              {event.paymentStatus && <Badge variant="outline" className={cn(event.paymentStatus === "paid" && "text-emerald-600 dark:text-emerald-400", event.paymentStatus === "unpaid" && "text-destructive")}>
+                {t(`card_calendar_${event.paymentStatus}`)}
+              </Badge>}
+              {event.payment?.amount != null && event.payment.currency && <span className="font-medium tabular-nums">{formatCurrency(event.payment.amount, event.payment.currency, {})}</span>}
+            </div>
             <a href="/statements" className="font-medium text-primary underline underline-offset-2">{creditCardLabel(event.card)}</a>
             {event.date !== event.original_date && <p className="text-xs text-muted-foreground">{formatDate(event.original_date)} → {formatDate(event.date)}</p>}
+            {canMarkCardPayment(event) && <div>
+              <Button type="button" size="sm" variant="outline" onClick={() => onMarkCardPaid(event)}>{t("card_calendar_mark_paid")}</Button>
+            </div>}
           </div>)}
         </section>}
         {entries.length > 0 && (

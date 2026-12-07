@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { QuickPaymentDialog } from "@/components/QuickPaymentDialog";
 import { ScopedTransferActions } from "@/components/ScopedTransferActions";
 import { SubscriptionFormModal } from "@/components/SubscriptionFormModal";
+import { CardDebtDialog } from "@/components/subscriptions/CardDebtDialog";
 import { LoansSection } from "@/components/subscriptions/LoansSection";
 import { ManualBillDialog } from "@/components/subscriptions/ManualBillDialog";
 import { ReactivateSubscriptionDialog } from "@/components/subscriptions/ReactivateSubscriptionDialog";
@@ -22,6 +23,7 @@ import {
 } from "@/components/subscriptions/subscriptionsPage.types";
 import { SubscriptionsPageHeader } from "@/components/subscriptions/SubscriptionsPageHeader";
 import { SubscriptionsToolbar } from "@/components/subscriptions/SubscriptionsToolbar";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
@@ -35,6 +37,7 @@ import { installmentSchedule } from "@/lib/installmentSchedule";
 import { queryKeys } from "@/lib/queryKeys";
 import { EMPTY_SPENDING, isBillRecord, spendingKey, subscriptionSection } from "@/lib/spending";
 import { toast } from "@/lib/toast";
+import { type CardDebt, cardDebtsKey, cardDebtsService } from "@/services/cardDebts";
 import { categoriesService } from "@/services/categories";
 import { creditCardsService } from "@/services/creditCards";
 import { currenciesService } from "@/services/currencies";
@@ -69,20 +72,23 @@ export function SubscriptionSections({
   const [filters, setFilters] = useState<SubscriptionFiltersState>(INITIAL_SUBSCRIPTION_FILTERS);
   const [showForm, setShowForm] = useState(false);
   const [showBillForm, setShowBillForm] = useState(false);
+  const [debtForm, setDebtForm] = useState<{ debt?: CardDebt; payment?: boolean } | null>(null);
+  const [debtToDelete, setDebtToDelete] = useState<CardDebt | null>(null);
   const [editSubscription, setEditSubscription] = useState<Subscription | null>(null);
   const [reactivateSubscription, setReactivateSubscription] = useState<Subscription | null>(null);
   const [historySubscription, setHistorySubscription] = useState<Subscription | null>(null);
   const [sharingSubscription, setSharingSubscription] = useState<Subscription | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+  const bulkScope = section === "installments" ? "installments" : "subscriptions";
+  const [deleteAllScope, setDeleteAllScope] = useState<typeof bulkScope | null>(null);
   const deleteAllMutation = useMutation({
-    mutationFn: () => subscriptionsService.deleteAll(),
-    onSuccess: async () => {
-      setDeleteAllOpen(false);
+    mutationFn: (scope: typeof bulkScope) => scope === "installments" ? subscriptionsService.deleteAllInstallments() : subscriptionsService.deleteAll(),
+    onSuccess: async (_result, scope) => {
+      setDeleteAllScope(null);
       await queryClient.invalidateQueries();
-      toast.success(t("all_subscriptions_deleted"));
+      toast.success(t(scope === "installments" ? "all_installments_deleted" : "all_subscriptions_deleted"));
     },
-    onError: () => toast.error(t("error_deleting_subscription")),
+    onError: (_error, scope) => toast.error(t(scope === "installments" ? "error_deleting_installments" : "error_deleting_subscription")),
   });
   const [showFilters, setShowFilters] = usePersistentDisclosure(
     userId,
@@ -134,6 +140,18 @@ export function SubscriptionSections({
     queryFn: creditCardsService.list,
     enabled: !!userId && section === "installments",
   }).data?.cards;
+
+  const debts = useQuery({
+    queryKey: cardDebtsKey(userId),
+    queryFn: cardDebtsService.list,
+    enabled: !!userId && section === "installments",
+  });
+  const refreshDebts = () => queryClient.invalidateQueries({ queryKey: cardDebtsKey(userId) });
+  const deleteDebt = useMutation({
+    mutationFn: cardDebtsService.remove,
+    onSuccess: async () => { setDebtToDelete(null); await refreshDebts(); },
+    onError: () => toast.error(t("card_debt_failed")),
+  });
 
   const { data: household = [] } = useQuery({
     queryKey: queryKeys.household.all(userId),
@@ -355,16 +373,23 @@ export function SubscriptionSections({
             ) : undefined
           }
           createAction={
-            <SubscriptionsPageHeader
-              onCreate={handleCreate}
-              createLabel={
-                section === "installments"
-                  ? t("spending_add_installment")
-                  : section === "bills"
-                    ? t("spending_add_bill")
-                    : undefined
-              }
-            />
+            <>
+              <SubscriptionsPageHeader
+                onCreate={handleCreate}
+                createLabel={
+                  section === "installments"
+                    ? t("spending_add_installment")
+                    : section === "bills"
+                      ? t("spending_add_bill")
+                      : undefined
+                }
+              />
+              {section === "installments" && (
+                <Button variant="outline" className="h-11 rounded-xl" onClick={() => setDebtForm({})}>
+                  {t("card_debt_add")}
+                </Button>
+              )}
+            </>
           }
           searchTerm={searchTerm}
           showFilters={showFilters}
@@ -377,18 +402,22 @@ export function SubscriptionSections({
           onToggleFilters={() => setShowFilters((current) => !current)}
           onCycleSort={toggleSortDir}
           onViewChange={setView}
-          onDeleteAll={() => setDeleteAllOpen(true)}
+          onDeleteAll={section === "bills" ? undefined : () => setDeleteAllScope(bulkScope)}
+          deleteAllLabel={section === "installments" ? t("delete_all_installments") : undefined}
           deleteAllDisabled={
             isLoading ||
             deleteAllMutation.isPending ||
-            !(
+            !(section === "installments" ? (
+              subscriptions.some((sub) => subscriptionSection(sub) === "installments") ||
+              spending.data?.installments.length || spending.data?.unmatched_installments.length
+            ) : (
               subscriptions.length ||
               spending.data?.tracked_statements_count ||
               spending.data?.imported_payments_count ||
               spending.data?.events.some((event) => event.source === "statement") ||
               spending.data?.installments.length ||
               spending.data?.unmatched_installments.length
-            )
+            ))
           }
           transferActions={
             <ScopedTransferActions
@@ -423,6 +452,8 @@ export function SubscriptionSections({
                   ...new Set([
                     ...(spending.data?.statement_months ?? []),
                     ...installmentPayments.map((plan) => plan.period),
+                    ...filteredSubscriptions.flatMap((plan) => plan.next_payment ? [plan.next_payment.slice(0, 7)] : []),
+                    ...(debts.data ?? []).flatMap((debt) => debt.next_date ? [debt.next_date.slice(0, 7)] : []),
                   ]),
                 ]
                   .sort()
@@ -436,6 +467,7 @@ export function SubscriptionSections({
           {t("spending_load_failed")}
         </p>
       )}
+      {section === "installments" && debts.isError && <p role="alert" className="text-sm text-destructive">{t("card_debt_failed")}</p>}
       {spending.isPending && ["installments", "bills", "loans"].includes(section) && (
         <p role="status" className="text-sm text-muted-foreground">
           {t("loading")}
@@ -450,9 +482,9 @@ export function SubscriptionSections({
         />
       ) : null}
 
-      {section !== "loans" &&
+      {section !== "loans" && section !== "installments" &&
         (filteredSubscriptions.length > 0 ||
-          (section !== "installments" && section !== "bills")) && (
+          section !== "bills") && (
           <div className="space-y-3">
             <SubscriptionsGrid
               quickPayments={quickPayments.actions}
@@ -462,7 +494,6 @@ export function SubscriptionSections({
               layout={view}
               mainCurrency={mainCurrency}
               currencies={currencies}
-              creditCards={section === "installments" ? creditCards : undefined}
               convertCurrency={user?.convert_currency}
               showCurrencyCode={user?.show_currency_code}
               showProgress={user?.subscription_progress}
@@ -506,6 +537,15 @@ export function SubscriptionSections({
           month={section === "bills" ? billFilterMonth : month}
           year={section === "bills" && !billMonth ? selectedBillYear : undefined}
           layout={view}
+          manualPlans={section === "installments" ? filteredSubscriptions : undefined}
+          cardDebts={debts.data}
+          creditCards={creditCards}
+          onEditPlan={handleEdit}
+          onDeletePlan={setDeleteId}
+          onHistory={setHistorySubscription}
+          onEditDebt={(debt) => setDebtForm({ debt })}
+          onPayDebt={(debt) => setDebtForm({ debt, payment: true })}
+          onDeleteDebt={setDebtToDelete}
         />
       )}
 
@@ -535,6 +575,10 @@ export function SubscriptionSections({
       )}
       {showBillForm && (
         <ManualBillDialog month={billFilterMonth} onClose={() => setShowBillForm(false)} />
+      )}
+      {section === "installments" && debtForm && (
+        <CardDebtDialog {...debtForm} month={month} creditCards={creditCards ?? []} currencies={currencies}
+          onClose={() => setDebtForm(null)} onSaved={refreshDebts} />
       )}
       {reactivateSubscription && <ReactivateSubscriptionDialog subscription={reactivateSubscription}
         onClose={() => setReactivateSubscription(null)} />}
@@ -574,17 +618,20 @@ export function SubscriptionSections({
         open={!!deleteId}
         confirmOnEnter
         onOpenChange={(nextOpen) => !nextOpen && setDeleteId(null)}
-        title={t("delete_subscription")}
-        description={t("confirm_delete_subscription")}
+        title={t(section === "installments" ? "card_debt_delete_installment" : "delete_subscription")}
+        description={t(section === "installments" ? "card_debt_delete_installment_help" : "confirm_delete_subscription")}
         onConfirm={() => deleteId && deleteMutation.mutate(deleteId)}
       />
+      <ConfirmDialog open={!!debtToDelete} onOpenChange={(open) => !open && setDebtToDelete(null)}
+        title={t("card_debt_delete")} description={t("card_debt_delete_help", { name: debtToDelete?.name ?? "" })}
+        onConfirm={() => debtToDelete && !deleteDebt.isPending && deleteDebt.mutate(debtToDelete.id)} />
       <ConfirmDialog
-        open={deleteAllOpen}
-        onOpenChange={setDeleteAllOpen}
-        title={t("delete_all_subscriptions")}
-        description={t("delete_all_subscriptions_confirm", { count: subscriptions.length })}
+        open={section !== "bills" && deleteAllScope === bulkScope}
+        onOpenChange={(open) => { if (!open) setDeleteAllScope(null); }}
+        title={t(bulkScope === "installments" ? "delete_all_installments" : "delete_all_subscriptions")}
+        description={bulkScope === "installments" ? t("delete_all_installments_confirm") : t("delete_all_subscriptions_confirm", { count: subscriptions.length })}
         onConfirm={() => {
-          if (!deleteAllMutation.isPending) deleteAllMutation.mutate();
+          if (deleteAllScope && deleteAllScope === bulkScope && !deleteAllMutation.isPending) deleteAllMutation.mutate(deleteAllScope);
         }}
       />
     </div>

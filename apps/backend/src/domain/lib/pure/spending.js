@@ -319,6 +319,9 @@ function spendingData(data, { trackingOnly = false } = {}) {
     (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
   );
   if (trackingOnly) {
+    const hiddenInstallmentStatements = new Set(data.bank_statements
+      .filter((statement) => statement.tracking_hidden || statement.installments_hidden)
+      .map((statement) => statement.id));
     const hiddenEvents = new Set(
       events
         .filter(
@@ -338,13 +341,13 @@ function spendingData(data, { trackingOnly = false } = {}) {
       ...(pendingBills.length ? { pending_bills: pendingBills } : {}),
       events: events.filter((event) => !hiddenEvents.has(event.id)),
       installments: installments.filter(
-        (plan) => !hiddenStatements.has(plan.statement_id),
+        (plan) => !hiddenInstallmentStatements.has(plan.statement_id),
       ),
       issues: issues.filter(
         (issue) => !hiddenStatements.has(issue.statement_id),
       ),
       unmatched_installments: unmatchedInstallments.filter(
-        (id) => !hiddenStatements.has(id),
+        (id) => !hiddenInstallmentStatements.has(id),
       ),
       calendar_moves: data.calendar_moves || [],
       tracked_statements_count:

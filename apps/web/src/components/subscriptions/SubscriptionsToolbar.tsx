@@ -36,6 +36,7 @@ interface SubscriptionsToolbarProps {
   onCycleSort: () => void;
   onViewChange: (view: "grid" | "list") => void;
   onDeleteAll?: () => void;
+  deleteAllLabel?: string;
   deleteAllDisabled?: boolean;
   transferActions?: ReactNode;
   primaryAction?: ReactNode;
@@ -55,12 +56,14 @@ export function SubscriptionsToolbar({
   onCycleSort,
   onViewChange,
   onDeleteAll,
+  deleteAllLabel,
   deleteAllDisabled,
   transferActions,
   primaryAction,
   createAction,
 }: SubscriptionsToolbarProps) {
   const { t } = useTranslation();
+  const deleteLabel = deleteAllLabel ?? t("delete_all_subscriptions");
 
   return (
     <PageToolbar
@@ -74,11 +77,11 @@ export function SubscriptionsToolbar({
               className="h-11 gap-2 rounded-xl border-destructive/40 text-destructive"
               disabled={deleteAllDisabled}
               onClick={onDeleteAll}
-              title={t("delete_all_subscriptions")}
-              aria-label={t("delete_all_subscriptions")}
+              title={deleteLabel}
+              aria-label={deleteLabel}
             >
               <Trash2 className="h-4 w-4" />
-              <span className="hidden xl:inline">{t("delete_all_subscriptions")}</span>
+              <span className="hidden xl:inline">{deleteLabel}</span>
             </Button>
           )}
           {transferActions}

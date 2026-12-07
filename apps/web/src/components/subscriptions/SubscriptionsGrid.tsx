@@ -8,7 +8,6 @@ import type {
   SubscriptionPriceDisplay,
 } from "@/components/subscriptions/subscriptionsPage.types";
 import { Separator } from "@/components/ui/separator";
-import { type CreditCard, creditCardLabel } from "@/lib/creditCards";
 import type { QuickPaymentActions } from "@/lib/quickPayment";
 import { cn } from "@/lib/utils";
 import type { Currency, Subscription } from "@/types";
@@ -78,7 +77,6 @@ interface SubscriptionsGridProps {
   layout?: "grid" | "list";
   mainCurrency?: Currency;
   currencies?: Currency[];
-  creditCards?: CreditCard[];
   convertCurrency?: boolean;
   showCurrencyCode?: boolean;
   showProgress?: boolean;
@@ -106,7 +104,6 @@ export function SubscriptionsGrid({
   layout = "grid",
   mainCurrency,
   currencies,
-  creditCards,
   convertCurrency,
   showCurrencyCode,
   showProgress,
@@ -133,7 +130,6 @@ export function SubscriptionsGrid({
   if (subscriptions.length === 0) {
     return <SubscriptionsEmptyState />;
   }
-  const creditCardNames = new Map(creditCards?.map((card) => [card.id, creditCardLabel(card)]));
 
   const renderCards = (items: Subscription[]) =>
     items.map((subscription, index) => (
@@ -150,7 +146,6 @@ export function SubscriptionsGrid({
           layout={layout}
           mainCurrency={mainCurrency}
           currencies={currencies}
-          creditCardName={subscription.credit_card ? creditCardNames.get(subscription.credit_card) : undefined}
           convertCurrency={convertCurrency}
           showCurrencyCode={showCurrencyCode}
           priceDisplay={priceDisplays[subscription.id] ?? "billing"}

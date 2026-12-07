@@ -51,7 +51,7 @@ const MIGRATED_COLUMNS = {
   payment_methods: ["is_main", "finance_card"],
   household: ["is_main", "account", "account_approval"],
   sharing_groups: ["pending_members"],
-  bank_statements: ["summary", "unresolved", "excluded_transactions", "tracking_hidden", "card_details", "credit_card"],
+  bank_statements: ["summary", "unresolved", "excluded_transactions", "tracking_hidden", "installments_hidden", "card_details", "credit_card"],
   credit_cards: ["statement_day", "statement_weekend_adjust", "network"],
   finance_rows: ["salary_basis", "salary_basis_months", "expense_type", "payment_card", "year", "origin_row", "is_deleted", "loan_id", "loan_principal"],
   finance_entries: ["bill_skip"],
@@ -228,7 +228,7 @@ function validateDatabase(file, { allowV1Schema = false } = {}) {
       );
       if (
         !columns.size &&
-        (["budget_matches", "calendar_moves", "sharing_groups", "savings", "credit_cards"].includes(entry.name) ||
+        (["budget_matches", "calendar_moves", "sharing_groups", "savings", "credit_cards", "credit_card_payments", "manual_card_debts"].includes(entry.name) ||
           (allowV1Schema && V2_COLLECTIONS.has(entry.name)))
       )
         continue;

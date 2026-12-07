@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CalendarClearPaymentsDialog } from "@/components/calendar/CalendarClearPaymentsDialog";
@@ -9,6 +9,7 @@ import { CalendarOverview } from "@/components/calendar/CalendarOverview";
 import { CalendarPageHeader } from "@/components/calendar/CalendarPageHeader";
 import { matchesCalendarSearch } from "@/components/calendar/calendarSearch";
 import { calendarIncome } from "@/components/calendar/calendarTotals";
+import { CardPaymentDialog } from "@/components/calendar/CardPaymentDialog";
 import { DayPanel } from "@/components/calendar/DayPanel";
 import { HistoricalPaymentDialog } from "@/components/calendar/HistoricalPaymentDialog";
 import { MarkAsPaidModal } from "@/components/calendar/MarkAsPaidModal";
@@ -33,7 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSubscriptionNotRenewed } from "@/hooks/useSubscriptionNotRenewed";
-import { type CreditCardClosing,creditCardClosings } from "@/lib/creditCardCalendar";
+import { calendarCardEvents, type CreditCardClosing } from "@/lib/creditCardCalendar";
 import { creditCardLabel, creditCardsKey } from "@/lib/creditCards";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import { queryKeys } from "@/lib/queryKeys";
@@ -64,13 +65,7 @@ export function CalendarPage() {
   const [year, setYear] = useState(now.getFullYear());
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const calendarCards = (creditCards.data?.cards ?? []).filter(card => card.statement_day && matchesCalendarSearch(creditCardLabel(card), searchTerm));
-  const cardClosings = creditCardClosings(calendarCards, year, month, true);
-  const closingsByDate = cardClosings.reduce<Record<string, CreditCardClosing[]>>((grouped, event) => {
-    (grouped[event.date] ??= []).push(event); return grouped;
-  }, {});
-  const selectedDateKey = selectedDate ? toDateStr(selectedDate) : "";
-  const selectedClosings = selectedDate ? creditCardClosings(calendarCards, selectedDate.getFullYear(), selectedDate.getMonth() + 1).filter(event => event.date === selectedDateKey) : [];
+  const [markCardPaid, setMarkCardPaid] = useState<CreditCardClosing | null>(null);
   const selectedDay =
     selectedDate?.getFullYear() === year && selectedDate.getMonth() + 1 === month
       ? selectedDate.getDate()
@@ -187,6 +182,20 @@ export function CalendarPage() {
     staleTime: 30_000,
   });
   const spendingData = spending.data ?? EMPTY_SPENDING;
+  const cardPayments = spendingData.card_calendar_payments ?? [];
+  const calendarCards = (creditCards.data?.cards ?? []).filter((card) => matchesCalendarSearch(creditCardLabel(card), searchTerm));
+  const cardClosings = calendarCardEvents(calendarCards, cardPayments, year, month, true);
+  const closingsByDate = cardClosings.reduce<Record<string, CreditCardClosing[]>>((grouped, event) => {
+    (grouped[event.date] ??= []).push(event);
+    return grouped;
+  }, {});
+  const selectedClosings = selectedDate ? (closingsByDate[toDateStr(selectedDate)] ?? []) : [];
+  const calendarSpending = useMemo(() => {
+    const knownCards = new Set(creditCards.data?.cards.map((card) => card.id));
+    const separateCardPayments = new Set((spendingData.card_calendar_payments ?? [])
+      .filter((payment) => knownCards.has(payment.card_id)).map((payment) => payment.id));
+    return spendingData.events.filter((event) => !separateCardPayments.has(event.id));
+  }, [creditCards.data?.cards, spendingData.card_calendar_payments, spendingData.events]);
   const finance = useQuery({
     queryKey: ["finance", userId],
     queryFn: financeService.get,
@@ -300,7 +309,7 @@ export function CalendarPage() {
     month,
     selectedDay,
     paymentRecords,
-    spendingEvents: spendingData.events,
+    spendingEvents: calendarSpending,
     financeData: finance.data,
     calendarMoves: spendingData.calendar_moves,
     includeAdjacentDays: true,
@@ -319,7 +328,7 @@ export function CalendarPage() {
     year: selectedDate?.getFullYear() ?? year,
     month: selectedDate ? selectedDate.getMonth() + 1 : month,
     selectedDay: selectedDate?.getDate() ?? null,
-    spendingEvents: spendingData.events,
+    spendingEvents: calendarSpending,
     financeData: finance.data,
     calendarMoves: spendingData.calendar_moves,
     searchTerm,
@@ -509,7 +518,7 @@ export function CalendarPage() {
         movingPayment={paymentMutationsBusy}
       />
 
-      {selectedDate !== null && !historicalOpen && !detailEntry && !markAsPaidEntry ? (
+      {selectedDate !== null && !historicalOpen && !detailEntry && !markAsPaidEntry && !markCardPaid ? (
         <Dialog open onOpenChange={dialogDismissHandler(() => setSelectedDay(null))}>
           <DialogContent className="monline-scroll max-h-[85dvh] w-[96vw] max-w-3xl gap-0 overflow-y-auto p-0 [&>button]:hidden">
             <DialogHeader className="sr-only">
@@ -530,11 +539,13 @@ export function CalendarPage() {
               paymentTracking={paymentTracking}
               paymentRecords={paymentRecords}
               onSelectEntry={(entry) => setDetailEntry(entry)}
+              onMarkCardPaid={setMarkCardPaid}
               onClose={() => setSelectedDay(null)}
             />
           </DialogContent>
         </Dialog>
       ) : null}
+      {markCardPaid && <CardPaymentDialog event={markCardPaid} onClose={() => setMarkCardPaid(null)} />}
       <UndatedStatementFees events={undatedFees} />
 
       {moveEntry && (

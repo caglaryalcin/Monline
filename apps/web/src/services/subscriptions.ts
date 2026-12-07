@@ -14,6 +14,8 @@ export const subscriptionsService = {
       "/api/subscriptions/delete-all",
       { confirmed: true },
     ),
+  deleteAllInstallments: () =>
+    api.post<{ deleted: number; statements_hidden: number }>("/api/installments/delete-all", { confirmed: true }),
   list: (userId: string) =>
     client.collection("subscriptions").getFullList<Subscription>({
       filter: client.filter("user = {:userId}", { userId }),

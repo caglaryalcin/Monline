@@ -15,6 +15,7 @@ import type { ComponentType } from "react";
 
 import { CategoriesTab } from "@/components/settings/categories/CategoriesTab";
 import { CurrenciesTab } from "@/components/settings/currencies/CurrenciesTab";
+import { ClearAccountDataTab } from "@/components/settings/delete-account/ClearAccountDataTab";
 import { DeleteAccountTab } from "@/components/settings/delete-account/DeleteAccountTab";
 import { GroupsTab } from "@/components/settings/groups/GroupsTab";
 import { HouseholdTab } from "@/components/settings/household/HouseholdTab";
@@ -45,6 +46,7 @@ export type SettingsTabKey =
   | "smtp"
   | "oidc"
   | "maintenance"
+  | "clear_data"
   | "delete";
 
 export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabKey, ComponentType> = {
@@ -60,6 +62,7 @@ export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabKey, ComponentType> = {
   theme: ThemeTab,
   notifications: NotificationsTab,
   data_transfer: DataTransferPage,
+  clear_data: ClearAccountDataTab,
   delete: DeleteAccountTab,
   api_key: ProfileTab,
   exchange_rates: ProfileTab,
@@ -93,6 +96,7 @@ export function getSettingsPageMenuItems(
     { value: "payment_methods", label: t("payment_methods"), icon: CreditCard },
     { value: "currencies", label: t("currencies"), icon: Banknote },
     { value: "data_transfer", label: t("data_transfer"), icon: ArrowDownUp },
+    { value: "clear_data", label: t("account_data_clear"), icon: Trash2, danger: true },
     {
       value: "delete",
       label: t("delete_account"),

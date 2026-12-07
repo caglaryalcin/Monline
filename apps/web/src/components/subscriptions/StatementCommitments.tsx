@@ -2,12 +2,12 @@ import { Lightbulb, Receipt } from "lucide-react";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { MerchantLogosContext } from "@/contexts/MerchantLogosContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
+import { type CreditCard, creditCardLabel } from "@/lib/creditCards";
 import { installmentSchedule } from "@/lib/installmentSchedule";
 import { findLogoService } from "@/lib/logoServices";
 import { type MerchantLogoTarget, resolveMerchantLogo } from "@/lib/merchantLogo";
@@ -18,11 +18,13 @@ import {
   type SpendingData,
   spendingTotals,
 } from "@/lib/spending";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import type { CardDebt } from "@/services/cardDebts";
+import type { Subscription } from "@/types";
 
 import { BillCard } from "./BillCard";
+import { InstallmentCard } from "./InstallmentCard";
 import { MerchantProviderDialog } from "./MerchantProviderDialog";
-import { SubscriptionSourceBadge } from "./SubscriptionSourceBadge";
 
 export function StatementCommitments({
   data,
@@ -31,6 +33,15 @@ export function StatementCommitments({
   month = currentSpendingMonth(),
   layout = "grid",
   year,
+  manualPlans = [],
+  cardDebts = [],
+  creditCards = [],
+  onEditPlan,
+  onDeletePlan,
+  onHistory,
+  onEditDebt,
+  onPayDebt,
+  onDeleteDebt,
 }: {
   data: SpendingData;
   section: "installments" | "bills";
@@ -38,6 +49,15 @@ export function StatementCommitments({
   month?: string;
   layout?: "grid" | "list";
   year?: number;
+  manualPlans?: Subscription[];
+  cardDebts?: CardDebt[];
+  creditCards?: CreditCard[];
+  onEditPlan?: (plan: Subscription) => void;
+  onDeletePlan?: (id: string) => void;
+  onHistory?: (plan: Subscription) => void;
+  onEditDebt?: (debt: CardDebt) => void;
+  onPayDebt?: (debt: CardDebt) => void;
+  onDeleteDebt?: (debt: CardDebt) => void;
 }) {
   const { t, i18n } = useTranslation();
   const currentMonth = useLocalToday().slice(0, 7);
@@ -82,6 +102,10 @@ export function StatementCommitments({
     billGroups.set(period, group);
   }
   const money = (amount: number, currency: string) => formatCurrency(amount, currency, {});
+  const cardNames = new Map(creditCards.map((card) => [card.id, creditCardLabel(card)]));
+  const manualSource = (id: string | undefined, label: string) =>
+    [id && cardNames.get(id), label].filter(Boolean).join(" · ");
+  const debts = cardDebts.filter((debt) => matches(`${debt.name} ${cardNames.get(debt.credit_card) ?? ""}`));
   const periodName = (period: string) =>
     new Intl.DateTimeFormat(i18n.language.replace("_", "-"), {
       month: "long",
@@ -96,53 +120,55 @@ export function StatementCommitments({
   return (
     <section className="space-y-4" aria-label={t(`spending_${section}_source`)}>
       {section === "installments" ? (
-        plans.length === 0 ? (
+        plans.length === 0 && manualPlans.length === 0 && debts.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             {t("spending_installment_month_empty")}
           </p>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {plans.map((plan) => (
-              <article key={plan.id} className="space-y-4 rounded-2xl border p-4">
-                <div className="flex gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-white p-1">
-                    <SubscriptionLogo
-                      sub={{ name: plan.name, url: "" }}
-                      className="h-full w-full object-contain"
-                    />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="font-semibold break-words">{plan.name}</h3>
-                    <SubscriptionSourceBadge
-                      source="statement"
-                      label={`${plan.card_name ? `${plan.card_name} · ` : ""}${t("spending_installment_statement", { period: periodName(plan.source_period) })}`}
-                    />
-                  </div>
-                </div>
-                <dl className="grid grid-cols-2 gap-2 text-sm">
-                  <dt>{t("spending_installment_progress")}</dt>
-                  <dd className="text-right tabular-nums">
-                    <span className="amount-marker-highlight">
-                      {plan.current}/{plan.total}
-                    </span>
-                  </dd>
-                  <dt>{t("spending_remaining_count")}</dt>
-                  <dd className="text-right tabular-nums">{plan.remaining}</dd>
-                  <dt>{t("spending_installment_amount")}</dt>
-                  <dd className="text-right tabular-nums">{money(plan.amount, plan.currency)}</dd>
-                  <dt>{t("spending_purchase_total")}</dt>
-                  <dd className="text-right tabular-nums">
-                    {estimatedInstallmentTotal(plan) == null
-                      ? "-"
-                      : money(estimatedInstallmentTotal(plan)!, plan.currency)}
-                  </dd>
-                  <dt>{t("spending_next_period")}</dt>
-                  <dd className="text-right">
-                    {plan.remaining ? plan.next_month : t("spending_completed")}
-                  </dd>
-                </dl>
-              </article>
-            ))}
+          <div className={layout === "list" ? "grid gap-4" : "grid items-start gap-4 lg:grid-cols-2"}>
+            {manualPlans.map((plan) => {
+              const total = plan.payment_limit ?? 0;
+              const paid = Math.min(total, plan.payments_completed ?? 0);
+              const currency = plan.expand?.currency?.code ?? "";
+              const amount = currency ? money(plan.price, currency) : plan.price;
+              const original = (Math.round(plan.price * 100) * total) / 100;
+              return <InstallmentCard key={plan.id} name={plan.name} source={manualSource(plan.credit_card, t("spending_manual_installment"))}
+                details={[
+                  { label: t("spending_installments_paid"), value: `${paid}/${total}`, highlight: true },
+                  { label: t("spending_remaining_count"), value: total - paid },
+                  { label: t("spending_installment_amount"), value: amount },
+                  { label: t("spending_purchase_total"), value: currency ? money(original, currency) : original },
+                  { label: t("spending_installment_next_payment"), value: paid === total ? t("paid") : plan.inactive ? t("inactive_label") : formatDate(plan.next_payment) },
+                ]} actions={<>
+                  <Button size="sm" variant="outline" onClick={() => onEditPlan?.(plan)}>{t("edit")}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => onHistory?.(plan)}>{t("history")}</Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDeletePlan?.(plan.id)}>{t("delete")}</Button>
+                </>} />;
+            })}
+            {debts.map((debt) => <InstallmentCard key={debt.id} name={debt.name} source={manualSource(debt.credit_card, t("card_debt_type"))}
+              details={[
+                { label: t("card_debt_original_amount"), value: money(debt.original_amount, debt.currency) },
+                { label: t("card_debt_balance"), value: money(debt.balance, debt.currency), highlight: true },
+                ...(debt.balance && debt.minimum ? [{ label: t("card_debt_minimum"), value: money(Math.min(debt.minimum, debt.balance), debt.currency) }] : []),
+                { label: t("next_payment"), value: !debt.balance ? t("paid") : debt.next_date ? formatDate(debt.next_date) : "—" },
+                ...(debt.last_paid_date ? [{ label: t("card_debt_last_payment"), value: `${money(debt.last_paid_amount, debt.currency)} · ${formatDate(debt.last_paid_date)}` }] : []),
+              ]} actions={<>
+                {debt.balance > 0 && <Button size="sm" onClick={() => onPayDebt?.(debt)}>{t("card_debt_record_payment")}</Button>}
+                <Button size="sm" variant="outline" onClick={() => onEditDebt?.(debt)}>{t("edit")}</Button>
+                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDeleteDebt?.(debt)}>{t("delete")}</Button>
+              </>} />)}
+            {plans.map((plan) => {
+              const total = estimatedInstallmentTotal(plan);
+              return <InstallmentCard key={plan.id} name={plan.name} fromStatement
+                source={`${plan.card_name ? `${plan.card_name} · ` : ""}${t("spending_installment_statement", { period: periodName(plan.source_period) })}`}
+                details={[
+                  { label: t("spending_installment_progress"), value: `${plan.current}/${plan.total}`, highlight: true },
+                  { label: t("spending_remaining_count"), value: plan.remaining },
+                  { label: t("spending_installment_amount"), value: money(plan.amount, plan.currency) },
+                  { label: t("spending_purchase_total"), value: total == null ? "—" : money(total, plan.currency) },
+                  { label: t("spending_next_period"), value: plan.remaining ? plan.next_month : t("spending_completed") },
+                ]} />;
+            })}
           </div>
         )
       ) : (

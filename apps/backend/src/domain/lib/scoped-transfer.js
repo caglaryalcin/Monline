@@ -4,7 +4,7 @@ const LOOKUPS = ["categories", "currencies", "payment_methods", "household"];
 const SCOPES = {
   calendar: ["payment_records"],
   subscriptions: ["subscriptions", "subscription_history", "credit_cards"],
-  installments: ["subscriptions", "subscription_history", "bank_statements", "credit_cards"],
+  installments: ["subscriptions", "subscription_history", "bank_statements", "credit_cards", "manual_card_debts"],
 };
 function collections(app, scope) {
   if (!Object.hasOwn(SCOPES, scope)) throw new Error("transfer_invalid_backup");
@@ -56,6 +56,8 @@ function exportScope(app, userId, scope) {
   for (const [collection, field] of Object.entries({ categories: "category", currencies: "currency", payment_methods: "payment_method", payment_accounts: "payment_account", household: "payer", credit_cards: "credit_card" })) {
     if (!backup.data[collection]) continue;
     const ids = new Set(source.map((row) => row[field]).filter(Boolean));
+    if (scope === "installments" && collection === "credit_cards")
+      for (const debt of backup.data.manual_card_debts) if (debt.credit_card) ids.add(debt.credit_card);
     backup.data[collection] = backup.data[collection].filter((row) => ids.has(row.id));
   }
   const cycleIds = new Set(scope !== "calendar" ? source.map((row) => row.cycle) : []);

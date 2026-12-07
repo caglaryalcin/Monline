@@ -45,6 +45,15 @@ async function main() {
     }),
   );
   app.use(auth.middleware);
+  app.post("/api/account/clear-data", rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skip: (req) => !req.user,
+    keyGenerator: (req) => req.user?.id ?? "anonymous",
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { message: "account_data_clear_limited" },
+  }));
   app.use(
     [
       "/api/account/import",

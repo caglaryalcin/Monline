@@ -158,7 +158,8 @@ export function useCalendarMonthData({
           move.source_id === event.id &&
           move.source_date === event.date,
       );
-      const date = parseLocalDate(move?.date || event.date);
+      const actualCardDate = event.kind === "card_payment" && event.status === "settled" ? event.settled_date : undefined;
+      const date = parseLocalDate(move?.date || actualCardDate || event.date);
       if (!date || !visible(date)) continue;
       const currency = currencies.find((item) => item.code === event.currency) || {
         id: `spending:${event.currency}`,

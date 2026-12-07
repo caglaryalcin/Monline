@@ -1,10 +1,13 @@
 const {
   UnauthorizedError,
+  BadRequestError,
   apiLimits,
   repository,
   routerAdd,
 } = require("../runtime.cjs");
 const transfer = require("./lib/scoped-transfer.js");
+const { loadSpendingData } = require("./lib/spending-data.js");
+const { spendingData } = require("./lib/pure/spending.js");
 const { isStatementPayment } = require("./lib/pure/statement-tracking.js");
 for (const scope of ["calendar", "subscriptions", "installments"]) {
   routerAdd("GET", `/api/transfer/${scope}/export`, (e) => {
@@ -107,3 +110,34 @@ routerAdd("POST", "/api/subscriptions/delete-all", (e) => {
   });
   return e.json(200, result);
 });
+
+routerAdd("POST", "/api/installments/delete-all", (e) => {
+  if (e.auth?.collection().name !== "users") throw new UnauthorizedError();
+  if (e.requestInfo().body.confirmed !== true) throw new BadRequestError("confirmation_required");
+  const user = e.auth.id;
+  const result = repository.runInTransaction((tx) => {
+    const own = (collection) => tx.findRecordsByFilter(collection, "user = {:user}", "", 0, 0, { user });
+    const plans = own("subscriptions").filter((record) => record.getString("record_type") !== "credit" && record.getFloat("payment_limit") > 1);
+    const ids = new Set(plans.map((record) => record.id));
+    const detachPayment = tx.connection.prepare("UPDATE finance_entries SET source_payment='' WHERE user=? AND source_payment=?");
+    for (const payment of own("payment_records")) {
+      if (!ids.has(payment.getString("subscription_id"))) continue;
+      detachPayment.run(user, payment.id);
+      tx.delete(payment);
+    }
+    const detachPlan = tx.connection.prepare("UPDATE finance_rows SET source_subscription='' WHERE user=? AND source_subscription=?");
+    for (const plan of plans) {
+      detachPlan.run(user, plan.id);
+      tx.delete(plan);
+    }
+    const statementIds = new Set(spendingData(loadSpendingData(tx, user), { trackingOnly: true })
+      .installments.map((plan) => plan.statement_id));
+    for (const statement of own("bank_statements")) {
+      if (!statementIds.has(statement.id)) continue;
+      statement.set("installments_hidden", true);
+      tx.save(statement);
+    }
+    return { deleted: plans.length, statements_hidden: statementIds.size };
+  });
+  return e.json(200, result);
+}, apiLimits.bodyLimit(2048));

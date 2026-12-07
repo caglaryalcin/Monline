@@ -341,7 +341,6 @@ export function SubscriptionCard({
   mainCurrency,
   currencies,
   convertCurrency,
-  creditCardName,
   showCurrencyCode = false,
   priceDisplay: controlledPriceDisplay,
   onPriceDisplayChange,
@@ -371,7 +370,6 @@ export function SubscriptionCard({
   convertCurrency?: boolean;
   showCurrencyCode?: boolean;
   currencies?: Currency[];
-  creditCardName?: string;
   priceDisplay?: SubscriptionPriceDisplay;
   onPriceDisplayChange?: (value: SubscriptionPriceDisplay) => void;
   showProgress?: boolean;
@@ -514,7 +512,6 @@ export function SubscriptionCard({
             <p className="truncate text-xs text-muted-foreground">
               {category ? categoryLabel(category, t) : t("category")}
             </p>
-            {creditCardName && <p className="truncate text-xs text-muted-foreground" title={creditCardName}>{creditCardName}</p>}
             {sub.statement_imported && sub.inactive && (
               <div className="mt-1">
                 <SubscriptionSourceBadge source="statement" />
@@ -626,7 +623,6 @@ export function SubscriptionCard({
             >
               {sub.name}
             </h3>
-            {creditCardName && <p className="truncate text-xs text-muted-foreground" title={creditCardName}>{creditCardName}</p>}
             {sub.statement_imported && sub.inactive && (
               <div className="my-1">
                 <SubscriptionSourceBadge source="statement" />

@@ -41,6 +41,8 @@ const PROFILE = [
 ];
 const FIELDS = {
   credit_cards: ["bank", "name", "last_four", "expiry", "statement_day", "statement_weekend_adjust", "network", "created"],
+  credit_card_payments: ["credit_card", "cycle_month", "paid_date"],
+  manual_card_debts: ["credit_card", "name", "currency", "original_amount", "balance", "minimum", "next_date", "last_paid_date", "last_paid_amount"],
   savings: ["name", "asset", "quantity", "notes", "banknotes"],
   finance_rows: [
     "name",
@@ -195,6 +197,7 @@ const FIELDS = {
     "card_details",
     "credit_card",
     "tracking_hidden",
+    "installments_hidden",
     "excluded_transactions",
     "summary",
     "unresolved",
@@ -386,6 +389,8 @@ function validateBackup(backup) {
     throw new Error("transfer_incompatible_backup");
   let count = 0;
   if (backup.data.credit_cards === undefined) backup.data.credit_cards = [];
+  if (backup.data.credit_card_payments === undefined) backup.data.credit_card_payments = [];
+  if (backup.data.manual_card_debts === undefined) backup.data.manual_card_debts = [];
   for (const name of require("./pure/finance.js").COLLECTIONS)
     if (backup.data[name] === undefined) backup.data[name] = [];
   if (backup.data.bank_statements === undefined)
@@ -436,6 +441,13 @@ function validateBackup(backup) {
         } catch {
           throw new Error("transfer_invalid_backup");
         }
+      }
+      if (name === "manual_card_debts" && !require("./pure/card-debt.js").validateCardDebt(row))
+        throw new Error("transfer_invalid_backup");
+      if (name === "credit_card_payments") {
+        const { validDate } = require("./pure/backfill-schedule.js");
+        if (!validDate(row.paid_date) || !validDate(`${row.cycle_month}-01`) ||
+            !/^[a-z0-9]{15}$/.test(row.credit_card)) throw new Error("transfer_invalid_backup");
       }
       if (name === "merchant_logos") {
         try {
@@ -799,7 +811,7 @@ function importAccount(
               ? maps.payment_records[row[field]] || importedId("payment_records", row[field])
               : "",
           );
-        else if (name === "manual_bills" && field === "currency")
+        else if (["manual_bills", "manual_card_debts"].includes(name) && field === "currency")
           record.set(field, row[field]);
         else if (RELATIONS[field])
           record.set(field, relation(RELATIONS[field], row[field]));

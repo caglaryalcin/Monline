@@ -9,6 +9,7 @@ function loadSpendingData(tx, owner) {
       "manual_bills",
       "budget_matches",
       "calendar_moves",
+      "credit_card_payments",
       "subscriptions",
       "payment_records",
       "currencies",

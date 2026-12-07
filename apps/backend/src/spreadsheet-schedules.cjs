@@ -405,13 +405,20 @@ function registerSpreadsheetSchedules(app, repository, auth) {
     } catch { throw new BadRequestError("spreadsheet_schedule_drive_failed"); }
     finally { active.delete(key); }
   });
-  require("./runtime.cjs").onRecordDelete((event) => {
-    if (["nas", "drive"].some((target) => active.has(jobKey(event.record.id, target))))
+  const ensureOwnerIdle = (owner) => {
+    if (["nas", "drive"].some((target) => active.has(jobKey(owner, target))))
       throw new HttpError(409, "spreadsheet_schedule_busy");
-    event.next();
+  };
+  repository.clearSpreadsheetExports = (owner) => {
+    ensureOwnerIdle(owner);
     for (const target of ["nas", "drive"])
-      repository.connection.prepare("DELETE FROM monline_meta WHERE key=?").run(jobKey(event.record.id, target));
-    for (const [id, item] of pending) if (item.owner === event.record.id) pending.delete(id);
+      repository.connection.prepare("DELETE FROM monline_meta WHERE key=?").run(jobKey(owner, target));
+    for (const [id, item] of pending) if (item.owner === owner) pending.delete(id);
+  };
+  require("./runtime.cjs").onRecordDelete((event) => {
+    ensureOwnerIdle(event.record.id);
+    event.next();
+    repository.clearSpreadsheetExports(event.record.id);
   }, "users");
   require("./runtime.cjs").cronAdd("spreadsheetExports", "* * * * *", async () => {
     if (repository.databaseOperation || active.has("configuration")) return;

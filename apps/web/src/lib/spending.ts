@@ -89,6 +89,7 @@ export interface SpendingData {
   loans?: LoanSummary[];
   tracked_statements_count?: number;
   imported_payments_count?: number;
+  card_calendar_payments?: CardCalendarPayment[];
   calendar_moves?: {
     source: SpendingEvent["source"];
     source_id: string;
@@ -100,6 +101,18 @@ export interface SpendingData {
   installments: InstallmentPlan[];
   issues: { statement_id: string; row_id: string }[];
   unmatched_installments: string[];
+}
+
+export interface CardCalendarPayment {
+  id: string;
+  card_id: string;
+  date: string;
+  payment_month: string;
+  amount?: number;
+  currency?: string;
+  paid: boolean;
+  statement_id: string;
+  manual_cycle?: string;
 }
 export const EMPTY_SPENDING: SpendingData = {
   loans: [],
