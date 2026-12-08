@@ -13,6 +13,7 @@ type PaymentTone = (typeof CALENDAR_PAYMENT_TONES)[number];
 
 export function paymentTone(tone: PaymentTone) {
   return {
+    tone,
     className: `calendar-payment-tone calendar-payment-tone--${tone}`,
     labelKey: tone === "paid" ? "paid" : `calendar_color_${tone.replace("-", "_")}`,
   };

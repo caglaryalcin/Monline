@@ -1,4 +1,5 @@
-.calendar-payment-tone {
+.calendar-payment-tone,
+.calendar-payment-due {
   background: linear-gradient(
     110deg,
     color-mix(in srgb, hsl(var(--card)) 78%, var(--payment-from)),
@@ -12,8 +13,8 @@
   --payment-to: #5eead4;
 }
 .calendar-payment-tone--ledger-pending {
-  --payment-from: #f59e0b;
-  --payment-to: #d97706;
+  --payment-from: #3b82f6;
+  --payment-to: #2563eb;
 }
 .calendar-payment-tone--manual-pending {
   --payment-from: #ef4444;
@@ -22,4 +23,12 @@
 .calendar-payment-tone--statement-pending {
   --payment-from: #a855f7;
   --payment-to: #7c3aed;
+}
+.calendar-payment-due {
+  --payment-from: #a3e635;
+  --payment-to: #65a30d;
+  border-color: color-mix(in srgb, hsl(var(--border)) 40%, var(--payment-from));
+}
+.calendar-payment-due-swatch {
+  background: var(--payment-from);
 }

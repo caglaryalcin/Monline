@@ -9,7 +9,7 @@ import {
   CreditCard,
   GripVertical,
 } from "lucide-react";
-import { type CSSProperties, useMemo } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DOW_KEYS, MONTH_KEYS } from "@/components/calendar/constants";
@@ -32,7 +32,7 @@ import type { Currency, PaymentRecord } from "@/types";
 
 import { CalendarDayMenu } from "./CalendarDayMenu";
 import { CalendarMonthPicker } from "./CalendarMonthPicker";
-import { CalendarPaymentLegend } from "./CalendarPaymentLegend";
+import { type CalendarLegendTone, CalendarPaymentLegend } from "./CalendarPaymentLegend";
 import { paymentAppearance } from "./paymentAppearance";
 import { useCalendarDrag } from "./useCalendarDrag";
 
@@ -98,6 +98,9 @@ export function CalendarMonthCard({
   onMoveToMonth,
 }: CalendarMonthCardProps) {
   const { t, i18n } = useTranslation();
+  const [legendTone, setLegendTone] = useState<CalendarLegendTone | null>(null);
+  const muteUnlessMatchingLegend = (tone?: CalendarLegendTone) =>
+    legendTone !== null && legendTone !== tone && "grayscale opacity-60";
   const drag = useCalendarDrag(onMovePayment, movingPayment);
   const recordsByOwner = useMemo(() => {
     const grouped = new Map<string, PaymentRecord[]>();
@@ -206,6 +209,9 @@ export function CalendarMonthCard({
               const closings = closingsByDate[toDateStr(cellDate)] ?? [];
               const hasClosing = closings.some(event => event.kind === "closing");
               const hasDue = closings.some(event => event.kind === "payment_due");
+              const showClosing = hasClosing && !(hasDue && legendTone === "payment_due");
+              const showDue = hasDue && !showClosing;
+              const dateTone = showClosing ? "closing" : showDue ? "payment_due" : undefined;
               const columnIndex = index % 7;
               const isWeekend = columnIndex === 0 || columnIndex === 6;
               const isToday =
@@ -245,26 +251,28 @@ export function CalendarMonthCard({
                     "cursor-pointer",
                     isOtherMonth && "bg-muted/20",
                     isWeekend && !isOtherMonth && !isToday && "bg-muted/10",
-                    isToday && "z-10 border-primary ring-2 ring-inset ring-primary",
-                    isSelected && !isToday && "bg-primary/5",
-                    isSelected && !isToday && "ring-2 ring-inset ring-primary/40",
+                    isToday && "z-10 ring-2 ring-inset",
+                    isToday && (legendTone ? "border-border ring-muted-foreground/40" : "border-primary ring-primary"),
+                    isSelected && !isToday && "ring-2 ring-inset",
+                    isSelected && !isToday && (legendTone ? "bg-muted/30 ring-muted-foreground/40" : "bg-primary/5 ring-primary/40"),
                   )}
                 >
                   <div className="mb-1.5 flex items-start justify-between">
                     <span
                       className={cn(
-                        "inline-flex h-7 w-7 items-center justify-center text-sm font-medium transition-colors group-focus-visible:underline decoration-primary decoration-2 underline-offset-4",
+                        "inline-flex h-7 w-7 items-center justify-center text-sm font-medium motion-safe:transition-[color,background-color,filter,opacity] group-focus-visible:underline decoration-primary decoration-2 underline-offset-4",
                         isToday && !closings.length && "rounded-full bg-primary font-bold text-primary-foreground",
                         !isToday &&
                           !isOtherMonth &&
+                          !showDue &&
                           (isPast ? "text-muted-foreground" : "text-foreground"),
-                        isOtherMonth && !hasClosing && "text-muted-foreground/40",
-                        hasDue && (!isOtherMonth || !hasClosing) &&
-                          "rounded-lg bg-white font-bold !text-slate-900 ring-1 ring-inset ring-primary/30",
-                        hasClosing && "rounded-lg font-bold",
-                        hasClosing && (isOtherMonth
+                        isOtherMonth && !dateTone && "text-muted-foreground/40",
+                        showDue && "calendar-payment-due rounded-lg border font-bold",
+                        showClosing && "rounded-lg font-bold",
+                        showClosing && (isOtherMonth && legendTone !== "closing"
                           ? "bg-muted/60 text-muted-foreground"
                           : "bg-amber-300 !text-amber-950"),
+                        muteUnlessMatchingLegend(dateTone),
                       )}
                     >
                       {cell.day}
@@ -274,6 +282,11 @@ export function CalendarMonthCard({
                   {closings.length > 0 && <div className="mb-1 space-y-1">
                     {closings.map(event => {
                       const logo = statementClosingLogo(event);
+                      const isDue = event.kind === "payment_due";
+                      const isPaid = event.paymentStatus === "paid";
+                      const isUnpaid = event.paymentStatus === "unpaid";
+                      const eventTone = event.kind === "payment" ? (isPaid ? "paid" : "ledger-pending") : event.kind;
+                      const muteAdjacent = isOtherMonth && legendTone !== eventTone;
                       const description = [
                         t(cardCalendarLabel(event)),
                         creditCardLabel(event.card),
@@ -284,25 +297,28 @@ export function CalendarMonthCard({
                           key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`}
                           title={description}
                           className={cn(
-                            "flex min-w-0 items-center justify-center gap-1 rounded-md border px-0.5 py-1 sm:justify-start sm:px-1.5",
+                            "flex min-w-0 items-center justify-center gap-1 rounded-md border px-0.5 py-1 motion-safe:transition-[filter,opacity] sm:justify-start sm:px-1.5",
                             logo && "flex-col gap-0.5 sm:flex-row sm:gap-1",
                             event.kind === "closing"
-                              ? isOtherMonth
+                              ? muteAdjacent
                                 ? "border-border/40 bg-muted/20 text-muted-foreground"
                                 : "border-amber-400/40 bg-amber-100 text-amber-950 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200"
-                              : "border-primary/30 bg-background",
-                            event.paymentStatus === "paid" && "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-                            event.paymentStatus === "unpaid" && "border-destructive/40 bg-destructive/10 text-destructive",
+                              : isDue ? "calendar-payment-due" : "border-primary/30 bg-background",
+                            !isDue && isPaid && "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                            !isDue && isUnpaid && "border-destructive/40 bg-destructive/10 text-destructive",
+                            muteUnlessMatchingLegend(eventTone),
                           )}
                         >
                           {logo ? (
-                            <span aria-hidden="true" className={cn("shrink-0", isOtherMonth && "grayscale opacity-60")}>
+                            <span aria-hidden="true" className={cn("shrink-0", muteAdjacent && "grayscale opacity-60")}>
                               <SubscriptionLogo sub={logo} className="h-4 w-4 rounded-sm object-contain text-[9px]" />
                             </span>
                           ) : (
                             <CreditCard aria-hidden="true" className="h-3 w-3 shrink-0" />
                           )}
                           <span className="max-w-full truncate text-[10px] font-medium">•• {event.card.last_four}</span>
+                          {isDue && isPaid && <CheckCircle2 aria-hidden="true" className="h-3 w-3 shrink-0 text-emerald-700 dark:text-emerald-300" />}
+                          {isDue && isUnpaid && <CircleAlert aria-hidden="true" className="h-3 w-3 shrink-0 text-destructive" />}
                           <span className="sr-only">{description}</span>
                         </span>
                       );
@@ -319,12 +335,13 @@ export function CalendarMonthCard({
                           ? getPaymentRecord(recordsByOwner.get(sub.id) ?? [], sub.id, dateStr)
                           : undefined;
                         const appearance = paymentAppearance(entry, paymentRecord);
+                        const entryTone = credit ? undefined : appearance.tone;
                         const isPaid = appearance.paid;
                         const isAwaitingConfirmation =
                           !credit &&
                           !isPaid &&
                           date <= new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                        const colorClass = isOtherMonth
+                        const colorClass = isOtherMonth && (legendTone === null || legendTone !== entryTone)
                           ? "border-border/40 bg-muted/20 text-muted-foreground"
                           : credit
                             ? PAYMENT_COLORS.upcoming
@@ -341,6 +358,7 @@ export function CalendarMonthCard({
                               "relative flex min-w-0 items-center justify-center gap-0.5 rounded-md border px-0.5 py-1 transition-all sm:justify-start sm:gap-1.5 sm:px-1.5 sm:py-0.5",
                               colorClass,
                               canMove && "cursor-grab active:cursor-grabbing",
+                              muteUnlessMatchingLegend(entryTone),
                             )}
                           >
                             {canMove && (
@@ -416,7 +434,11 @@ export function CalendarMonthCard({
           </div>
         </CalendarDayMenu>
       </CardContent>
-      <CalendarPaymentLegend hasStatementDays={Object.values(closingsByDate).some(events => events.some(event => event.kind === "closing"))} hasDueDays={Object.values(closingsByDate).some(events => events.some(event => event.kind === "payment_due"))} />
+      <CalendarPaymentLegend
+        hasStatementDays={Object.values(closingsByDate).some(events => events.some(event => event.kind === "closing"))}
+        hasDueDays={Object.values(closingsByDate).some(events => events.some(event => event.kind === "payment_due"))}
+        onToneHover={setLegendTone}
+      />
       {drag.preview}
     </Card>
   );

@@ -1,3 +1,5 @@
+import "../calendar/payment-colors.css";
+
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,7 +48,7 @@ export function CreditCardCalendar({ card, onEdit, disabled = false }: { card: C
           const otherMonth = date.getMonth() + 1 !== month;
           return <td key={value} className="py-0.5"><time dateTime={value} title={`${shortDate.format(date)}${closing ? ` · ${t("credit_cards_statement_day")}` : due ? ` · ${t("credit_cards_payment_due")}` : ""}`}
             aria-current={value === today ? "date" : undefined}
-            className={cn("mx-auto flex h-9 max-w-[3.5rem] items-center justify-center rounded-xl", otherMonth && "text-muted-foreground/50", value === today && "ring-1 ring-inset ring-primary", due && "bg-white font-bold text-slate-900 ring-1 ring-inset ring-primary/30", closing && "bg-amber-300 font-bold text-amber-950", moved && !closing && !due && "bg-foreground/10 text-muted-foreground line-through")}>
+            className={cn("mx-auto flex h-9 max-w-[3.5rem] items-center justify-center rounded-xl", otherMonth && !due && "text-muted-foreground/50", value === today && "ring-1 ring-inset ring-primary", due && !closing && "calendar-payment-due border font-bold", closing && "bg-amber-300 font-bold text-amber-950", moved && !closing && !due && "bg-foreground/10 text-muted-foreground line-through")}>
             {date.getDate()}{(closing || due) && <span className="sr-only"> · {t(closing ? "credit_cards_statement_day" : "credit_cards_payment_due")}</span>}
           </time></td>;
         })}
@@ -54,7 +56,7 @@ export function CreditCardCalendar({ card, onEdit, disabled = false }: { card: C
     </table>
     {card.statement_day ? <div className="space-y-2 text-xs">
       <div className="flex flex-wrap gap-x-4 gap-y-2"><p className="flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-amber-300" />{t("credit_cards_statement_day")}</p>
-        {dueDates.size > 0 && <p className="flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-white ring-1 ring-inset ring-primary/30" />{t("credit_cards_payment_due")}</p>}
+        {dueDates.size > 0 && <p className="flex items-center gap-2"><span aria-hidden="true" className="calendar-payment-due calendar-payment-due-swatch h-2.5 w-2.5 rounded-sm" />{t("credit_cards_payment_due")}</p>}
       </div>
       {closings.filter(event => event.date !== event.original_date).map(event => <p key={event.original_date} className="text-muted-foreground">{t("credit_cards_statement_shifted", { from: shortDate.format(new Date(`${event.original_date}T12:00:00`)), to: shortDate.format(new Date(`${event.date}T12:00:00`)) })}</p>)}
     </div> : <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><p>{t("credit_cards_statement_day_missing")}</p><Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onEdit}>{t("credit_cards_statement_day_set")}</Button></div>}
