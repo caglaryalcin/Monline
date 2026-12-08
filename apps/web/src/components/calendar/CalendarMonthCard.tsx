@@ -19,11 +19,10 @@ import {
   PAYMENT_COLORS,
   toDateStr,
 } from "@/components/calendar/types";
-import { StatementBankLogo } from "@/components/StatementBankLogo";
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { cardCalendarLabel, type CreditCardClosing, statementClosingBank } from "@/lib/creditCardCalendar";
+import { cardCalendarLabel, type CreditCardClosing, statementClosingLogo } from "@/lib/creditCardCalendar";
 import { creditCardLabel } from "@/lib/creditCards";
 import { resolveLocale } from "@/lib/locale";
 import { isCredit } from "@/lib/recordTypes";
@@ -274,7 +273,7 @@ export function CalendarMonthCard({
 
                   {closings.length > 0 && <div className="mb-1 space-y-1">
                     {closings.map(event => {
-                      const bank = statementClosingBank(event);
+                      const logo = statementClosingLogo(event);
                       const description = [
                         t(cardCalendarLabel(event)),
                         creditCardLabel(event.card),
@@ -286,7 +285,7 @@ export function CalendarMonthCard({
                           title={description}
                           className={cn(
                             "flex min-w-0 items-center justify-center gap-1 rounded-md border px-0.5 py-1 sm:justify-start sm:px-1.5",
-                            bank && "flex-col gap-0.5 sm:flex-row sm:gap-1",
+                            logo && "flex-col gap-0.5 sm:flex-row sm:gap-1",
                             event.kind === "closing"
                               ? isOtherMonth
                                 ? "border-border/40 bg-muted/20 text-muted-foreground"
@@ -296,14 +295,10 @@ export function CalendarMonthCard({
                             event.paymentStatus === "unpaid" && "border-destructive/40 bg-destructive/10 text-destructive",
                           )}
                         >
-                          {bank ? (
-                            <StatementBankLogo
-                              bank={bank}
-                              className={cn(
-                                "h-3.5 w-7 rounded-[3px] p-0.5 sm:h-4 sm:w-9 [&>svg]:size-3",
-                                isOtherMonth && "grayscale opacity-60",
-                              )}
-                            />
+                          {logo ? (
+                            <span aria-hidden="true" className={cn("shrink-0", isOtherMonth && "grayscale opacity-60")}>
+                              <SubscriptionLogo sub={logo} className="h-4 w-4 rounded-sm object-contain text-[9px]" />
+                            </span>
                           ) : (
                             <CreditCard aria-hidden="true" className="h-3 w-3 shrink-0" />
                           )}

@@ -1,4 +1,5 @@
-import { type CreditCard, supportedCardBank } from "@/lib/creditCards";
+import { findBillProvider } from "@/lib/billProviders";
+import { cardBankName, type CreditCard, supportedCardBank } from "@/lib/creditCards";
 import type { CardCalendarPayment } from "@/lib/spending";
 
 export interface CreditCardClosing {
@@ -86,8 +87,8 @@ export function cardCalendarLabel(event: CreditCardClosing) {
   return "card_calendar_payment";
 }
 
-export function statementClosingBank(event: CreditCardClosing) {
-  return event.kind === "closing" && event.card.statement_count > 0
-    ? supportedCardBank(event.card.bank)
-    : "";
+export function statementClosingLogo(event: CreditCardClosing) {
+  if (event.kind !== "closing") return undefined;
+  const bank = findBillProvider(cardBankName(event.card.bank));
+  return bank?.group === "banks" ? { name: bank.name, url: `https://${bank.domain}` } : undefined;
 }

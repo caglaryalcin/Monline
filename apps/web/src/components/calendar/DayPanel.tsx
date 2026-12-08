@@ -2,14 +2,13 @@ import "./payment-colors.css";
 
 import { CircleAlert, Info, X } from "lucide-react";
 
-import { StatementBankLogo } from "@/components/StatementBankLogo";
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatBillingPeriod } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
-import { canMarkCardPayment, cardCalendarLabel, type CreditCardClosing, statementClosingBank } from "@/lib/creditCardCalendar";
+import { canMarkCardPayment, cardCalendarLabel, type CreditCardClosing, statementClosingLogo } from "@/lib/creditCardCalendar";
 import { creditCardLabel } from "@/lib/creditCards";
 import { isCredit } from "@/lib/recordTypes";
 import { cn, formatCurrency, formatDate, formatPrice } from "@/lib/utils";
@@ -97,7 +96,7 @@ export function DayPanel({
         {cardClosings.length > 0 && <section className="space-y-3 border-b p-4" aria-label={t("credit_cards_calendar_dates")}>
           <h3 className="text-sm font-semibold">{t("credit_cards_calendar_dates")}</h3>
           {cardClosings.map(event => {
-            const bank = statementClosingBank(event);
+            const logo = statementClosingLogo(event);
             return (
               <div key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`} className="space-y-1 text-sm">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -108,7 +107,7 @@ export function DayPanel({
                   {event.payment?.amount != null && event.payment.currency && <span className="font-medium tabular-nums">{formatCurrency(event.payment.amount, event.payment.currency, {})}</span>}
                 </div>
                 <a href="/statements" className="flex w-fit max-w-full items-center gap-2 font-medium text-primary underline underline-offset-2">
-                  {bank && <StatementBankLogo bank={bank} className="h-6 w-12 rounded-md px-1 py-0.5" />}
+                  {logo && <span aria-hidden="true" className="shrink-0"><SubscriptionLogo sub={logo} className="h-6 w-6 rounded-md object-contain text-xs" /></span>}
                   <span>{creditCardLabel(event.card)}</span>
                 </a>
                 {event.date !== event.original_date && <p className="text-xs text-muted-foreground">{formatDate(event.original_date)} → {formatDate(event.date)}</p>}

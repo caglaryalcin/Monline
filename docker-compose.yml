@@ -2,7 +2,7 @@ name: monline-beta
 services:
   app:
     build: .
-    image: monline:v2-beta.85
+    image: monline:v2-beta.86
     container_name: monline-beta
     restart: unless-stopped
     ports:
