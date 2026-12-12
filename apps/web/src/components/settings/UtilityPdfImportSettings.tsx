@@ -232,7 +232,7 @@ export function UtilityPdfImportSettings() {
                 variant="outline"
                 disabled={config.sources.length >= 60}
                 onClick={() =>
-                  updateDraft({ ...config, sources: [...config.sources, emptySource] })
+                  updateDraft({ ...config, sources: [emptySource, ...config.sources] })
                 }
               >
                 <Plus className="mr-2 h-4 w-4" />
