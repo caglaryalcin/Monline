@@ -2,18 +2,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  ChevronDown,
   FileArchive,
   FileJson,
   FileSpreadsheet,
   FolderOpen,
   Info,
   Loader2,
+  Receipt,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SpreadsheetInfo } from "@/components/settings/SpreadsheetInfo";
 import { SpreadsheetSchedules } from "@/components/settings/SpreadsheetSchedules";
+import { UtilityPdfImportSettings } from "@/components/settings/UtilityPdfImportSettings";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +49,7 @@ import {
   restoreAccountSelection,
   restoreInstanceSelection,
 } from "@/lib/transferRestoration";
+import { cn } from "@/lib/utils";
 import {
   type AccountBackup,
   exportBackup,
@@ -57,6 +61,54 @@ import {
 import { exportSpreadsheet } from "@/services/spreadsheetExport";
 
 type InstanceFile = InstanceBackupFile;
+
+function TransferSection({
+  title,
+  icon,
+  description,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  description?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const contentId = useId();
+  return (
+    <Card className="overflow-hidden rounded-3xl">
+      <CardTitle className="text-lg">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={contentId}
+          className={cn(
+            "flex w-full cursor-pointer items-start gap-2 bg-muted/20 p-6 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            open && "border-b",
+          )}
+          onClick={() => setOpen((current) => !current)}
+        >
+          {icon}
+          <span className="min-w-0 flex-1 space-y-1.5">
+            <span className="block">{title}</span>
+            {description && (
+              <span className="block text-sm font-normal leading-relaxed text-muted-foreground">
+                {description}
+              </span>
+            )}
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")}
+          />
+        </button>
+      </CardTitle>
+      <div id={contentId} hidden={!open}>
+        {children}
+      </div>
+    </Card>
+  );
+}
 
 export function DataTransferPage() {
   const { t, i18n } = useTranslation();
@@ -163,18 +215,18 @@ export function DataTransferPage() {
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden rounded-3xl">
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 border-b bg-muted/20">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <FileSpreadsheet className="h-5 w-5 text-primary" />
-            {t("spreadsheet_export_title")}
+      <TransferSection
+        title={t("spreadsheet_export_title")}
+        icon={<FileSpreadsheet className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
+      >
+        <CardContent className="space-y-4 pt-6">
+          <div className="flex flex-wrap items-center gap-2">
             <SpreadsheetInfo title={t("spreadsheet_export_title")}>
               <p>{t("spreadsheet_export_description")}</p>
               <p>{t("spreadsheet_export_scope")}</p>
               <p>{t("spreadsheet_export_formulas")}</p>
               <p>{t("spreadsheet_export_snapshot")}</p>
             </SpreadsheetInfo>
-          </CardTitle>
             <Button
               className="ml-auto shrink-0 rounded-xl"
               disabled={disabled}
@@ -187,8 +239,7 @@ export function DataTransferPage() {
               )}
               {t(busy === "excel" ? "transfer_preparing" : "spreadsheet_export_action")}
             </Button>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-6">
+          </div>
           {error && errorAction === "excel" && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -196,17 +247,22 @@ export function DataTransferPage() {
           )}
           <SpreadsheetSchedules />
         </CardContent>
-      </Card>
-      <Card className="overflow-hidden rounded-3xl">
-        <CardHeader className="border-b bg-muted/20">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <ArrowDownToLine className="h-5 w-5 text-primary" />
-            {t("transfer_export_title")}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t(isAdmin ? "transfer_instance_export_description" : "transfer_export_description")}
-          </p>
-        </CardHeader>
+      </TransferSection>
+      <TransferSection
+        title={t("utility_import_title")}
+        icon={<Receipt className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
+      >
+        <CardContent className="pt-6">
+          <UtilityPdfImportSettings />
+        </CardContent>
+      </TransferSection>
+      <TransferSection
+        title={t("transfer_export_title")}
+        icon={<ArrowDownToLine className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
+        description={t(
+          isAdmin ? "transfer_instance_export_description" : "transfer_export_description",
+        )}
+      >
         <CardContent className="space-y-5 pt-6">
           <div className="flex flex-col gap-4 rounded-2xl border bg-muted/10 p-5 sm:flex-row sm:items-center">
             {isAdmin ? (
@@ -255,17 +311,14 @@ export function DataTransferPage() {
             </div>
           </div>
         </CardContent>
-      </Card>
-      <Card className="overflow-hidden rounded-3xl">
-        <CardHeader className="border-b bg-muted/20">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <ArrowUpFromLine className="h-5 w-5 text-primary" />
-            {t("transfer_import_title")}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t(isAdmin ? "transfer_instance_import_description" : "transfer_import_description")}
-          </p>
-        </CardHeader>
+      </TransferSection>
+      <TransferSection
+        title={t("transfer_import_title")}
+        icon={<ArrowUpFromLine className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />}
+        description={t(
+          isAdmin ? "transfer_instance_import_description" : "transfer_import_description",
+        )}
+      >
         <CardContent className="space-y-5 pt-6">
           <div className="space-y-2">
             <Label htmlFor="backup-file">{t("transfer_choose_file")}</Label>
@@ -368,7 +421,7 @@ export function DataTransferPage() {
             </div>
           )}
         </CardContent>
-      </Card>
+      </TransferSection>
       {busy && (
         <p role="status" className="text-sm text-muted-foreground">
           {progress || t(["import", "restore"].includes(busy) ? "importing" : "transfer_preparing")}

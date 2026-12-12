@@ -6,6 +6,7 @@ const { BadRequestError, ForbiddenError, HttpError } = require("./errors.cjs");
 const { publicUrl } = require("./public-url.cjs");
 const drive = require("./google-drive-export.cjs");
 const smb = require("./smb-export.cjs");
+const { transferSecrets } = require("./transfer-secrets.cjs");
 const PREFIX = "spreadsheet-export:";
 const INTERVALS = [1, 6, 12, 24, 168];
 const DRIVE_EXPORTS_ENABLED = false;
@@ -36,40 +37,25 @@ function registerSpreadsheetSchedules(app, repository, auth) {
         (target === "nas" && [...active].some((key) => key.endsWith(":nas"))))
       throw new HttpError(409, "spreadsheet_schedule_busy");
   };
-  const encryptionKey = () => {
-    const key = load("spreadsheet-export-key");
-    if (key) return Buffer.from(key, "base64");
-    const generated = crypto.randomBytes(32);
-    store("spreadsheet-export-key", generated.toString("base64"));
-    return generated;
-  };
-  const seal = (token) => {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv("aes-256-gcm", encryptionKey(), iv);
-    const bytes = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
-    return Buffer.concat([iv, cipher.getAuthTag(), bytes]).toString("base64");
-  };
-  const unseal = (token) => {
-    const bytes = Buffer.from(token, "base64");
-    const decipher = crypto.createDecipheriv("aes-256-gcm", encryptionKey(), bytes.subarray(0, 12));
-    decipher.setAuthTag(bytes.subarray(12, 28));
-    return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8");
-  };
-  const integrationSettings = () => load("spreadsheet-integrations", {});
+  const { seal, unseal, migrateSecret } = transferSecrets(repository, "spreadsheet-export-key");
+  const integrationSettings = () => migrateSecret(
+    "spreadsheet-integrations", load("spreadsheet-integrations", {}), "smb_username", "smb_username_encrypted",
+  );
+  integrationSettings();
   const nasDirectory = () => process.env.MONLINE_EXPORT_DIR || integrationSettings().nas_directory || "";
   const nasMode = () => integrationSettings().nas_mode ||
     (nasDirectory() ? "directory" : "smb");
   const smbConfig = () => {
     const saved = integrationSettings();
     return { host: saved.smb_host || "", share: saved.smb_share || "", folder: saved.smb_folder || "",
-      username: saved.smb_username || "", domain: saved.smb_domain || "",
+      username: saved.smb_username_encrypted ? unseal(saved.smb_username_encrypted) : "", domain: saved.smb_domain || "",
       password: saved.smb_password ? unseal(saved.smb_password) : "" };
   };
-  const nasConfigured = () => {
+  const smbConfigured = () => {
     const saved = integrationSettings();
-    return nasMode() === "directory" ? !!nasDirectory() :
-      !!(saved.smb_host && saved.smb_share && saved.smb_username && saved.smb_password);
+    return !!(saved.smb_host && saved.smb_share && saved.smb_username_encrypted && saved.smb_password);
   };
+  const nasConfigured = () => nasMode() === "directory" ? !!nasDirectory() : smbConfigured();
   const googleConfig = () => {
     const saved = integrationSettings();
     return {
@@ -181,7 +167,7 @@ function registerSpreadsheetSchedules(app, repository, auth) {
       nas_directory: nasDirectory(),
       nas_mode: nasMode(),
       smb_host: saved.smb_host || "", smb_share: saved.smb_share || "", smb_folder: saved.smb_folder || "",
-      smb_username: saved.smb_username || "", smb_domain: saved.smb_domain || "",
+      smb_username_configured: !!saved.smb_username_encrypted, smb_domain: saved.smb_domain || "",
       smb_password_configured: !!saved.smb_password,
       google_client_id: process.env.MONLINE_GOOGLE_CLIENT_ID || saved.google_client_id || "",
       google_client_secret_configured: !!(process.env.MONLINE_GOOGLE_CLIENT_SECRET || saved.google_client_secret),
@@ -203,7 +189,8 @@ function registerSpreadsheetSchedules(app, repository, auth) {
     if (!auth.isAdmin(user)) throw new ForbiddenError("admin_config_required");
     const target = checkedTarget(req.params.target), body = req.body || {};
     requireAvailable(target);
-    if (active.size || repository.databaseOperation) throw new HttpError(409, "spreadsheet_schedule_busy");
+    if (active.size || repository.databaseOperation)
+      throw new HttpError(409, "spreadsheet_schedule_busy");
     active.add("configuration");
     try {
       const value = integrationSettings(), environment = configurationStatus().environment;
@@ -220,14 +207,18 @@ function registerSpreadsheetSchedules(app, repository, auth) {
           try {
             next = smb.validateSmbConfig({
               host: readText("smb_host", 253), share: readText("smb_share", 255),
-              folder: readText("smb_folder", 1024), username: readText("smb_username", 256),
+              folder: readText("smb_folder", 1024),
+              username: readText("smb_username", 256) ||
+                (value.smb_username_encrypted ? unseal(value.smb_username_encrypted) : ""),
               domain: readText("smb_domain", 256),
               password: typeof body.smb_password === "string" && body.smb_password !== ""
                 ? body.smb_password : value.smb_password ? unseal(value.smb_password) : "",
             });
           } catch { throw new BadRequestError("spreadsheet_schedule_smb_invalid"); }
           Object.assign(value, { smb_host: next.host, smb_share: next.share, smb_folder: next.folder,
-            smb_username: next.username, smb_domain: next.domain, smb_password: seal(next.password) });
+            smb_username_encrypted: seal(next.username), smb_domain: next.domain, smb_password: seal(next.password) });
+        }
+        if (body.nas_mode === "smb") {
           store("spreadsheet-integrations", value);
           return res.json(configurationStatus());
         }
@@ -297,7 +288,8 @@ function registerSpreadsheetSchedules(app, repository, auth) {
   });
   route("post", "/api/spreadsheet-integrations/nas/probe", async (req, res, user) => {
     if (!auth.isAdmin(user)) throw new ForbiddenError("admin_config_required");
-    if (active.size || repository.databaseOperation) throw new HttpError(409, "spreadsheet_schedule_busy");
+    if (active.size || repository.databaseOperation)
+      throw new HttpError(409, "spreadsheet_schedule_busy");
     active.add("configuration");
     try {
       if (nasMode() === "smb") await smb.probeSmb(smbConfig());

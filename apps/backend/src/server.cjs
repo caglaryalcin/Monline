@@ -100,6 +100,7 @@ async function main() {
   });
   require("./runtime.cjs").configure(app, repository, auth);
   require("./spreadsheet-schedules.cjs").registerSpreadsheetSchedules(app, repository, auth);
+  require("./utility-pdf-imports.cjs").registerUtilityPdfImports(app, repository, auth);
   const domain = path.join(__dirname, "domain");
   for (const entry of fs
     .readdirSync(domain)

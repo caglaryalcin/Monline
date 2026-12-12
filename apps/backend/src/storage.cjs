@@ -198,6 +198,13 @@ class Repository {
     }
     if (!this.connection.prepare('PRAGMA table_info("savings")').all().some(column => column.name === "banknotes"))
       this.connection.exec("ALTER TABLE savings ADD COLUMN banknotes JSON DEFAULT NULL");
+    const utilityBillColumns = this.connection.prepare('PRAGMA table_info("utility_bills")').all();
+    if (!utilityBillColumns.some(column => column.name === "electricity_tiers"))
+      this.connection.exec("ALTER TABLE utility_bills ADD COLUMN electricity_tiers JSON DEFAULT NULL");
+    if (!utilityBillColumns.some(column => column.name === "water_unit_price"))
+      this.connection.exec("ALTER TABLE utility_bills ADD COLUMN water_unit_price JSON DEFAULT NULL");
+    if (!utilityBillColumns.some(column => column.name === "gas_unit_price"))
+      this.connection.exec("ALTER TABLE utility_bills ADD COLUMN gas_unit_price JSON DEFAULT NULL");
     if (
       !this.connection
         .prepare('PRAGMA table_info("users")')

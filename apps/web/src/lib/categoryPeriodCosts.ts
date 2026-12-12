@@ -1,4 +1,7 @@
-import type { StatisticsSubscriptionDetail } from "@/components/statistics/statistics.types";
+import type {
+  StatisticsAmountTrend,
+  StatisticsSubscriptionDetail,
+} from "@/components/statistics/statistics.types";
 import { categoryLabel } from "@/lib/categoryLabel";
 import { financeRowTag } from "@/lib/finance";
 import type { StatisticsPaymentMonth } from "@/lib/financePaymentStatistics";
@@ -8,6 +11,9 @@ import type { Currency, PaymentRecord, Subscription } from "@/types";
 
 export type CategoryPeriod = 1 | 3 | 6 | 12;
 export type CategoryCostMode = "upcoming" | "paid";
+
+const monthKey = (date: Date) =>
+  `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 export function categoryPeriodCosts(
   subscriptions: Subscription[],
@@ -22,7 +28,10 @@ export function categoryPeriodCosts(
     upcoming?: StatisticsPaymentMonth[];
   } = {},
 ) {
-  const totals = new Map<string, { value: number; count: number }>();
+  const totals = new Map<
+    string,
+    { value: number; count: number; monthlyAmounts: Map<string, number> }
+  >();
   const details = new Map<string, Map<string, StatisticsSubscriptionDetail & { count: number }>>();
   const uncategorized = new Set<string>();
   const mode = options.mode ?? "paid";
@@ -33,9 +42,23 @@ export function categoryPeriodCosts(
       ? new Date(now.getFullYear(), now.getMonth() + (mode === "paid" ? 1 - months : 0) + index, 1)
       : new Date(options.year, index, 1),
   );
-  const addItem = (name: string, id: string, title: string, amount: number, count = 1) => {
-    const previous = totals.get(name) ?? { value: 0, count: 0 };
-    totals.set(name, { value: previous.value + amount, count: previous.count + count });
+  const addItem = (
+    month: string,
+    name: string,
+    id: string,
+    title: string,
+    amount: number,
+    count = 1,
+  ) => {
+    const total = totals.get(name) ?? {
+      value: 0,
+      count: 0,
+      monthlyAmounts: new Map<string, number>(),
+    };
+    total.value += amount;
+    total.count += count;
+    total.monthlyAmounts.set(month, (total.monthlyAmounts.get(month) ?? 0) + amount);
+    totals.set(name, total);
     const categoryDetails =
       details.get(name) ?? new Map<string, StatisticsSubscriptionDetail & { count: number }>();
     const detail = categoryDetails.get(id) ?? {
@@ -50,12 +73,12 @@ export function categoryPeriodCosts(
     details.set(name, categoryDetails);
     paymentCount += count;
   };
-  const add = (subscription: Subscription, amount: number, count = 1) => {
+  const add = (month: string, subscription: Subscription, amount: number, count = 1) => {
     const name = subscription.expand?.category
       ? categoryLabel(subscription.expand.category, t)
       : t("statistics_category_uncategorized");
     if (!subscription.expand?.category) uncategorized.add(subscription.id);
-    addItem(name, subscription.id, subscription.name, amount, count);
+    addItem(month, name, subscription.id, subscription.name, amount, count);
   };
   if (mode === "paid") {
     const last = dates.at(-1)!;
@@ -66,7 +89,7 @@ export function categoryPeriodCosts(
         unpricedCount++;
         continue;
       }
-      add(payment.subscription, payment.amount);
+      add(monthKey(payment.paidAt), payment.subscription, payment.amount);
     }
   } else {
     const upcoming: StatisticsPaymentMonth[] =
@@ -82,7 +105,9 @@ export function categoryPeriodCosts(
       ).upcoming;
     for (const month of upcoming) {
       unpricedCount += month.unpricedCount;
-      for (const entry of month.subscriptions) add(entry.subscription, entry.amount, entry.count);
+      for (const entry of month.subscriptions) {
+        add(month.name, entry.subscription, entry.amount, entry.count);
+      }
       for (const entry of month.ledger ?? []) {
         const source = subscriptions.find(
           (subscription) => subscription.id === entry.row.source_subscription,
@@ -101,18 +126,37 @@ export function categoryPeriodCosts(
                       ? `finance_bill_${tag}`
                       : "statistics_other_ledger_expenses",
             );
-        addItem(name, `finance:${entry.row.id}`, entry.row.name, entry.amount, entry.count);
+        addItem(month.name, name, `finance:${entry.row.id}`, entry.row.name, entry.amount, entry.count);
       }
     }
   }
-  const key = (date: Date) =>
-    `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}`;
+  const periodMonths = dates.map(monthKey);
+  const currentMonth = monthKey(now);
+  const trendMonths =
+    mode === "upcoming" ? periodMonths.filter((month) => month >= currentMonth) : periodMonths;
+  const sortedCategories = Array.from(totals, ([name, { value, count, monthlyAmounts }]) => ({
+    name,
+    value: Number(value.toFixed(2)),
+    count,
+    monthlyAmounts,
+  })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  const trends: StatisticsAmountTrend[] = sortedCategories.map(({ name, monthlyAmounts }) => ({
+    id: name,
+    name,
+    points: trendMonths.map((month) => {
+      const amount = monthlyAmounts.get(month);
+      return {
+        month,
+        amount: Number((amount ?? 0).toFixed(2)),
+        hasRecordedAmount: amount !== undefined,
+      };
+    }),
+  }));
   return {
-    data: [...totals]
-      .map(([name, { value, count }]) => ({ name, value: Number(value.toFixed(2)), count }))
-      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name)),
-    from: key(dates[0]),
-    to: key(dates.at(-1)!),
+    data: sortedCategories.map(({ name, value, count }) => ({ name, value, count })),
+    trends,
+    from: periodMonths[0],
+    to: periodMonths.at(-1)!,
     paymentCount,
     unpricedCount,
     uncategorizedCount: uncategorized.size,

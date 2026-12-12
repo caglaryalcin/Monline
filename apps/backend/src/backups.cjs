@@ -56,6 +56,7 @@ const MIGRATED_COLUMNS = {
   finance_rows: ["salary_basis", "salary_basis_months", "expense_type", "payment_card", "year", "origin_row", "is_deleted", "loan_id", "loan_principal"],
   finance_entries: ["bill_skip"],
   manual_bills: ["bill_skip"],
+  utility_bills: ["electricity_tiers"],
   notifications_config: ["ntfy_username", "ntfy_password", "delivery_settings"],
 };
 
@@ -228,7 +229,7 @@ function validateDatabase(file, { allowV1Schema = false } = {}) {
       );
       if (
         !columns.size &&
-        (["budget_matches", "calendar_moves", "sharing_groups", "savings", "credit_cards", "credit_card_payments", "manual_card_debts"].includes(entry.name) ||
+        (["budget_matches", "calendar_moves", "sharing_groups", "savings", "credit_cards", "credit_card_payments", "manual_card_debts", "utility_bills"].includes(entry.name) ||
           (allowV1Schema && V2_COLLECTIONS.has(entry.name)))
       )
         continue;
@@ -373,7 +374,7 @@ function registerBackupApi(app, repository, auth) {
       guard,
       backupLimiter,
       (req, res, next) => {
-        if (busy || repository.databaseOperation || repository.spreadsheetExportsActive?.size)
+        if (busy || repository.databaseOperation || repository.spreadsheetExportsActive?.size || repository.utilityPdfImportsActive?.size)
           return res.status(409).json({
             message: setupOnly
               ? "setup_restore_busy"

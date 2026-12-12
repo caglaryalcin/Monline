@@ -200,6 +200,7 @@ export function StatisticsPage() {
                 <StatisticsDistributionCard
                   userId={userId}
                   data={categories.data}
+                  trends={categories.trends}
                   mainCode={mainCode}
                   mainSymbol={mainSymbol}
                   title={t("cost_by_category")}

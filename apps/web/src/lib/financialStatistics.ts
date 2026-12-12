@@ -1,3 +1,5 @@
+import type { StatisticsAmountTrend } from "@/components/statistics/statistics.types";
+
 import { isBillRecord, type SpendingData } from "./spending";
 
 export type FinancialStatisticsSection = "loans" | "installments" | "bills";
@@ -10,6 +12,8 @@ export interface FinancialStatisticsRow {
   paid: number;
   remaining: number;
   status: "settled" | "partial" | "planned";
+  seriesId?: string;
+  unpricedBill?: boolean;
   card?: string;
   progress?: string;
   futureAmount?: number;
@@ -28,6 +32,7 @@ export function financialStatisticsRows(data: SpendingData, section: FinancialSt
     paid: payment.paid_amount,
     remaining: payment.remaining_amount,
     status: payment.status,
+    seriesId: loan.row_id,
   })));
   if (section === "installments") return data.installments.map<FinancialStatisticsRow>((plan) => ({
     id: plan.id,
@@ -45,7 +50,9 @@ export function financialStatisticsRows(data: SpendingData, section: FinancialSt
     installmentCurrent: plan.current,
     installmentTotal: plan.total,
   }));
-  const candidates = data.events.filter((event) => isBillRecord(event) && !event.undated);
+  const candidates = [...data.events, ...(data.pending_bills ?? [])].filter(
+    (event) => isBillRecord(event) && !event.undated,
+  );
   const ids = new Set(candidates.map((event) => event.id));
   return candidates.filter((event) => !event.duplicate_of || !ids.has(event.duplicate_of)).map<FinancialStatisticsRow>((event) => ({
     id: event.id,
@@ -56,6 +63,39 @@ export function financialStatisticsRows(data: SpendingData, section: FinancialSt
     paid: event.status === "settled" ? event.amount : 0,
     remaining: event.status === "settled" ? 0 : event.amount,
     status: event.status === "settled" ? "settled" : "planned",
+    seriesId:
+      event.source === "ledger" && (event.provider_row_id || event.row_id)
+        ? `ledger:${event.provider_row_id || event.row_id}`
+        : `${event.source}-name:${event.name.trim().toLocaleLowerCase()}`,
+    unpricedBill: event.amount_pending || event.bill_skipped,
+  }));
+}
+
+export function financialStatisticsTrends(
+  rows: FinancialStatisticsRow[],
+  months: string[],
+): StatisticsAmountTrend[] {
+  const groups = new Map<string, { name: string; monthlyCents: Map<string, number> }>();
+  for (const row of rows) {
+    if (!row.seriesId) continue;
+    const group = groups.get(row.seriesId) ?? { name: row.name, monthlyCents: new Map() };
+    if (!row.unpricedBill) {
+      const cents = group.monthlyCents.get(row.month) ?? 0;
+      group.monthlyCents.set(row.month, cents + Math.round(row.amount * 100));
+    }
+    groups.set(row.seriesId, group);
+  }
+  return Array.from(groups, ([id, { name, monthlyCents }]) => ({
+    id,
+    name,
+    points: months.map((month) => {
+      const cents = monthlyCents.get(month);
+      return {
+        month: month.replace("-", "/"),
+        amount: (cents ?? 0) / 100,
+        hasRecordedAmount: cents !== undefined,
+      };
+    }),
   }));
 }
 

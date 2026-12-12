@@ -56,7 +56,7 @@ function command(file, args, options = {}, input = "") {
     const child = execFile(file, args, {
       windowsHide: true, timeout: 120000, maxBuffer: 512 * 1024, ...options,
     }, (error, stdout, stderr) => {
-      if (!error) return resolve();
+      if (!error) return resolve(stdout);
       if (options.allowExisting && /NT_STATUS_OBJECT_NAME_COLLISION/.test(stdout + stderr)) return resolve();
       const details = failureCode(error, stdout, stderr);
       reject(Object.assign(new Error(details.code), { smbDetails: details }));
@@ -151,6 +151,7 @@ async function withSmb(value, owner, bytes) {
   }
 }
 module.exports = {
+  command,
   failureCode,
   validateSmbConfig,
   writeSmb: (config, owner, bytes) => withSmb(config, owner, bytes),

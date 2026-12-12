@@ -12,6 +12,12 @@ export interface StatisticsHistoryPoint {
   isCurrent?: boolean;
 }
 
+export interface StatisticsAmountTrend {
+  id: string;
+  name: string;
+  points: { month: string; amount: number; hasRecordedAmount: boolean }[];
+}
+
 export interface StatisticsSubscriptionDetail {
   id: string;
   name: string;

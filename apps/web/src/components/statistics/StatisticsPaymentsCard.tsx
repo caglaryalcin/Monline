@@ -40,7 +40,7 @@ export function StatisticsPaymentsCard({
   onYearChange,
 }: StatisticsPaymentsCardProps) {
   const { t, i18n } = useTranslation();
-  const currentPeriod = useLocalToday().slice(0, 7);
+  const currentPeriod = useLocalToday().slice(0, 7).replace("-", "/");
   const currentYear = Number(currentPeriod.slice(0, 4));
   const language = resolveLocale(i18n);
   const [mode, setMode] = useState<"paid" | "upcoming" | "income">(
@@ -64,7 +64,7 @@ export function StatisticsPaymentsCard({
   useEffect(() => {
     setSelected({ paid: null, upcoming: null, income: null });
   }, [year, currentPeriod]);
-  const months = data[mode] ?? [];
+  const months = (data[mode] ?? []).filter((month) => mode === "paid" || month.name >= currentPeriod);
   const includesLedger = data.income !== undefined;
   const labels = {
     paid: {
@@ -175,6 +175,8 @@ export function StatisticsPaymentsCard({
           <p role="alert" className="text-sm text-destructive">
             {t("payments_load_error")}
           </p>
+        ) : months.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t(labels.none)}</p>
         ) : (
           <>
             <div className="overflow-x-auto pb-2">

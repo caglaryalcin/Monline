@@ -1,4 +1,4 @@
-import { getDocument, GlobalWorkerOptions, OPS } from "pdfjs-dist";
+import { getDocument, GlobalWorkerOptions, OPS, type PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 import { cleanStatementText, hasStatementControlGlyphs } from "@/lib/statementDetails";
@@ -14,6 +14,13 @@ export async function readStatementPdf(
   password: string,
   onProgress: (page: number, total: number) => void,
   signal: AbortSignal,
+  {
+    allowEmpty = false,
+    recoverText,
+  }: {
+    allowEmpty?: boolean;
+    recoverText?: (pdf: PDFDocumentProxy, lines: StatementLine[]) => Promise<StatementLine[]>;
+  } = {},
 ) {
   const { buffer, fileHash } = await readStatementFile(file);
   const base = new URL(`${import.meta.env.BASE_URL}pdfjs/`, document.baseURI).href;
@@ -88,8 +95,9 @@ export async function readStatementPdf(
       page.cleanup();
       onProgress(pageNumber, pdf.numPages);
     }
-    if (!lines.length) throw new Error("statement_no_text");
-    return { lines, fileHash, pageCount: pdf.numPages, emptyPages };
+    const fallbackLines = recoverText ? await recoverText(pdf, lines) : [];
+    if (!lines.length && !fallbackLines.length && !allowEmpty) throw new Error("statement_no_text");
+    return { lines, fallbackLines, fileHash, pageCount: pdf.numPages, emptyPages };
   } finally {
     signal.removeEventListener("abort", abort);
     await task.destroy();

@@ -50,9 +50,13 @@ function resetAccount(repository, user, verifiedPassword) {
     if (account.getString("password") !== verifiedPassword)
       throw new ForbiddenError("account_data_password_invalid");
     if (tx.databaseOperation) throw new HttpError(409, "account_data_clear_busy");
-    try { tx.clearSpreadsheetExports?.(user); }
+    try {
+      tx.clearSpreadsheetExports?.(user);
+      tx.clearUtilityPdfImports?.(user);
+    }
     catch (error) {
-      if (error.message === "spreadsheet_schedule_busy") throw new HttpError(409, "account_data_clear_busy");
+      if (["spreadsheet_schedule_busy", "utility_import_busy"].includes(error.message))
+        throw new HttpError(409, "account_data_clear_busy");
       throw error;
     }
 

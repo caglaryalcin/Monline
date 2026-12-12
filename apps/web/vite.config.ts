@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vite";
 
 import { financeAnimationAssets } from "./finance-animation-assets";
+import { utilityBillOcrAssets } from "./utility-bill-ocr-assets";
 
 function pdfAssets(): Plugin {
   const root = path.dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
@@ -66,7 +67,7 @@ function isScopedPackage(packageName: string, scope: string) {
 
 export default defineConfig({
   cacheDir: path.resolve(__dirname, "./.local/vite"),
-  plugins: [react(), pdfAssets(), financeAnimationAssets()],
+  plugins: [react(), pdfAssets(), financeAnimationAssets(), utilityBillOcrAssets()],
   resolve: {
     dedupe: ["react", "react-dom"],
     alias: {

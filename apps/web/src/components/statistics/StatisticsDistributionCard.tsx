@@ -6,20 +6,23 @@ import { Cell, Label, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from
 
 import { STATISTICS_CATEGORY_COLORS } from "@/components/statistics/constants";
 import type {
+  StatisticsAmountTrend,
   StatisticsCategoryDetails,
   StatisticsPieDatum,
 } from "@/components/statistics/statistics.types";
+import { StatisticsAmountTrends } from "@/components/statistics/StatisticsAmountTrends";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { usePersistentExpandedItems } from "@/hooks/usePersistentDisclosure";
 import type { CategoryCostMode } from "@/lib/categoryPeriodCosts";
 import { resolveLocale } from "@/lib/locale";
 import { numberFormatter } from "@/lib/numberFormat";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, formatPrice, getCurrencySymbol } from "@/lib/utils";
 
 interface StatisticsDistributionCardProps {
   userId?: string;
   data: StatisticsPieDatum[];
+  trends: StatisticsAmountTrend[];
   mainCode?: string;
   mainSymbol: string;
   title: string;
@@ -41,6 +44,7 @@ interface StatisticsDistributionCardProps {
 export function StatisticsDistributionCard({
   userId,
   data,
+  trends,
   mainCode,
   mainSymbol,
   title,
@@ -354,6 +358,12 @@ export function StatisticsDistributionCard({
                 {t("payments_missing_amount", { count: unpricedCount })}
               </p>
             )}
+            <StatisticsAmountTrends
+              title={t("statistics_category_amount_trends")}
+              trends={trends}
+              formatValue={(value) => formatPrice(value, mainSymbol, { currencyCode: mainCode })}
+              currencySymbol={getCurrencySymbol(mainSymbol, language)}
+            />
           </>
         )}
       </CardContent>

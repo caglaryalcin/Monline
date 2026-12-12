@@ -225,6 +225,7 @@ const FIELDS = {
     "updated_at",
   ],
   manual_bills: ["name", "date", "amount", "currency", "status", "notes", "bill_skip"],
+  utility_bills: require("./pure/utility-bills.js").FIELDS,
   budget_matches: [
     "target_type",
     "target_id",
@@ -397,6 +398,7 @@ function validateBackup(backup) {
     backup.data.bank_statements = [];
   if (backup.data.merchant_logos === undefined) backup.data.merchant_logos = [];
   if (backup.data.manual_bills === undefined) backup.data.manual_bills = [];
+  if (backup.data.utility_bills === undefined) backup.data.utility_bills = [];
   if (backup.data.savings === undefined) backup.data.savings = [];
   if (backup.data.budget_matches === undefined) backup.data.budget_matches = [];
   if (backup.data.calendar_moves === undefined) backup.data.calendar_moves = [];
@@ -404,6 +406,7 @@ function validateBackup(backup) {
     const rows = backup.data[name];
     if (!Array.isArray(rows)) throw new Error("transfer_invalid_backup");
     const ids = new Set();
+    const utilityBillHashes = new Set();
     for (const row of rows) {
       if (!row || !/^[a-z0-9]{15}$/.test(row.id) || ids.has(row.id))
         throw new Error("transfer_invalid_backup");
@@ -438,6 +441,16 @@ function validateBackup(backup) {
       if (name === "manual_bills") {
         try {
           require("./pure/manual-bills.js").validate(row);
+        } catch {
+          throw new Error("transfer_invalid_backup");
+        }
+      }
+      if (name === "utility_bills") {
+        try {
+          const bill = require("./pure/utility-bills.js").validate(row);
+          if (utilityBillHashes.has(bill.file_hash)) throw new Error("utility_bill_duplicate");
+          utilityBillHashes.add(bill.file_hash);
+          Object.assign(row, bill);
         } catch {
           throw new Error("transfer_invalid_backup");
         }
@@ -677,7 +690,7 @@ function importAccount(
           record = findAvailable(
             (entry) => entry.getString("month") === row.month,
           );
-        if (!record && name === "bank_statements")
+        if (!record && ["bank_statements", "utility_bills"].includes(name))
           record = findAvailable(
             (entry) => entry.getString("file_hash") === row.file_hash,
           );
@@ -811,7 +824,7 @@ function importAccount(
               ? maps.payment_records[row[field]] || importedId("payment_records", row[field])
               : "",
           );
-        else if (["manual_bills", "manual_card_debts"].includes(name) && field === "currency")
+        else if (["manual_bills", "manual_card_debts", "utility_bills"].includes(name) && field === "currency")
           record.set(field, row[field]);
         else if (RELATIONS[field])
           record.set(field, relation(RELATIONS[field], row[field]));

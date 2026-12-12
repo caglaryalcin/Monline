@@ -21,7 +21,7 @@ interface IntegrationConfig {
   smb_host: string;
   smb_share: string;
   smb_folder: string;
-  smb_username: string;
+  smb_username_configured: boolean;
   smb_domain: string;
   smb_password_configured: boolean;
   google_client_id: string;
@@ -46,7 +46,7 @@ function ConfigurationForm({ target, config, callbackUrl, onSaved, onClose }: {
   const [smbHost, setSmbHost] = useState(config.smb_host);
   const [smbShare, setSmbShare] = useState(config.smb_share);
   const [smbFolder, setSmbFolder] = useState(config.smb_folder);
-  const [smbUser, setSmbUser] = useState(config.smb_username);
+  const [smbUser, setSmbUser] = useState("");
   const [smbDomain, setSmbDomain] = useState(config.smb_domain);
   const [smbPassword, setSmbPassword] = useState("");
   const [clientId, setClientId] = useState(config.google_client_id);
@@ -73,6 +73,7 @@ function ConfigurationForm({ target, config, callbackUrl, onSaved, onClose }: {
           smb_folder: smbFolder, smb_username: smbUser, smb_domain: smbDomain, smb_password: smbPassword }
         : { google_client_id: clientId, google_client_secret: secret, public_url: publicUrl });
       setSecret("");
+      setSmbUser("");
       setSmbPassword("");
       if (target === "drive") await cache.invalidateQueries({ queryKey: queryKeys.admin.settings() });
       await onSaved();
@@ -141,7 +142,8 @@ function ConfigurationForm({ target, config, callbackUrl, onSaved, onClose }: {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="spreadsheet-smb-user">{t("spreadsheet_schedule_smb_username")}</Label>
-                <Input id="spreadsheet-smb-user" value={smbUser} required disabled={saving} autoComplete="off"
+                <Input id="spreadsheet-smb-user" value={smbUser} required={!config.smb_username_configured} disabled={saving} autoComplete="off"
+                  placeholder={config.smb_username_configured ? t("spreadsheet_schedule_secret_saved") : ""}
                   onChange={(event) => setSmbUser(event.target.value)} />
               </div>
               <div className="grid gap-2">

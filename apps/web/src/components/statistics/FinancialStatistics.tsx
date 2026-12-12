@@ -5,6 +5,9 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 import { STATISTICS_COLORS } from "@/components/statistics/constants";
 import { InstallmentStatisticsDetails } from "@/components/statistics/InstallmentStatisticsDetails";
+import { StatisticsAmountTrends } from "@/components/statistics/StatisticsAmountTrends";
+import { StatisticsMonthlyAmounts } from "@/components/statistics/StatisticsMonthlyAmounts";
+import { UtilityBillStatistics } from "@/components/statistics/UtilityBillStatistics";
 import { Button } from "@/components/ui/button";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,28 +16,41 @@ import {
   financialStatisticsRows,
   type FinancialStatisticsSection,
   financialStatisticsSum,
+  financialStatisticsTrends,
 } from "@/lib/financialStatistics";
 import { resolveLocale } from "@/lib/locale";
 import { numberFormatter } from "@/lib/numberFormat";
 import { queryKeys } from "@/lib/queryKeys";
 import { EMPTY_SPENDING, spendingKey } from "@/lib/spending";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, getCurrencySymbol } from "@/lib/utils";
 import { currenciesService } from "@/services/currencies";
 import { spendingService } from "@/services/spending";
+
+const monthsOfYear = (year: number) =>
+  Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`);
 
 export function FinancialStatistics({ section }: { section: FinancialStatisticsSection }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const today = useLocalToday();
   const currentPeriod = today.slice(0, 7);
+  const currentYear = Number(currentPeriod.slice(0, 4));
+  const currentMonth = currentPeriod.slice(5);
+  const isBills = section === "bills";
   const locale = resolveLocale(i18n);
-  const [year, setYear] = useState(Number(today.slice(0, 4)));
+  const [year, setYear] = useState(currentYear);
   const [chosenMonth, setChosenMonth] = useState(currentPeriod);
+  const [billTrendYear, setBillTrendYear] = useState(currentYear);
+  const [billDistributionYear, setBillDistributionYear] = useState(currentYear);
+  const [billDistributionMonth, setBillDistributionMonth] = useState(currentMonth);
   const [chosenCurrency, setChosenCurrency] = useState("");
   useEffect(() => {
-    setYear(Number(currentPeriod.slice(0, 4)));
+    setYear(currentYear);
     setChosenMonth(currentPeriod);
-  }, [currentPeriod, section, user?.id]);
+    setBillTrendYear(currentYear);
+    setBillDistributionYear(currentYear);
+    setBillDistributionMonth(currentMonth);
+  }, [currentMonth, currentPeriod, currentYear, section, user?.id]);
   const accountCurrencies = useQuery({
     queryKey: queryKeys.currencies.all(user?.id || ""),
     queryFn: () => currenciesService.list(user!.id),
@@ -58,24 +74,22 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
   const sourceRows = allRows.filter((row) => row.currency === currency);
   const years = [
     ...new Set([
-      Number(today.slice(0, 4)),
+      currentYear,
       year,
+      ...(isBills ? [billTrendYear, billDistributionYear] : []),
       ...sourceRows.map((row) => Number(row.month.slice(0, 4))),
       ...(section === "installments"
         ? (data.statement_months ?? []).map((value) => Number(value.slice(0, 4)))
         : []),
     ]),
   ].sort((a, b) => b - a);
-  const months = Array.from(
-    { length: 12 },
-    (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`,
-  );
+  const months = monthsOfYear(year);
   const recordedMonths = [
     ...new Set(data.statement_months ?? data.installments.map((plan) => plan.period)),
   ]
     .filter((value) => value.startsWith(`${year}-`))
     .sort();
-  const defaultMonth = `${year}-${currentPeriod.slice(5)}`;
+  const defaultMonth = `${year}-${currentMonth}`;
   const period =
     section !== "installments" && chosenMonth === ""
       ? ""
@@ -83,7 +97,21 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
         ? chosenMonth
         : defaultMonth;
   const installmentMonths = [...new Set([defaultMonth, period, ...recordedMonths])].sort();
-  const yearRows = sourceRows.filter((row) => row.month.startsWith(`${year}-`));
+  const yearSourceRows = sourceRows.filter((row) => row.month.startsWith(`${year}-`));
+  const yearRows = yearSourceRows.filter((row) => !row.unpricedBill);
+  const sortTrends = (a: { name: string }, b: { name: string }) =>
+    a.name.localeCompare(b.name, locale);
+  const trends =
+    section !== "installments"
+      ? financialStatisticsTrends(yearSourceRows, months).sort(sortTrends)
+      : [];
+  const billTrends =
+    isBills && billTrendYear !== year
+      ? financialStatisticsTrends(
+          sourceRows.filter((row) => row.month.startsWith(`${billTrendYear}-`)),
+          monthsOfYear(billTrendYear),
+        ).sort(sortTrends)
+      : trends;
   const rows =
     section === "installments"
       ? yearRows.filter((row) => row.month === period)
@@ -91,26 +119,32 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
         ? yearRows.filter((row) => row.month === period)
         : yearRows;
   const money = (amount: number) => formatCurrency(amount, currency, {});
-  const monthName = (value: string, short = false) =>
+  const monthName = (value: string, short = false, showYear = !short) =>
     new Intl.DateTimeFormat(locale, {
       month: short ? "short" : "long",
-      ...(short ? {} : { year: "numeric" as const }),
+      ...(showYear ? { year: "numeric" as const } : {}),
       timeZone: "UTC",
     }).format(new Date(`${value}-01T12:00:00Z`));
   const sum = (field: "amount" | "paid" | "remaining" | "futureAmount") =>
     financialStatisticsSum(rows, field);
-  const monthly = months.map((value) => {
-    const entries = yearRows.filter((row) => row.month === value);
-    return {
-      month: value,
-      total: financialStatisticsSum(entries, "amount"),
-      paid: financialStatisticsSum(entries, "paid"),
-      remaining: financialStatisticsSum(entries, "remaining"),
-    };
-  });
-  const maxMonth = Math.max(1, ...monthly.map((value) => value.total));
+  const distributionYear = isBills ? billDistributionYear : year;
+  const distributionPeriod = isBills
+    ? billDistributionMonth
+      ? `${billDistributionYear}-${billDistributionMonth}`
+      : ""
+    : period;
+  const distributionRows = isBills
+    ? sourceRows.filter(
+        (row) =>
+          !row.unpricedBill &&
+          (distributionPeriod
+            ? row.month === distributionPeriod
+            : row.month.startsWith(`${distributionYear}-`)),
+      )
+    : rows;
+  const distributionTotal = financialStatisticsSum(distributionRows, "amount");
   const distribution = new Map<string, { name: string; cents: number; count: number }>();
-  for (const row of rows) {
+  for (const row of distributionRows) {
     const group = distribution.get(row.name) ?? { name: row.name, cents: 0, count: 0 };
     group.cents += Math.round(row.amount * 100);
     group.count++;
@@ -120,10 +154,10 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
     .map((group) => ({ ...group, value: group.cents / 100 }))
     .filter((group) => group.value > 0)
     .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, locale));
-  const context = `${section}:${year}:${period}:${currency}`;
+  const context = `${section}:${distributionYear}:${distributionPeriod}:${currency}`;
   const selectedName =
     drilldown.key === context && distribution.has(drilldown.name) ? drilldown.name : "";
-  const details = rows
+  const details = distributionRows
     .filter((row) => !selectedName || row.name === selectedName)
     .sort((a, b) => a.month.localeCompare(b.month) || a.name.localeCompare(b.name, locale));
   const detailsByMonth = new Map<string, typeof details>();
@@ -142,6 +176,13 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
   }));
   const selectGroup = (name: string) =>
     setDrilldown({ key: context, name: selectedName === name ? "" : name });
+  const selectMonthlyBar = (month: string) => {
+    setChosenMonth(month);
+    if (isBills) {
+      setBillDistributionYear(Number(month.slice(0, 4)));
+      setBillDistributionMonth(month.slice(5));
+    }
+  };
   const cards =
     section === "installments"
       ? [
@@ -216,55 +257,63 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
             {t(`finance_stats_${section}_source`)}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <ThemedSelect
-            value={period}
-            aria-label={t(
-              section === "installments" ? "finance_stats_statement_period" : "spending_month",
+        {(!isBills || currencies.length > 1) && (
+          <div className="flex flex-wrap gap-2">
+            {!isBills && (
+              <>
+                <ThemedSelect
+                  value={period}
+                  aria-label={t(
+                    section === "installments"
+                      ? "finance_stats_statement_period"
+                      : "spending_month",
+                  )}
+                  className="h-10 rounded-xl px-3 text-sm"
+                  onChange={(event) => setChosenMonth(event.target.value)}
+                >
+                  {section !== "installments" && (
+                    <option value="">{t("finance_stats_whole_year")}</option>
+                  )}
+                  {(section === "installments" ? installmentMonths : months).map((value) => (
+                    <option key={value} value={value}>
+                      {monthName(value)}
+                    </option>
+                  ))}
+                </ThemedSelect>
+                <ThemedSelect
+                  value={year}
+                  aria-label={t("history_select_year")}
+                  className="h-10 rounded-xl px-3 text-sm"
+                  onChange={(event) => {
+                    const nextYear = Number(event.target.value);
+                    setYear(nextYear);
+                    setChosenMonth((value) => (value ? `${nextYear}-${value.slice(5)}` : ""));
+                  }}
+                >
+                  {years.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </ThemedSelect>
+              </>
             )}
-            className="h-10 rounded-xl px-3 text-sm"
-            onChange={(event) => setChosenMonth(event.target.value)}
-          >
-            {section !== "installments" && (
-              <option value="">{t("finance_stats_whole_year")}</option>
+            {currencies.length > 1 && (
+              <ThemedSelect
+                value={currency}
+                aria-label={t("finance_stats_currency")}
+                className="h-10 rounded-xl px-3 text-sm"
+                onChange={(event) => setChosenCurrency(event.target.value)}
+              >
+                {currencies.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </ThemedSelect>
             )}
-            {(section === "installments" ? installmentMonths : months).map((value) => (
-              <option key={value} value={value}>
-                {monthName(value)}
-              </option>
-            ))}
-          </ThemedSelect>
-          <ThemedSelect
-            value={year}
-            aria-label={t("history_select_year")}
-            className="h-10 rounded-xl px-3 text-sm"
-            onChange={(event) => {
-              const nextYear = Number(event.target.value);
-              setYear(nextYear);
-              setChosenMonth((value) => (value ? `${nextYear}-${value.slice(5)}` : ""));
-            }}
-          >
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </ThemedSelect>
-          {currencies.length > 1 && (
-            <ThemedSelect
-              value={currency}
-              aria-label={t("finance_stats_currency")}
-              className="h-10 rounded-xl px-3 text-sm"
-              onChange={(event) => setChosenCurrency(event.target.value)}
-            >
-              {currencies.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </ThemedSelect>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <dl className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-3">
@@ -297,81 +346,83 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
         />
       ) : (
         <>
-          <div className="space-y-4 overflow-hidden rounded-3xl border bg-card p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">{t("finance_stats_monthly", { year })}</h3>
-              <div className="flex gap-4 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  {t("loans_paid")}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-rose-500" />
-                  {t("loans_remaining")}
-                </span>
-              </div>
-            </div>
-            <div className="overflow-x-auto p-1">
-              <div
-                className="grid min-w-[660px] grid-cols-12 gap-2"
-                role="group"
-                aria-label={t("finance_stats_select_month")}
-              >
-                {monthly.map((value) => (
-                  <button
-                    key={value.month}
-                    type="button"
-                    aria-pressed={period === value.month}
-                    aria-label={`${monthName(value.month)} · ${money(value.total)}`}
-                    title={`${monthName(value.month)} · ${money(value.total)}`}
-                    onClick={() => setChosenMonth(value.month)}
-                    className={cn(
-                      "min-w-0 rounded-xl px-2 py-3 text-center transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-40",
-                      period === value.month && "bg-muted/50 ring-1 ring-inset ring-primary/50",
-                    )}
-                  >
-                    <span className="flex h-36 flex-col justify-end" aria-hidden="true">
-                      <span
-                        className="flex w-full flex-col overflow-hidden rounded-t-md"
-                        style={{
-                          height:
-                            value.total > 0
-                              ? `${Math.max(2, (value.total / maxMonth) * 100)}%`
-                              : "2px",
-                        }}
-                      >
-                        {value.total > 0 ? (
-                          <>
-                            <span
-                              className="bg-rose-500"
-                              style={{ height: `${(value.remaining / value.total) * 100}%` }}
-                            />
-                            <span
-                              className="bg-emerald-500"
-                              style={{ height: `${(value.paid / value.total) * 100}%` }}
-                            />
-                          </>
-                        ) : (
-                          <span className="h-full bg-muted" />
-                        )}
-                      </span>
-                    </span>
-                    <span className="mt-3 block text-xs font-medium">
-                      {monthName(value.month, true)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">{t("finance_stats_click_month")}</p>
-          </div>
+          <StatisticsMonthlyAmounts
+            year={year}
+            months={months}
+            period={period}
+            trends={trends}
+            formatValue={money}
+            monthName={monthName}
+            onMonthChange={selectMonthlyBar}
+          />
+
+          {isBills && (
+            <StatisticsAmountTrends
+              title={t("finance_stats_bill_trends", { year: billTrendYear })}
+              source={t("finance_stats_bill_trends_source")}
+              controls={
+                <ThemedSelect
+                  value={billTrendYear}
+                  aria-label={t("history_select_year")}
+                  className="h-10 rounded-xl px-3 text-sm"
+                  onChange={(event) => setBillTrendYear(Number(event.target.value))}
+                >
+                  {years.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </ThemedSelect>
+              }
+              trends={billTrends}
+              formatValue={money}
+              currencySymbol={getCurrencySymbol(currency, locale)}
+            />
+          )}
 
           <div className="overflow-hidden rounded-3xl border bg-card">
-            <div className="border-b bg-muted/20 px-5 py-4">
-              <h3 className="text-sm font-semibold">{t("finance_stats_distribution")}</h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {period ? monthName(period) : String(year)}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 px-5 py-4">
+              <div>
+                <h3 className="text-sm font-semibold">{t("finance_stats_distribution")}</h3>
+                {!isBills && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {distributionPeriod ? monthName(distributionPeriod) : String(distributionYear)}
+                  </p>
+                )}
+              </div>
+              {isBills && (
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label={t("finance_stats_distribution")}
+                >
+                  <ThemedSelect
+                    value={billDistributionMonth}
+                    aria-label={t("spending_month")}
+                    className="h-10 rounded-xl px-3 text-sm"
+                    onChange={(event) => setBillDistributionMonth(event.target.value)}
+                  >
+                    <option value="">{t("finance_stats_whole_year")}</option>
+                    {monthsOfYear(distributionYear).map((value) => (
+                      <option key={value} value={value.slice(5)}>
+                        {monthName(value, false, false)}
+                      </option>
+                    ))}
+                  </ThemedSelect>
+                  <ThemedSelect
+                    value={billDistributionYear}
+                    aria-label={t("history_select_year")}
+                    className="h-10 rounded-xl px-3 text-sm"
+                    onChange={(event) => setBillDistributionYear(Number(event.target.value))}
+                  >
+                    {years.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </ThemedSelect>
+                </div>
+              )}
             </div>
             {groups.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">{t("finance_stats_empty")}</p>
@@ -415,9 +466,9 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
                       <span className="text-xs text-muted-foreground">{t("loans_sum")}</span>
                       <span
                         className="mt-1 max-w-36 truncate text-sm font-semibold tabular-nums"
-                        title={money(sum("amount"))}
+                        title={money(distributionTotal)}
                       >
-                        {money(sum("amount"))}
+                        {money(distributionTotal)}
                       </span>
                     </div>
                   </div>
@@ -441,16 +492,17 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
                           aria-hidden="true"
                         />
                         <span className="min-w-0 flex-1 break-words">{group.name}</span>
-                        <span className="shrink-0 text-right">
-                          <span className="block font-medium tabular-nums">
-                            {money(group.value)}
-                          </span>
-                          <span className="text-xs tabular-nums text-muted-foreground">
+                        <span className="inline-flex shrink-0 items-baseline gap-1.5 text-right tabular-nums">
+                          <span className="text-xs text-muted-foreground">
                             {numberFormatter({
                               style: "percent",
                               maximumFractionDigits: 1,
-                            }).format(group.value / sum("amount"))}
+                            }).format(group.value / distributionTotal)}
                           </span>
+                          <span aria-hidden="true" className="text-muted-foreground">
+                            ·
+                          </span>
+                          <span className="font-medium">{money(group.value)}</span>
                         </span>
                       </button>
                     ))}
@@ -553,6 +605,7 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
           </div>
         </>
       )}
+      {isBills && <UtilityBillStatistics currentYear={currentYear} />}
     </section>
   );
 }

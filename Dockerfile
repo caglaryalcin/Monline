@@ -13,7 +13,7 @@ COPY apps/backend/package.json apps/backend/bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 
 FROM node:24-alpine
-RUN apk add --no-cache su-exec ca-certificates tzdata samba-client
+RUN apk add --no-cache su-exec ca-certificates tzdata samba-client poppler-utils tesseract-ocr tesseract-ocr-data-tur
 WORKDIR /app/backend
 COPY --from=server-dependencies /app/backend/node_modules ./node_modules
 COPY apps/backend/package.json ./
