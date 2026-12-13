@@ -134,6 +134,7 @@ export function StatisticsAmountTrends({
                         fill={color}
                         fillOpacity={0.12}
                         dot={{ r: 3, fill: color, strokeWidth: 0 }}
+                        activeDot={{ r: 4, fill: color, strokeWidth: 0 }}
                         isAnimationActive={false}
                       />
                     </AreaChart>

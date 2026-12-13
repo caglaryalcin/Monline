@@ -3,6 +3,8 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
+  DefaultLegendContent,
+  type DefaultLegendContentProps,
   Legend,
   Line,
   LineChart,
@@ -22,9 +24,11 @@ const tick = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
 const grid = "hsl(var(--border))";
 const currencyLine = "var(--history-line)";
 const usageBar = "hsl(var(--muted-foreground))";
-const tierColors = { low: currencyLine, high: "#d97706" };
 const previousYearColor = "rgb(var(--chart-1))";
-const previousTierColors = { low: "rgb(var(--chart-2))", high: "rgb(var(--chart-5))" };
+const tierDashPatterns = {
+  current: { low: undefined, high: "5 4" },
+  previous: { low: "7 4", high: "2 3" },
+};
 const headerColors = {
   electricity: "border-amber-400/25 bg-amber-400/20",
   gas: "border-blue-500/25 bg-blue-500/20",
@@ -51,13 +55,60 @@ function chartAxisMaximum(values: (number | null | undefined)[]) {
   return Math.ceil((maximum * 1.5) / step) * step;
 }
 
-function SeriesDot({ color }: { color: string }) {
+function SeriesDot({ color, diamond = false }: { color: string; diamond?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="mt-1 size-2 shrink-0 rounded-full"
+      className={cn("mt-1 size-2 shrink-0", diamond ? "rotate-45" : "rounded-full")}
       style={{ backgroundColor: color }}
     />
+  );
+}
+
+function ChartMarker({
+  cx,
+  cy,
+  color,
+  diamond = false,
+  radius = 3,
+}: {
+  cx?: number;
+  cy?: number;
+  color: string;
+  diamond?: boolean;
+  radius?: number;
+}) {
+  if (cx == null || cy == null || !Number.isFinite(cx) || !Number.isFinite(cy)) return null;
+
+  return diamond ? (
+    <path
+      d={`M ${cx} ${cy - radius} L ${cx + radius} ${cy} L ${cx} ${cy + radius} L ${cx - radius} ${cy} Z`}
+      fill={color}
+    />
+  ) : (
+    <circle cx={cx} cy={cy} r={radius} fill={color} />
+  );
+}
+
+function ComparisonLegend({ payload = [], align, iconSize, layout }: DefaultLegendContentProps) {
+  const previousEntries: typeof payload = [];
+  const currentEntries: typeof payload = [];
+  for (const entry of payload) {
+    const entries = String(entry.dataKey).startsWith("previousYear.")
+      ? previousEntries
+      : currentEntries;
+    entries.push(entry);
+  }
+  const legendProps = { align, iconSize, layout };
+  return (
+    <div className="mx-auto grid w-fit max-w-full grid-cols-2 items-start gap-x-3">
+      <div className="min-w-0">
+        <DefaultLegendContent {...legendProps} payload={previousEntries} />
+      </div>
+      <div className="min-w-0">
+        <DefaultLegendContent {...legendProps} payload={currentEntries} />
+      </div>
+    </div>
   );
 }
 
@@ -110,7 +161,7 @@ export function UtilityBillTrendChart({
   const ratedYears = billedYears.filter(({ previous }) =>
     points.some((point) => yearPoint(point, previous)?.rate != null),
   );
-  const tierSeries = billedYears.flatMap(({ year, previous, prefix }) =>
+  const tierSeries = billedYears.flatMap(({ year, previous, prefix, color }) =>
     ELECTRICITY_TIERS.filter((key) =>
       points.some((point) => yearPoint(point, previous)?.tiers?.[key]),
     ).map((key) => ({
@@ -118,13 +169,22 @@ export function UtilityBillTrendChart({
       previous,
       key,
       dataKey: `${prefix}tiers.${key}.rate`,
-      color: (previous ? previousTierColors : tierColors)[key],
+      color,
+      strokeDasharray: tierDashPatterns[previous ? "previous" : "current"][key],
     })),
   );
   const sideBySide = wide && tierSeries.length > 0;
-  const tierChartHeight = comparing ? "h-52 sm:h-48" : "h-48";
+  const tierChartHeight = comparing ? "h-56" : "h-48";
   const seriesLabel = (label: string, seriesYear: number) =>
     comparing ? `${seriesYear} · ${label}` : label;
+  const usageAmountLegend = comparing
+    ? billedYears.map(({ year, prefix, color }) => ({
+        dataKey: `${prefix}amount`,
+        value: seriesLabel(t("utility_bill_usage_and_amount", { unit }), year),
+        color,
+        type: "square" as const,
+      }))
+    : undefined;
   const tooltipMonth = (month: string) => monthName(month, false, !comparing);
   const priceChange = (value: NonNullable<(typeof points)[number]["comparison"]>) => {
     const changePercent = value.percent === null ? "" : percent.format(value.percent);
@@ -220,7 +280,11 @@ export function UtilityBillTrendChart({
                   label,
                 ]}
               />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Legend
+                content={comparing ? ComparisonLegend : undefined}
+                payload={usageAmountLegend}
+                wrapperStyle={{ fontSize: 11 }}
+              />
               {billedYears.map(({ year, prefix, color }) => (
                 <Bar
                   key={`${year}-usage`}
@@ -243,7 +307,8 @@ export function UtilityBillTrendChart({
                   stroke={color}
                   strokeDasharray={previous ? "5 4" : undefined}
                   strokeWidth={2}
-                  dot={{ r: 3 }}
+                  dot={<ChartMarker color={color} />}
+                  activeDot={<ChartMarker color={color} radius={4} />}
                   connectNulls={!comparing}
                   isAnimationActive={false}
                 />
@@ -348,7 +413,9 @@ export function UtilityBillTrendChart({
                         );
                       }}
                     />
-                    {comparing && <Legend wrapperStyle={{ fontSize: 11 }} />}
+                    {comparing && (
+                      <Legend content={ComparisonLegend} wrapperStyle={{ fontSize: 11 }} />
+                    )}
                     {ratedYears.map(({ year, previous, prefix, color }) => (
                       <Line
                         key={year}
@@ -357,7 +424,8 @@ export function UtilityBillTrendChart({
                         stroke={color}
                         strokeDasharray={previous ? "5 4" : undefined}
                         strokeWidth={2}
-                        dot={{ r: 3 }}
+                        dot={<ChartMarker color={color} />}
+                        activeDot={<ChartMarker color={color} radius={4} />}
                         connectNulls={!comparing}
                         isAnimationActive={false}
                       />
@@ -442,7 +510,7 @@ export function UtilityBillTrendChart({
                               if (!tier) return null;
                               return (
                                 <div key={dataKey} className="flex items-start gap-2 tabular-nums">
-                                  <SeriesDot color={color} />
+                                  <SeriesDot color={color} diamond={comparing && key === "high"} />
                                   <div className="space-y-0.5">
                                     <p>
                                       {seriesLabel(t(`utility_bill_tier_${key}`), year)} ·{" "}
@@ -459,16 +527,27 @@ export function UtilityBillTrendChart({
                         );
                       }}
                     />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    {tierSeries.map(({ key, previous, year, color, dataKey }) => (
+                    <Legend
+                      content={comparing ? ComparisonLegend : undefined}
+                      wrapperStyle={{ fontSize: 11 }}
+                    />
+                    {tierSeries.map(({ key, year, color, dataKey, strokeDasharray }) => (
                       <Line
                         key={dataKey}
                         dataKey={dataKey}
                         name={seriesLabel(t(`utility_bill_tier_${key}`), year)}
                         stroke={color}
-                        strokeDasharray={previous || (!comparing && key === "high") ? "5 4" : undefined}
+                        strokeDasharray={strokeDasharray}
+                        legendType="plainline"
                         strokeWidth={2}
-                        dot={{ r: 3 }}
+                        dot={<ChartMarker color={color} diamond={comparing && key === "high"} />}
+                        activeDot={
+                          <ChartMarker
+                            color={color}
+                            diamond={comparing && key === "high"}
+                            radius={comparing ? 5 : 4}
+                          />
+                        }
                         connectNulls={!comparing}
                         isAnimationActive={false}
                       />

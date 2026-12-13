@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileUp, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, FileUp, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +23,9 @@ import {
   utilityBillsService,
 } from "@/services/utilityBills";
 
+type BillSortKey = "name" | "kind" | "usage" | "amount";
+type BillSort = { key: BillSortKey; direction: "ascending" | "descending" };
+
 export function UtilityBillStatistics({ currentYear }: { currentYear: number }) {
   const { user } = useAuth();
   const { t, i18n } = useTranslation();
@@ -38,6 +41,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const [selectedYear, setYear] = useState<number | null>(null);
   const [kind, setKind] = useState<UtilityBillKind | "">("");
   const [comparePreviousYear, setComparePreviousYear] = useState(true);
+  const [sort, setSort] = useState<BillSort | null>(null);
   const [dialog, setDialog] = useState<UtilityBill | "new" | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [deleting, setDeleting] = useState<string[] | null>(null);
@@ -50,6 +54,20 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const years = [...new Set([currentYear, year, ...billYears])].sort((a, b) => b - a);
   const matchingBills = kind ? bills.filter((bill) => bill.kind === kind) : bills;
   const yearBills = matchingBills.filter((bill) => bill.month.startsWith(`${year}-`));
+  const kindLabel = (kind: UtilityBillKind) => t(`utility_bill_type_${kind}`);
+  if (sort) {
+    const { key, direction } = sort;
+    const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+    yearBills.sort((a, b) => {
+      const order =
+        key === "name"
+          ? collator.compare(a.name, b.name)
+          : key === "kind"
+            ? collator.compare(kindLabel(a.kind), kindLabel(b.kind))
+            : a[key] - b[key];
+      return direction === "ascending" ? order : -order;
+    });
+  }
   const hasPreviousYear = matchingBills.some((bill) => bill.month.startsWith(`${year - 1}-`));
   const selectedIds = bills.filter((bill) => selected.has(bill.id)).map((bill) => bill.id);
   const allSelected = selectedIds.length === bills.length;
@@ -61,6 +79,39 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const monthName = (month: string, short = false, includeYear = !short) =>
     historyMonth(month.replace("-", "/"), locale, !short, includeYear);
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
+
+  function sortableHeader(key: BillSortKey, label: string) {
+    const direction = sort?.key === key ? sort.direction : undefined;
+    const SortIcon =
+      direction === "ascending" ? ArrowUp : direction === "descending" ? ArrowDown : ArrowUpDown;
+    return (
+      <th
+        scope="col"
+        aria-sort={direction}
+        className={cn("px-4 py-2 font-medium", (key === "usage" || key === "amount") && "text-right")}
+      >
+        <button
+          type="button"
+          className={cn(
+            "inline-flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline focus-visible:outline-ring",
+            direction && "text-foreground",
+          )}
+          onClick={() =>
+            setSort((previous) => ({
+              key,
+              direction:
+                previous?.key === key && previous.direction === "ascending"
+                  ? "descending"
+                  : "ascending",
+            }))
+          }
+        >
+          {label}
+          <SortIcon aria-hidden="true" className="size-3 shrink-0" />
+        </button>
+      </th>
+    );
+  }
 
   const remove = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -226,21 +277,17 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
                     <th scope="col" className="w-10 pl-4">
                       <span className="sr-only">{t("select_all")}</span>
                     </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      {t("utility_bill_name")}
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      {t("utility_bill_type")}
-                    </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
+                    {sortableHeader("name", t("utility_bill_name"))}
+                    {sortableHeader("kind", t("utility_bill_type"))}
+                    <th
+                      scope="col"
+                      aria-sort={sort ? undefined : "descending"}
+                      className="px-4 py-2 font-medium"
+                    >
                       {t("utility_bill_invoice_month")}
                     </th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">
-                      {t("utility_bill_usage")}
-                    </th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">
-                      {t("amount")}
-                    </th>
+                    {sortableHeader("usage", t("utility_bill_usage"))}
+                    {sortableHeader("amount", t("amount"))}
                     <th scope="col" className="px-4 py-2">
                       <span className="sr-only">{t("edit")}</span>
                     </th>
@@ -271,7 +318,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
                       >
                         {bill.name}
                       </th>
-                      <td className="px-4 py-2">{t(`utility_bill_type_${bill.kind}`)}</td>
+                      <td className="px-4 py-2">{kindLabel(bill.kind)}</td>
                       <td className="px-4 py-2">{monthName(bill.month)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">
                         {quantity.format(bill.usage)} {bill.kind === "electricity" ? "kWh" : "m³"}
