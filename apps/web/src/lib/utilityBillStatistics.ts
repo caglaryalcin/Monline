@@ -14,7 +14,8 @@ interface MonthlyUtilityAmounts {
   tiers: Partial<Record<ElectricityTierKey, ElectricityTier[]>>;
 }
 
-export function utilityBillTrends(bills: UtilityBill[], year: number) {
+export function utilityBillTrends(bills: UtilityBill[], year: number, includePreviousYear = false) {
+  const comparisonYear = includePreviousYear ? year - 1 : null;
   const groups = new Map<
     string,
     { bill: UtilityBill; months: Map<string, MonthlyUtilityAmounts> }
@@ -94,7 +95,8 @@ export function utilityBillTrends(bills: UtilityBill[], year: number) {
         }),
     );
     const points = Array.from({ length: 12 }, (_, index) => {
-      const month = `${year}-${String(index + 1).padStart(2, "0")}`;
+      const monthNumber = String(index + 1).padStart(2, "0");
+      const month = `${year}-${monthNumber}`;
       const summary = summaries.get(month);
       return {
         month,
@@ -103,6 +105,8 @@ export function utilityBillTrends(bills: UtilityBill[], year: number) {
         rate: summary?.rate ?? null,
         comparison: summary?.comparison ?? null,
         tiers: summary?.tiers,
+        previousYear:
+          comparisonYear === null ? undefined : summaries.get(`${comparisonYear}-${monthNumber}`),
       };
     });
     const firstRatedBill = points.find((point) => point.rate !== null);
@@ -121,6 +125,6 @@ export function utilityBillTrends(bills: UtilityBill[], year: number) {
             throughMonth: lastBill.month,
           }
         : null;
-    return { id, kind, name, currency, points, yearComparison };
-  }).filter((group) => group.points.some((point) => point.amount !== null));
+    return { id, kind, name, currency, year, comparisonYear, points, yearComparison };
+  }).filter((group) => group.points.some((point) => point.amount !== null || point.previousYear));
 }

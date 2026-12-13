@@ -8,6 +8,7 @@ import { UtilityBillDialog } from "@/components/statistics/UtilityBillDialog";
 import { UtilityBillTrendChart } from "@/components/statistics/UtilityBillTrendChart";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Switch } from "@/components/ui/switch";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { historyMonth } from "@/lib/costHistory";
@@ -36,6 +37,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   });
   const [selectedYear, setYear] = useState<number | null>(null);
   const [kind, setKind] = useState<UtilityBillKind | "">("");
+  const [comparePreviousYear, setComparePreviousYear] = useState(true);
   const [dialog, setDialog] = useState<UtilityBill | "new" | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [deleting, setDeleting] = useState<string[] | null>(null);
@@ -48,15 +50,16 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const years = [...new Set([currentYear, year, ...billYears])].sort((a, b) => b - a);
   const matchingBills = kind ? bills.filter((bill) => bill.kind === kind) : bills;
   const yearBills = matchingBills.filter((bill) => bill.month.startsWith(`${year}-`));
+  const hasPreviousYear = matchingBills.some((bill) => bill.month.startsWith(`${year - 1}-`));
   const selectedIds = bills.filter((bill) => selected.has(bill.id)).map((bill) => bill.id);
   const allSelected = selectedIds.length === bills.length;
   const visibleIds = new Set(yearBills.map((bill) => bill.id));
   const deletingAcrossFilters = deleting?.some((id) => !visibleIds.has(id));
-  const trends = utilityBillTrends(matchingBills, year).sort((a, b) =>
-    a.name.localeCompare(b.name, locale),
+  const trends = utilityBillTrends(matchingBills, year, comparePreviousYear && hasPreviousYear).sort(
+    (a, b) => a.name.localeCompare(b.name, locale),
   );
-  const monthName = (month: string, short = false) =>
-    historyMonth(month.replace("-", "/"), locale, !short, !short);
+  const monthName = (month: string, short = false, includeYear = !short) =>
+    historyMonth(month.replace("-", "/"), locale, !short, includeYear);
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
 
   const remove = useMutation({
@@ -100,7 +103,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
             {t("utility_bill_calculation")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ThemedSelect
             value={year}
             aria-label={t("history_select_year")}
@@ -124,6 +127,12 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
               </option>
             ))}
           </ThemedSelect>
+          {hasPreviousYear && (
+            <label className="flex cursor-pointer items-center gap-2 px-1 text-xs">
+              <Switch checked={comparePreviousYear} onCheckedChange={setComparePreviousYear} />
+              {t("utility_bill_compare_previous_year", { year: year - 1 })}
+            </label>
+          )}
           <Button type="button" variant="outline" onClick={() => setDialog("new")}>
             <FileUp className="mr-2 h-4 w-4" aria-hidden="true" />
             {t("utility_bill_import")}
