@@ -55,6 +55,8 @@ type ImportStatus = ImportConfig & {
       found: number;
       imported?: number;
       unchanged: number;
+      skipped?: number;
+      reviewed?: number;
     }[];
     issues: { file: string; name: string; code: string }[];
   } | null;
@@ -94,7 +96,7 @@ export function UtilityPdfImportSettings() {
     },
   });
   const completedRun =
-    query.data?.running || !query.data?.result?.imported ? null : query.data.last_run;
+    query.data?.running || !query.data?.result ? null : query.data.last_run;
   useEffect(() => {
     if (completedRun) void cache.invalidateQueries({ queryKey: ["utility-bills", billUserId] });
   }, [cache, completedRun, billUserId]);
@@ -462,7 +464,9 @@ export function UtilityPdfImportSettings() {
             )}
             {result.folders?.length ? (
               <ul className="divide-y rounded-lg border">
-                {result.folders.map(({ share, folder, found, imported, unchanged }) => {
+                {result.folders.map((summary) => {
+                  const { share, folder, found, imported, unchanged, skipped = 0, reviewed = 0 } =
+                    summary;
                   const importedCount =
                     imported ?? (allProcessedWereImported ? found - unchanged : 0);
                   return (
@@ -476,6 +480,10 @@ export function UtilityPdfImportSettings() {
                           ` · ${t("utility_import_folder_imported", { count: importedCount })}`}
                         {unchanged > 0 &&
                           ` · ${t("utility_import_folder_unchanged", { count: unchanged })}`}
+                        {skipped > 0 &&
+                          ` · ${t("utility_import_folder_skipped", { count: skipped })}`}
+                        {reviewed > 0 &&
+                          ` · ${t("utility_import_folder_reviewed", { count: reviewed })}`}
                       </span>
                     </li>
                   );

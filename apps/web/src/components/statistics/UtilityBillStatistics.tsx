@@ -28,7 +28,12 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const locale = resolveLocale(i18n);
   const queryClient = useQueryClient();
   const queryKey = ["utility-bills", user?.id ?? ""] as const;
-  const query = useQuery({ queryKey, queryFn: utilityBillsService.list, enabled: !!user });
+  const query = useQuery({
+    queryKey,
+    queryFn: utilityBillsService.list,
+    enabled: !!user,
+    staleTime: 0,
+  });
   const [selectedYear, setYear] = useState<number | null>(null);
   const [kind, setKind] = useState<UtilityBillKind | "">("");
   const [dialog, setDialog] = useState<UtilityBill | "new" | null>(null);
@@ -43,8 +48,10 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const years = [...new Set([currentYear, year, ...billYears])].sort((a, b) => b - a);
   const matchingBills = kind ? bills.filter((bill) => bill.kind === kind) : bills;
   const yearBills = matchingBills.filter((bill) => bill.month.startsWith(`${year}-`));
-  const selectedIds = yearBills.filter((bill) => selected.has(bill.id)).map((bill) => bill.id);
-  const allSelected = yearBills.length > 0 && selectedIds.length === yearBills.length;
+  const selectedIds = bills.filter((bill) => selected.has(bill.id)).map((bill) => bill.id);
+  const allSelected = selectedIds.length === bills.length;
+  const visibleIds = new Set(yearBills.map((bill) => bill.id));
+  const deletingAcrossFilters = deleting?.some((id) => !visibleIds.has(id));
   const trends = utilityBillTrends(matchingBills, year).sort((a, b) =>
     a.name.localeCompare(b.name, locale),
   );
@@ -97,10 +104,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
           <ThemedSelect
             value={year}
             aria-label={t("history_select_year")}
-            onChange={(event) => {
-              setYear(Number(event.target.value));
-              setSelected(new Set());
-            }}
+            onChange={(event) => setYear(Number(event.target.value))}
           >
             {years.map((value) => (
               <option key={value} value={value}>
@@ -111,10 +115,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
           <ThemedSelect
             value={kind}
             aria-label={t("utility_bill_type")}
-            onChange={(event) => {
-              setKind(event.target.value as UtilityBillKind | "");
-              setSelected(new Set());
-            }}
+            onChange={(event) => setKind(event.target.value as UtilityBillKind | "")}
           >
             <option value="">{t("utility_bill_all_types")}</option>
             {UTILITY_BILL_KINDS.map((value) => (
@@ -160,7 +161,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
         </p>
       )}
 
-      {yearBills.length > 0 && (
+      {bills.length > 0 && (
         <div className="rounded-xl border">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3">
             <h4 className="text-xs font-medium">{t("utility_bill_imported")}</h4>
@@ -175,7 +176,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
                   }}
                   disabled={remove.isPending}
                   onChange={() =>
-                    setSelected(allSelected ? new Set() : new Set(yearBills.map((bill) => bill.id)))
+                    setSelected(new Set(allSelected ? [] : bills.map((bill) => bill.id)))
                   }
                 />
                 {t("select_all")}
@@ -200,7 +201,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
               )}
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" hidden={yearBills.length === 0}>
             <div
               aria-label={t("utility_bill_imported")}
               role="region"
@@ -325,7 +326,12 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
         title={t(deleting && deleting.length > 1 ? "delete_selected" : "utility_bill_delete")}
         description={
           deleting && deleting.length > 1
-            ? t("confirm_delete_selected", { count: deleting.length })
+            ? t(
+                deletingAcrossFilters
+                  ? "utility_bill_delete_across_filters"
+                  : "confirm_delete_selected",
+                { count: deleting.length },
+              )
             : t("utility_bill_delete_help")
         }
         onConfirm={() => {

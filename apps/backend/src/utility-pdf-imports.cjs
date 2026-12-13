@@ -254,6 +254,8 @@ function registerUtilityPdfImports(app, repository, auth) {
     (entry?.file_hash && entry.file_hash !== hash
       ? findBill(db, owner, entry.file_hash)
       : undefined);
+  const existingOutcome = (bill, hash) =>
+    bill.getString("file_hash") === hash ? "unchanged" : "skipped";
 
   function saveBill(owner, hash, source, fields) {
     let values;
@@ -369,22 +371,28 @@ function registerUtilityPdfImports(app, repository, auth) {
               found: files.length,
               imported: 0,
               unchanged: 0,
+              skipped: 0,
+              reviewed: 0,
+            };
+            const countOutcome = (outcome) => {
+              summary[outcome]++;
+              if (outcome !== "unchanged") result[outcome]++;
             };
             result.folders.push(summary);
             for (const [index, file] of files.entries()) {
               progress.files_processed = index;
               const fingerprint = `${history}file:${digest(JSON.stringify([folderKey, file.name, file.size, file.modified]))}`;
               const cached = read(fingerprint);
-              if (
+              const cachedBill =
                 cached?.hash &&
                 findImportedBill(
                   repository,
                   owner,
                   cached.hash,
                   read(hashKey(owner, cached.hash)),
-                )
-              ) {
-                summary.unchanged++;
+                );
+              if (cachedBill) {
+                countOutcome(existingOutcome(cachedBill, cached.hash));
                 continue;
               }
               try {
@@ -400,8 +408,9 @@ function registerUtilityPdfImports(app, repository, auth) {
                     hash,
                     entry,
                   );
+                  let outcome;
                   if (existing) {
-                    result.skipped++;
+                    outcome = existingOutcome(existing, hash);
                     write(key, { file_hash: existing.getString("file_hash") });
                   } else {
                     const verified = read(verifiedKey(owner, hash));
@@ -409,14 +418,14 @@ function registerUtilityPdfImports(app, repository, auth) {
                       verified?.kind === source.kind
                         ? verified
                         : await extractPdf(filename, directory, bytes);
-                    const outcome = saveBill(owner, hash, source, fields);
-                    result[outcome]++;
-                    if (outcome === "imported") summary.imported++;
+                    outcome = saveBill(owner, hash, source, fields);
                   }
                   write(fingerprint, { hash });
+                  countOutcome(outcome);
                 });
               } catch (error) {
                 if (repository.databaseOperation) throw error;
+                summary.reviewed++;
                 report(source, file.name, error);
               }
             }
