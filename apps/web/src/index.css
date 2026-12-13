@@ -146,7 +146,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .monline-calendar-month [data-calendar-payment] {
+  .monline-calendar-month [data-calendar-hover-item] {
     transition:
       opacity 180ms ease,
       filter 180ms ease,
@@ -156,14 +156,14 @@
 
   .monline-calendar-month:not([data-calendar-dragging])
     [data-calendar-date]:hover
-    [data-calendar-payment] {
+    [data-calendar-hover-item] {
     opacity: 0.45;
     filter: saturate(0.3);
   }
 
   .monline-calendar-month:not([data-calendar-dragging])
     [data-calendar-date]:hover
-    [data-calendar-payment]:hover {
+    [data-calendar-hover-item]:hover {
     opacity: 1;
     filter: none;
   }
@@ -180,12 +180,12 @@
 }
 
 .monline-calendar-month[data-calendar-dragging] [data-calendar-date],
-.monline-calendar-month[data-calendar-dragging] [data-calendar-payment] {
+.monline-calendar-month[data-calendar-dragging] [data-calendar-hover-item] {
   transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .monline-calendar-month [data-calendar-payment] {
+  .monline-calendar-month [data-calendar-hover-item] {
     transition: none;
   }
 }

@@ -25,10 +25,7 @@ const grid = "hsl(var(--border))";
 const currencyLine = "var(--history-line)";
 const usageBar = "hsl(var(--muted-foreground))";
 const previousYearColor = "rgb(var(--chart-1))";
-const tierDashPatterns = {
-  current: { low: undefined, high: "5 4" },
-  previous: { low: "7 4", high: "2 3" },
-};
+const previousYearDash = "5 4";
 const headerColors = {
   electricity: "border-amber-400/25 bg-amber-400/20",
   gas: "border-blue-500/25 bg-blue-500/20",
@@ -170,7 +167,6 @@ export function UtilityBillTrendChart({
       key,
       dataKey: `${prefix}tiers.${key}.rate`,
       color,
-      strokeDasharray: tierDashPatterns[previous ? "previous" : "current"][key],
     })),
   );
   const sideBySide = wide && tierSeries.length > 0;
@@ -178,11 +174,12 @@ export function UtilityBillTrendChart({
   const seriesLabel = (label: string, seriesYear: number) =>
     comparing ? `${seriesYear} · ${label}` : label;
   const usageAmountLegend = comparing
-    ? billedYears.map(({ year, prefix, color }) => ({
+    ? billedYears.map(({ year, previous, prefix, color }) => ({
         dataKey: `${prefix}amount`,
         value: seriesLabel(t("utility_bill_usage_and_amount", { unit }), year),
         color,
-        type: "square" as const,
+        type: "plainline" as const,
+        payload: { strokeDasharray: previous ? previousYearDash : "none" },
       }))
     : undefined;
   const tooltipMonth = (month: string) => monthName(month, false, !comparing);
@@ -283,6 +280,8 @@ export function UtilityBillTrendChart({
               <Legend
                 content={comparing ? ComparisonLegend : undefined}
                 payload={usageAmountLegend}
+                iconType="plainline"
+                iconSize={18}
                 wrapperStyle={{ fontSize: 11 }}
               />
               {billedYears.map(({ year, prefix, color }) => (
@@ -305,7 +304,7 @@ export function UtilityBillTrendChart({
                   dataKey={`${prefix}amount`}
                   name={seriesLabel(t("amount"), year)}
                   stroke={color}
-                  strokeDasharray={previous ? "5 4" : undefined}
+                  strokeDasharray={previous ? previousYearDash : undefined}
                   strokeWidth={2}
                   dot={<ChartMarker color={color} />}
                   activeDot={<ChartMarker color={color} radius={4} />}
@@ -422,7 +421,7 @@ export function UtilityBillTrendChart({
                         dataKey={`${prefix}rate`}
                         name={comparing ? String(year) : rateTitle}
                         stroke={color}
-                        strokeDasharray={previous ? "5 4" : undefined}
+                        strokeDasharray={previous ? previousYearDash : undefined}
                         strokeWidth={2}
                         dot={<ChartMarker color={color} />}
                         activeDot={<ChartMarker color={color} radius={4} />}
@@ -510,7 +509,7 @@ export function UtilityBillTrendChart({
                               if (!tier) return null;
                               return (
                                 <div key={dataKey} className="flex items-start gap-2 tabular-nums">
-                                  <SeriesDot color={color} diamond={comparing && key === "high"} />
+                                  <SeriesDot color={color} diamond={key === "high"} />
                                   <div className="space-y-0.5">
                                     <p>
                                       {seriesLabel(t(`utility_bill_tier_${key}`), year)} ·{" "}
@@ -529,22 +528,23 @@ export function UtilityBillTrendChart({
                     />
                     <Legend
                       content={comparing ? ComparisonLegend : undefined}
+                      iconSize={18}
                       wrapperStyle={{ fontSize: 11 }}
                     />
-                    {tierSeries.map(({ key, year, color, dataKey, strokeDasharray }) => (
+                    {tierSeries.map(({ key, year, color, dataKey }) => (
                       <Line
                         key={dataKey}
                         dataKey={dataKey}
                         name={seriesLabel(t(`utility_bill_tier_${key}`), year)}
                         stroke={color}
-                        strokeDasharray={strokeDasharray}
+                        strokeDasharray={key === "high" ? "5 4" : undefined}
                         legendType="plainline"
                         strokeWidth={2}
-                        dot={<ChartMarker color={color} diamond={comparing && key === "high"} />}
+                        dot={<ChartMarker color={color} diamond={key === "high"} />}
                         activeDot={
                           <ChartMarker
                             color={color}
-                            diamond={comparing && key === "high"}
+                            diamond={key === "high"}
                             radius={comparing ? 5 : 4}
                           />
                         }

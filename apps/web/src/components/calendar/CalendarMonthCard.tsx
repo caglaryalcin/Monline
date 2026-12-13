@@ -295,6 +295,7 @@ export function CalendarMonthCard({
                       return (
                         <span
                           key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`}
+                          data-calendar-hover-item=""
                           title={description}
                           className={cn(
                             "flex min-w-0 items-center justify-center gap-1 rounded-md border px-0.5 py-1 motion-safe:transition-[filter,opacity] sm:justify-start sm:px-1.5",
@@ -352,6 +353,7 @@ export function CalendarMonthCard({
                             key={`${sub.id}-${dateStr}`}
                             {...drag.paymentProps(entry, canMove)}
                             data-calendar-payment={sub.id}
+                            data-calendar-hover-item=""
                             aria-description={canMove ? t("calendar_drag_hint") : undefined}
                             title={`${sub.name} · ${formatPrice(amount ?? sub.price, (sub.expand?.currency ?? currencyById.get(sub.currency))?.symbol || "", { currencyCode: (sub.expand?.currency ?? currencyById.get(sub.currency))?.code })}${spending ? ` · ${t(`spending_kind_${spending.kind}`)}` : ""}${credit ? "" : ` · ${t(appearance.labelKey)}`}`}
                             className={cn(

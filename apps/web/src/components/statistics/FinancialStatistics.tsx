@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
@@ -37,6 +37,7 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
   const currentYear = Number(currentPeriod.slice(0, 4));
   const currentMonth = currentPeriod.slice(5);
   const isBills = section === "bills";
+  const summaryHeadingId = useId();
   const locale = resolveLocale(i18n);
   const [year, setYear] = useState(currentYear);
   const [chosenMonth, setChosenMonth] = useState(currentPeriod);
@@ -316,22 +317,32 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
         )}
       </div>
 
-      <dl className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-3">
-        {cards.map((card) => (
-          <div key={card.label} className="min-w-0 bg-card px-5 py-4">
-            <dt className="text-xs text-muted-foreground">{t(card.label)}</dt>
-            <dd
-              className={cn(
-                "mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums",
-                card.color,
-              )}
-            >
-              {card.value}
-            </dd>
-            <dd className="mt-1 text-xs text-muted-foreground">{card.note}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="overflow-hidden rounded-2xl border bg-border">
+        {isBills && (
+          <h3 id={summaryHeadingId} className="border-b bg-card px-5 py-3 text-sm font-semibold">
+            {period ? monthName(period) : year}
+          </h3>
+        )}
+        <dl
+          aria-labelledby={isBills ? summaryHeadingId : undefined}
+          className="grid gap-px sm:grid-cols-3"
+        >
+          {cards.map((card) => (
+            <div key={card.label} className="min-w-0 bg-card px-5 py-4">
+              <dt className="text-xs text-muted-foreground">{t(card.label)}</dt>
+              <dd
+                className={cn(
+                  "mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums",
+                  card.color,
+                )}
+              >
+                {card.value}
+              </dd>
+              <dd className="mt-1 text-xs text-muted-foreground">{card.note}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
 
       {section === "installments" ? (
         <InstallmentStatisticsDetails
@@ -508,24 +519,41 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
                     ))}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
-                  <h4 className="text-sm font-medium">
-                    {selectedName || t("finance_stats_details")}
-                  </h4>
-                  {selectedName && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDrilldown({ key: context, name: "" })}
-                    >
-                      {t("finance_stats_show_all")}
-                    </Button>
-                  )}
-                </div>
+                {(section !== "loans" || selectedName) && (
+                  <div
+                    className={cn(
+                      "flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3",
+                      section === "loans" && "bg-muted/20 pb-1",
+                    )}
+                  >
+                    <h4 className="text-sm font-medium">
+                      {selectedName || t("finance_stats_details")}
+                    </h4>
+                    {selectedName && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDrilldown({ key: context, name: "" })}
+                      >
+                        {t("finance_stats_show_all")}
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <div className="overflow-x-auto">
-                  <table className="w-full whitespace-nowrap text-left text-xs">
+                  <table
+                    className={cn(
+                      "w-full whitespace-nowrap text-left text-xs",
+                      section === "loans" && "[&_tr>*+*]:border-l",
+                    )}
+                  >
                     <caption className="sr-only">{t("finance_stats_details")}</caption>
-                    <thead className="border-y bg-muted/20 text-muted-foreground">
+                    <thead
+                      className={cn(
+                        "bg-muted/20 text-muted-foreground",
+                        section === "loans" && selectedName ? "border-b" : "border-y",
+                      )}
+                    >
                       <tr>
                         <th scope="col" className="px-5 py-3 font-medium">
                           {t("loans_month")}
