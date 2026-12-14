@@ -76,6 +76,10 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const trends = utilityBillTrends(matchingBills, year, comparePreviousYear && hasPreviousYear).sort(
     (a, b) => a.name.localeCompare(b.name, locale),
   );
+  const chartGroups = (["water", "gas", "electricity"] as const)
+    .map((kind) => ({ kind, series: trends.filter((trend) => trend.kind === kind) }))
+    .filter((group) => group.series.length > 0);
+  const showTwoColumns = chartGroups.filter((group) => group.kind !== "electricity").length > 1;
   const monthName = (month: string, short = false, includeYear = !short) =>
     historyMonth(month.replace("-", "/"), locale, !short, includeYear);
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
@@ -205,14 +209,24 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
           </Button>
         </div>
       ) : trends.length ? (
-        <div className={cn("grid grid-cols-1 gap-4", !kind && "xl:grid-cols-2")}>
-          {trends.map((series) => (
-            <UtilityBillTrendChart
-              key={series.id}
-              series={series}
-              monthName={monthName}
-              wide={!!kind}
-            />
+        <div className={cn("grid grid-cols-1 items-start gap-4", showTwoColumns && "xl:grid-cols-2")}>
+          {chartGroups.map((group) => (
+            <div
+              key={group.kind}
+              className={cn(
+                "grid min-w-0 gap-4",
+                showTwoColumns && group.kind === "electricity" && "xl:col-span-2",
+              )}
+            >
+              {group.series.map((series) => (
+                <UtilityBillTrendChart
+                  key={series.id}
+                  series={series}
+                  monthName={monthName}
+                  wide={group.kind === "electricity"}
+                />
+              ))}
+            </div>
           ))}
         </div>
       ) : (

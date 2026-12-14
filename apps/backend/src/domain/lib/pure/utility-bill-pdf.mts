@@ -269,6 +269,8 @@ export function utilityBillPdfFields(source: StatementLine[]) {
           },
         )
       : undefined;
+  const gasEnergy =
+    kind === "gas" ? readUsage("kwh", [/\btuketilen\s+enerji\s+miktari\b/]) : undefined;
   const cost = matchingField(
     lines,
     [
@@ -345,6 +347,7 @@ export function utilityBillPdfFields(source: StatementLine[]) {
       ? {}
       : { water_unit_price: waterUnitPrice }),
     ...(gasUnitPrice === undefined ? {} : { gas_unit_price: gasUnitPrice }),
+    ...(gasEnergy === undefined ? {} : { gas_energy_kwh: gasEnergy }),
     month: invoiceDate?.slice(0, 7),
     invoiceIdentity:
       provider && account && invoiceNumber

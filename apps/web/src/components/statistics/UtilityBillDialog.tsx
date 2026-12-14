@@ -103,17 +103,26 @@ export function UtilityBillDialog({
           const parsed = await readUtilityBillPdf(file, controller.signal);
           if (controller.signal.aborted) return;
           if (bill) {
-            if (!parsed.tiers) {
-              setReadError("utility_bill_tiers_unreadable");
-              return;
+            let updated: Partial<UtilityBillDraftValues>;
+            if (bill.kind === "gas") {
+              if (parsed.gas_energy_kwh == null) {
+                setReadError("utility_bill_gas_energy_unreadable");
+                return;
+              }
+              updated = { gasEnergyKwh: String(parsed.gas_energy_kwh) };
+            } else {
+              if (!parsed.tiers) {
+                setReadError("utility_bill_tiers_unreadable");
+                return;
+              }
+              updated = { tiers: draftBillValues({ electricity_tiers: parsed.tiers }).tiers };
             }
-            const fields = draftBillValues({ electricity_tiers: parsed.tiers });
             setDrafts((previous) =>
               previous.map((item) => ({
                 ...item,
                 fileName: file.name,
                 fileHash: parsed.fileHash,
-                values: { ...item.values, tiers: fields.tiers },
+                values: { ...item.values, ...updated },
               })),
             );
             return;
@@ -308,10 +317,16 @@ export function UtilityBillDialog({
             )}
           </fieldset>
 
-          {(!bill || bill.kind === "electricity") && (
+          {(!bill || bill.kind === "electricity" || bill.kind === "gas") && (
             <div className="space-y-2">
               <Label htmlFor="utility-bill-file-button">
-                {t(bill ? "utility_bill_tiers_pdf" : "utility_bill_files")}
+                {t(
+                  bill?.kind === "gas"
+                    ? "utility_bill_gas_energy_pdf"
+                    : bill
+                      ? "utility_bill_tiers_pdf"
+                      : "utility_bill_files",
+                )}
               </Label>
               <input
                 ref={fileInput}

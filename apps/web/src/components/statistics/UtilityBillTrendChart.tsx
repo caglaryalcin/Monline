@@ -1,10 +1,11 @@
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   Bar,
   CartesianGrid,
   ComposedChart,
   DefaultLegendContent,
   type DefaultLegendContentProps,
+  DefaultTooltipContent,
   Legend,
   Line,
   LineChart,
@@ -41,15 +42,14 @@ const tooltipStyle = {
   borderColor: grid,
   borderRadius: 12,
   color: "hsl(var(--foreground))",
+  fontSize: "0.75rem",
+  lineHeight: "1rem",
 };
-
 function chartAxisMaximum(values: (number | null | undefined)[]) {
   const maximum = Math.max(0, ...values.map((value) => value ?? 0));
   if (!Number.isFinite(maximum) || maximum === 0) return 1;
 
-  const magnitude = 10 ** Math.floor(Math.log10(maximum));
-  const step = maximum / magnitude < 2 ? magnitude / 2 : magnitude;
-  return Math.ceil((maximum * 1.5) / step) * step;
+  return Number((maximum * 1.1).toPrecision(2));
 }
 
 function SeriesDot({ color, diamond = false }: { color: string; diamond?: boolean }) {
@@ -128,9 +128,13 @@ export function UtilityBillTrendChart({
         ? "utility_bill_water_unit_price"
         : "utility_bill_unit_cost",
   );
+  const comparisonRateTitle = t(
+    kind === "gas" ? "utility_bill_retail_price" : "utility_bill_unit_cost",
+  );
   const symbol = getCurrencySymbol(currency);
   const rateCurrency = currency === "TRY" || currency === "TL" ? "TL" : symbol;
   const shortNumber = numberFormatter({ notation: "compact", maximumFractionDigits: 2 });
+  const formatRateTick = (value: number) => `${shortNumber.format(value)} ${rateCurrency}`;
   const rateNumber = numberFormatter(rateNumberOptions);
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
   const percent = numberFormatter({
@@ -183,27 +187,31 @@ export function UtilityBillTrendChart({
       }))
     : undefined;
   const tooltipMonth = (month: string) => monthName(month, false, !comparing);
-  const priceChange = (value: NonNullable<(typeof points)[number]["comparison"]>) => {
-    const changePercent = value.percent === null ? "" : percent.format(value.percent);
-    if (value.effect === null) {
-      const difference = `${value.rateChange > 0 ? "+" : ""}${rate(value.rateChange)}`;
-      return [changePercent, difference].filter(Boolean).join(" · ");
-    }
-    const effect = `${value.effect > 0 ? "+" : ""}${money(value.effect)}`;
-    return [
-      changePercent,
-      t(
-        kind === "water"
-          ? "utility_bill_water_same_usage_effect"
-          : "utility_bill_same_usage_effect",
-        {
-          amount: effect,
-        },
-      ),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  };
+  type BillComparison = NonNullable<(typeof points)[number]["sameMonthComparison"]>;
+  const billDifference = ({ effect, sameUsage }: BillComparison) =>
+    effect === null ? (
+      t("utility_bill_missing_baseline_usage")
+    ) : (
+      <Trans
+        i18nKey={sameUsage ? "utility_bill_difference" : "utility_bill_estimated_difference"}
+        values={{ amount: `${effect > 0 ? "+" : ""}${money(effect).replace(/₺$/, "TL")}` }}
+        components={{ strong: <strong className="font-bold" /> }}
+      />
+    );
+  const rateChange = (value: number) => (
+    <>
+      {comparisonRateTitle} <strong className="font-bold">{percent.format(value)}</strong>
+    </>
+  );
+  const comparisonDetails = (comparison: BillComparison) => (
+    <div className="space-y-1 tabular-nums text-muted-foreground">
+      <p>
+        {monthName(comparison.month, false, comparing)} → {monthName(comparison.throughMonth)}
+      </p>
+      {comparison.percent !== null && <p>{rateChange(comparison.percent)}</p>}
+      <p>{billDifference(comparison)}</p>
+    </div>
+  );
   const monthAxis = {
     dataKey: "month",
     tick,
@@ -276,6 +284,26 @@ export function UtilityBillTrendChart({
                     : money(value),
                   label,
                 ]}
+                content={
+                  comparing
+                    ? (props) => {
+                        if (!props.active) return null;
+                        const point = points.find((entry) => entry.month === props.label);
+                        const comparison = point?.sameMonthComparison;
+                        if (!comparison || point?.rate != null || point?.previousYear?.rate != null)
+                          return <DefaultTooltipContent<number, string> {...props} />;
+                        return (
+                          <div className="rounded-xl border bg-card text-xs shadow-sm">
+                            <DefaultTooltipContent<number, string>
+                              {...props}
+                              contentStyle={{ border: 0, background: "transparent" }}
+                            />
+                            <div className="px-2.5 pb-2.5">{comparisonDetails(comparison)}</div>
+                          </div>
+                        );
+                      }
+                    : undefined
+                }
               />
               <Legend
                 content={comparing ? ComparisonLegend : undefined}
@@ -332,14 +360,11 @@ export function UtilityBillTrendChart({
                   {monthName(yearComparison.month, true)} →{" "}
                   {monthName(yearComparison.throughMonth, true)}
                   {" · "}
-                  <span
-                    className={cn(
-                      "font-medium",
-                      yearComparison.rateChange > 0 && "text-rose-700 dark:text-rose-400",
-                      yearComparison.rateChange < 0 && "text-emerald-700 dark:text-emerald-400",
+                  <span className="font-medium">
+                    {yearComparison.percent !== null && (
+                      <>{rateChange(yearComparison.percent)} · </>
                     )}
-                  >
-                    {priceChange(yearComparison)}
+                    {billDifference(yearComparison)}
                   </span>
                 </p>
               )}
@@ -368,7 +393,7 @@ export function UtilityBillTrendChart({
                       tickLine={false}
                       axisLine={false}
                       width={60}
-                      tickFormatter={(value: number) => shortNumber.format(value)}
+                      tickFormatter={formatRateTick}
                     />
                     {!sideBySide && (
                       <YAxis
@@ -381,7 +406,7 @@ export function UtilityBillTrendChart({
                       />
                     )}
                     <Tooltip<number, string>
-                      content={({ active, label }) => {
+                      content={({ active, label, viewBox }) => {
                         const point = points.find((entry) => entry.month === label);
                         if (
                           !active ||
@@ -389,8 +414,12 @@ export function UtilityBillTrendChart({
                           (point.rate === null && point.previousYear?.rate == null)
                         )
                           return null;
+                        const priceComparison = comparing ? point.sameMonthComparison : yearComparison;
                         return (
-                          <div className="space-y-1 rounded-xl border bg-card px-3 py-2 text-xs text-foreground shadow-sm">
+                          <div
+                            className="space-y-1 whitespace-normal rounded-xl border bg-card px-3 py-2 text-xs text-foreground shadow-sm [overflow-wrap:anywhere]"
+                            style={{ maxWidth: viewBox ? `min(18rem, ${viewBox.width}px)` : "18rem" }}
+                          >
                             <p className="font-medium">{tooltipMonth(point.month)}</p>
                             {ratedYears.map(({ year, previous, color }) => {
                               const unitPrice = yearPoint(point, previous)?.rate;
@@ -402,12 +431,11 @@ export function UtilityBillTrendChart({
                                 </div>
                               );
                             })}
-                            {point.comparison && (
-                              <p className="tabular-nums text-muted-foreground">
-                                {monthName(point.comparison.month)} ·{" "}
-                                {priceChange(point.comparison)}
+                            {priceComparison ? comparisonDetails(priceComparison) : comparing ? (
+                              <p className="text-muted-foreground">
+                                {t("utility_bill_missing_comparison_month")}
                               </p>
-                            )}
+                            ) : null}
                           </div>
                         );
                       }}
@@ -478,7 +506,7 @@ export function UtilityBillTrendChart({
                       tickLine={false}
                       axisLine={false}
                       width={60}
-                      tickFormatter={(value: number) => shortNumber.format(value)}
+                      tickFormatter={formatRateTick}
                     />
                     {!sideBySide && (
                       <YAxis

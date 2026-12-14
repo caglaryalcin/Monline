@@ -24,9 +24,10 @@ const complete = (fields) =>
   fields.month &&
   fields.usage !== undefined &&
   fields.amount !== undefined;
-const hasPrintedPrice = (fields) =>
+const hasTariffFields = (fields) =>
   (fields.kind !== "water" || fields.water_unit_price !== undefined) &&
-  (fields.kind !== "gas" || fields.gas_unit_price !== undefined);
+  (fields.kind !== "gas" ||
+    (fields.gas_unit_price !== undefined && fields.gas_energy_kwh !== undefined));
 
 async function developmentPdfText(bytes) {
   const { getDocument } =
@@ -412,8 +413,8 @@ async function extractPdf(filename, directory, bytes) {
     }
   }
   const extracted = utilityBillPdfFields(embedded);
-  if (complete(extracted) && hasPrintedPrice(extracted)) return extracted;
-  const combinePrice = (recovered) => {
+  if (complete(extracted) && hasTariffFields(extracted)) return extracted;
+  const combineTariffFields = (recovered) => {
     const fields = complete(extracted) ? extracted : recovered;
     if (fields.kind === "water")
       return {
@@ -425,6 +426,7 @@ async function extractPdf(filename, directory, bytes) {
       return {
         ...fields,
         gas_unit_price: extracted.gas_unit_price ?? recovered.gas_unit_price,
+        gas_energy_kwh: extracted.gas_energy_kwh ?? recovered.gas_energy_kwh,
       };
     return fields;
   };
@@ -506,10 +508,10 @@ async function extractPdf(filename, directory, bytes) {
           provider,
           fullLines,
         );
-        if (fields) return combinePrice(fields);
+        if (fields) return combineTariffFields(fields);
       }
-      if (complete(recovered) && hasPrintedPrice(recovered))
-        return combinePrice(recovered);
+      if (complete(recovered) && hasTariffFields(recovered))
+        return combineTariffFields(recovered);
       const focused = utilityBillPdfFields([
         ...embedded,
         ...lines(await renderArea([0.049, 0.45, 0.315, 0.245], 1)),
@@ -519,7 +521,7 @@ async function extractPdf(filename, directory, bytes) {
         focused.usage !== undefined &&
         focused.amount !== undefined
       )
-        return combinePrice({
+        return combineTariffFields({
           ...focused,
           month: focused.month ?? recovered.month,
           invoiceIdentity: focused.invoiceIdentity ?? recovered.invoiceIdentity,
@@ -529,11 +531,11 @@ async function extractPdf(filename, directory, bytes) {
           ]),
         });
     }
-    return combinePrice(recovered);
+    return combineTariffFields(recovered);
   } catch (error) {
     if (error.code === "ENOENT") {
       try {
-        return combinePrice(
+        return combineTariffFields(
           await developmentPdfOcr(filename, embedded, extracted.kind),
         );
       } catch (fallbackError) {

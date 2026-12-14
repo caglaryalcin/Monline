@@ -11,6 +11,7 @@ const FIELDS = [
   "electricity_tiers",
   "water_unit_price",
   "gas_unit_price",
+  "gas_energy_kwh",
 ];
 
 function validNumber(value, limit, precision) {
@@ -58,6 +59,7 @@ function validate(input) {
     electricity_tiers,
     water_unit_price,
     gas_unit_price,
+    gas_energy_kwh,
   } = input || {};
   if (
     typeof name !== "string" ||
@@ -77,7 +79,9 @@ function validate(input) {
     (water_unit_price != null &&
       (kind !== "water" || !validNumber(water_unit_price, 1e9, 8))) ||
     (gas_unit_price != null &&
-      (kind !== "gas" || !validNumber(gas_unit_price, 1e9, 8)))
+      (kind !== "gas" || !validNumber(gas_unit_price, 1e9, 8))) ||
+    (gas_energy_kwh != null &&
+      (kind !== "gas" || !validNumber(gas_energy_kwh, 1e9, 6)))
   )
     throw new Error("utility_bill_invalid");
   return {
@@ -93,6 +97,7 @@ function validate(input) {
       : { electricity_tiers: validateTiers(electricity_tiers, kind) }),
     ...(water_unit_price === undefined ? {} : { water_unit_price }),
     ...(gas_unit_price === undefined ? {} : { gas_unit_price }),
+    ...(gas_energy_kwh === undefined ? {} : { gas_energy_kwh }),
   };
 }
 

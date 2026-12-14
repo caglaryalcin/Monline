@@ -2694,9 +2694,10 @@
       { "name": "file_hash", "type": "text", "max": 64, "required": true, "hidden": true },
       { "name": "electricity_tiers", "type": "json", "hidden": false },
       { "name": "water_unit_price", "type": "json", "hidden": false },
-      { "name": "gas_unit_price", "type": "json", "hidden": false }
+      { "name": "gas_unit_price", "type": "json", "hidden": false },
+      { "name": "gas_energy_kwh", "type": "json", "hidden": false }
     ],
-    "sql": "CREATE TABLE \"utility_bills\" (\"id\" TEXT NOT NULL DEFAULT '' PRIMARY KEY, \"user\" TEXT NOT NULL DEFAULT '', \"name\" TEXT NOT NULL DEFAULT '', \"kind\" TEXT NOT NULL DEFAULT '', \"month\" TEXT NOT NULL DEFAULT '', \"usage\" REAL NOT NULL DEFAULT 0, \"amount\" REAL NOT NULL DEFAULT 0, \"currency\" TEXT NOT NULL DEFAULT '', \"file_hash\" TEXT NOT NULL DEFAULT '', \"electricity_tiers\" JSON DEFAULT NULL, \"water_unit_price\" JSON DEFAULT NULL, \"gas_unit_price\" JSON DEFAULT NULL, UNIQUE(\"user\",\"file_hash\"))"
+    "sql": "CREATE TABLE \"utility_bills\" (\"id\" TEXT NOT NULL DEFAULT '' PRIMARY KEY, \"user\" TEXT NOT NULL DEFAULT '', \"name\" TEXT NOT NULL DEFAULT '', \"kind\" TEXT NOT NULL DEFAULT '', \"month\" TEXT NOT NULL DEFAULT '', \"usage\" REAL NOT NULL DEFAULT 0, \"amount\" REAL NOT NULL DEFAULT 0, \"currency\" TEXT NOT NULL DEFAULT '', \"file_hash\" TEXT NOT NULL DEFAULT '', \"electricity_tiers\" JSON DEFAULT NULL, \"water_unit_price\" JSON DEFAULT NULL, \"gas_unit_price\" JSON DEFAULT NULL, \"gas_energy_kwh\" JSON DEFAULT NULL, UNIQUE(\"user\",\"file_hash\"))"
   },
   {
     "name": "budget_matches",

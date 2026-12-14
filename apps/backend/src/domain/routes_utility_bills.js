@@ -149,6 +149,12 @@ routerAdd("PUT", `${endpoint}/{id}`, (e) => {
           : Object.hasOwn(body, "gas_unit_price")
             ? body.gas_unit_price
             : record.get("gas_unit_price"),
+      gas_energy_kwh:
+        body.kind !== "gas"
+          ? null
+          : Object.hasOwn(body, "gas_energy_kwh")
+            ? body.gas_energy_kwh
+            : record.get("gas_energy_kwh"),
     }),
   );
   repository.runInTransaction((tx) => {

@@ -26,11 +26,20 @@ export interface UtilityBillDraftValues {
   currency: string;
   waterUnitPrice: string;
   gasUnitPrice: string;
+  gasEnergyKwh: string;
   tiers: Record<ElectricityTierKey, Record<keyof ElectricityTier, string>>;
 }
 
 interface BillFieldIssue {
-  field: "month" | "usage" | "amount" | "currency" | "rate" | "waterUnitPrice" | "gasUnitPrice";
+  field:
+    | "month"
+    | "usage"
+    | "amount"
+    | "currency"
+    | "rate"
+    | "waterUnitPrice"
+    | "gasUnitPrice"
+    | "gasEnergyKwh";
   label: string;
   tier?: ElectricityTierKey;
 }
@@ -48,6 +57,7 @@ export function draftBillValues(values: Partial<UtilityBillDetails> = {}): Utili
     currency: values.currency ?? "TRY",
     waterUnitPrice: values.water_unit_price == null ? "" : String(values.water_unit_price),
     gasUnitPrice: values.gas_unit_price == null ? "" : String(values.gas_unit_price),
+    gasEnergyKwh: values.gas_energy_kwh == null ? "" : String(values.gas_energy_kwh),
     tiers: {
       low: tierDraft(values.electricity_tiers?.low),
       high: tierDraft(values.electricity_tiers?.high),
@@ -70,7 +80,7 @@ export function readBillValues(
   draft: UtilityBillDraftValues,
   kind: UtilityBillKind | "",
 ): { details?: UtilityBillDetails; fields: BillFieldIssue[] } {
-  const { month, usage, amount, currency, waterUnitPrice, gasUnitPrice } = draft;
+  const { month, usage, amount, currency, waterUnitPrice, gasUnitPrice, gasEnergyKwh } = draft;
   const fields: BillFieldIssue[] = [];
   if (!isValidISODate(`${month}-01`) || month < "1970-01" || month > "2200-12") {
     fields.push({ field: "month", label: "utility_bill_invoice_month" });
@@ -85,6 +95,9 @@ export function readBillValues(
   }
   if (kind === "gas" && gasUnitPrice && !validNumber(gasUnitPrice, 1e9, 8)) {
     fields.push({ field: "gasUnitPrice", label: "utility_bill_gas_unit_price" });
+  }
+  if (kind === "gas" && gasEnergyKwh && !validNumber(gasEnergyKwh, 1e9, 6)) {
+    fields.push({ field: "gasEnergyKwh", label: "utility_bill_gas_energy" });
   }
 
   const tiers: ElectricityTiers = {};
@@ -113,6 +126,7 @@ export function readBillValues(
       currency,
       water_unit_price: kind === "water" && waterUnitPrice ? Number(waterUnitPrice) : null,
       gas_unit_price: kind === "gas" && gasUnitPrice ? Number(gasUnitPrice) : null,
+      gas_energy_kwh: kind === "gas" && gasEnergyKwh ? Number(gasEnergyKwh) : null,
       electricity_tiers: Object.keys(tiers).length ? tiers : null,
     },
   };
@@ -207,6 +221,21 @@ export function UtilityBillAmountFields({
             step="0.00000001"
             value={values[tariffField]}
             onChange={(event) => onChange({ ...values, [tariffField]: event.target.value })}
+          />
+        </div>
+      )}
+      {kind === "gas" && (
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-gas-energy`}>{t("utility_bill_gas_energy")}</Label>
+          <Input
+            id={`${id}-gas-energy`}
+            type="number"
+            aria-invalid={invalid("gasEnergyKwh")}
+            min="0"
+            max="1000000000"
+            step="0.000001"
+            value={values.gasEnergyKwh}
+            onChange={(event) => onChange({ ...values, gasEnergyKwh: event.target.value })}
           />
         </div>
       )}

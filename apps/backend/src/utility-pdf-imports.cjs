@@ -256,6 +256,11 @@ function registerUtilityPdfImports(app, repository, auth) {
       : undefined);
   const existingOutcome = (bill, hash) =>
     bill.getString("file_hash") === hash ? "unchanged" : "skipped";
+  const needsGasEnergy = (source, bill, hash) =>
+    source.kind === "gas" &&
+    bill?.getString("kind") === "gas" &&
+    bill.getString("file_hash") === hash &&
+    bill.get("gas_energy_kwh") == null;
 
   function saveBill(owner, hash, source, fields) {
     let values;
@@ -391,7 +396,10 @@ function registerUtilityPdfImports(app, repository, auth) {
                   cached.hash,
                   read(hashKey(owner, cached.hash)),
                 );
-              if (cachedBill) {
+              if (
+                cachedBill &&
+                (cached.gasEnergyChecked || !needsGasEnergy(source, cachedBill, cached.hash))
+              ) {
                 countOutcome(existingOutcome(cachedBill, cached.hash));
                 continue;
               }
@@ -401,26 +409,48 @@ function registerUtilityPdfImports(app, repository, auth) {
                   const hash = digest(bytes);
                   const key = hashKey(owner, hash);
                   available();
-                  const entry = read(key);
-                  const existing = findImportedBill(
-                    repository,
-                    owner,
-                    hash,
-                    entry,
-                  );
+                  let existing = findImportedBill(repository, owner, hash, read(key));
+                  let verified = read(verifiedKey(owner, hash));
+                  let extracted;
+                  let gasEnergyChecked = cached?.hash === hash && cached.gasEnergyChecked === true;
+                  if (
+                    !gasEnergyChecked &&
+                    (needsGasEnergy(source, existing, hash) ||
+                      (source.kind === "gas" &&
+                        !existing &&
+                        verified?.kind === "gas" &&
+                        verified.gas_energy_kwh == null))
+                  ) {
+                    extracted = await extractPdf(filename, directory, bytes).catch(() => undefined);
+                    available();
+                    gasEnergyChecked = !!extracted;
+                    // Saved bills can change while the PDF is being read.
+                    existing = findImportedBill(repository, owner, hash, read(key));
+                    verified = read(verifiedKey(owner, hash));
+                    if (extracted?.kind === "gas" && extracted.gas_energy_kwh !== undefined) {
+                      if (needsGasEnergy(source, existing, hash)) {
+                        existing.set("gas_energy_kwh", extracted.gas_energy_kwh);
+                        repository.save(existing);
+                      }
+                      if (verified?.kind === "gas" && verified.gas_energy_kwh == null) {
+                        verified = { ...verified, gas_energy_kwh: extracted.gas_energy_kwh };
+                        write(verifiedKey(owner, hash), verified);
+                      }
+                    }
+                  }
                   let outcome;
                   if (existing) {
                     outcome = existingOutcome(existing, hash);
                     write(key, { file_hash: existing.getString("file_hash") });
                   } else {
-                    const verified = read(verifiedKey(owner, hash));
-                    const fields =
-                      verified?.kind === source.kind
-                        ? verified
-                        : await extractPdf(filename, directory, bytes);
+                    const reviewed = verified?.kind === source.kind;
+                    const fields = reviewed
+                      ? verified
+                      : extracted ?? (await extractPdf(filename, directory, bytes));
+                    if (!reviewed && source.kind === "gas") gasEnergyChecked = true;
                     outcome = saveBill(owner, hash, source, fields);
                   }
-                  write(fingerprint, { hash });
+                  write(fingerprint, { hash, ...(gasEnergyChecked ? { gasEnergyChecked } : {}) });
                   countOutcome(outcome);
                 });
               } catch (error) {
@@ -608,6 +638,7 @@ function registerUtilityPdfImports(app, repository, auth) {
         tiers: record.get("electricity_tiers"),
         water_unit_price: record.get("water_unit_price"),
         gas_unit_price: record.get("gas_unit_price"),
+        gas_energy_kwh: record.get("gas_energy_kwh"),
       },
     );
   };

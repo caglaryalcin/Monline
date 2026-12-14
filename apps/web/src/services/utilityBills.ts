@@ -28,6 +28,7 @@ export interface UtilityBillInput {
   electricity_tiers?: ElectricityTiers | null;
   water_unit_price?: number | null;
   gas_unit_price?: number | null;
+  gas_energy_kwh?: number | null;
 }
 
 export interface UtilityBill extends UtilityBillInput {

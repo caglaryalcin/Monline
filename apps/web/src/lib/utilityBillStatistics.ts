@@ -14,6 +14,15 @@ interface MonthlyUtilityAmounts {
   tiers: Partial<Record<ElectricityTierKey, ElectricityTier[]>>;
 }
 
+interface MonthlyUtilityBill {
+  month: string;
+  usage: number;
+  amount: number;
+  rate: number | null;
+  unitCost: number | null;
+  tiers: ElectricityTiers;
+}
+
 export function utilityBillTrends(bills: UtilityBill[], year: number, includePreviousYear = false) {
   const comparisonYear = includePreviousYear ? year - 1 : null;
   const groups = new Map<
@@ -47,84 +56,76 @@ export function utilityBillTrends(bills: UtilityBill[], year: number, includePre
 
   return Array.from(groups, ([id, { bill, months }]) => {
     const { kind, name, currency } = bill;
-    let previous: { month: string; rate: number } | undefined;
     const precision = getCurrencyFractionDigits(currency);
-    const compareRate = (
-      baseline: { month: string; rate: number },
-      rate: number,
-      usage: number,
-    ) => {
-      const rateChange = rate - baseline.rate;
+    const compareBills = (baseline: MonthlyUtilityBill, current: MonthlyUtilityBill) => {
+      const sameUsage = baseline.usage === current.usage;
+      const baselineRate = kind === "gas" ? baseline.rate : baseline.unitCost;
+      const currentRate = kind === "gas" ? current.rate : current.unitCost;
+      let baselineAmount: number | null = null;
+      if (sameUsage) baselineAmount = baseline.amount;
+      else if (baseline.usage > 0)
+        baselineAmount = (baseline.amount / baseline.usage) * current.usage;
       return {
         month: baseline.month,
-        percent: baseline.rate > 0 ? rateChange / baseline.rate : null,
-        rateChange,
-        effect: kind === "gas" ? null : Number((rateChange * usage).toFixed(precision)),
+        throughMonth: current.month,
+        percent:
+          baselineRate !== null && baselineRate > 0 && currentRate !== null
+            ? (currentRate - baselineRate) / baselineRate
+            : null,
+        effect:
+          baselineAmount === null
+            ? null
+            : Number((current.amount - baselineAmount).toFixed(precision)),
+        sameUsage,
       };
     };
-    const summaries = new Map(
-      [...months]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([month, total]) => {
-          const usage = Number(total.usage.toFixed(6));
-          const amount = Number(total.amount.toFixed(precision));
-          const rate =
-            kind === "electricity"
-              ? usage > 0
-                ? amount / usage
-                : null
-              : (total.tariffPrice ?? null);
-          const comparison = rate !== null && previous ? compareRate(previous, rate, usage) : null;
-          if (rate !== null) previous = { month, rate };
-          const tiers: ElectricityTiers = {};
-          for (const key of ELECTRICITY_TIERS) {
-            const entries = total.tiers[key];
-            if (!entries?.length) continue;
-            const tierUsage = entries.reduce((sum, entry) => sum + entry.usage, 0);
-            const tierAmount = entries.reduce((sum, entry) => sum + entry.amount, 0);
-            const weightedRate = tierUsage
-              ? entries.reduce((sum, entry) => sum + entry.rate * entry.usage, 0) / tierUsage
-              : entries[0].rate;
-            tiers[key] = {
-              usage: Number(tierUsage.toFixed(6)),
-              amount: Number(tierAmount.toFixed(precision)),
-              rate: Number(weightedRate.toFixed(8)),
-            };
-          }
-          return [month, { usage, amount, rate, comparison, tiers }] as const;
-        }),
+    const summaries = new Map<string, MonthlyUtilityBill>(
+      Array.from(months, ([month, total]) => {
+        const usage = Number(total.usage.toFixed(6));
+        const amount = Number(total.amount.toFixed(precision));
+        const unitCost = usage > 0 ? amount / usage : null;
+        const rate = kind === "electricity" ? unitCost : (total.tariffPrice ?? null);
+        const tiers: ElectricityTiers = {};
+        for (const key of ELECTRICITY_TIERS) {
+          const entries = total.tiers[key];
+          if (!entries?.length) continue;
+          const tierUsage = entries.reduce((sum, entry) => sum + entry.usage, 0);
+          const tierAmount = entries.reduce((sum, entry) => sum + entry.amount, 0);
+          const weightedRate = tierUsage
+            ? entries.reduce((sum, entry) => sum + entry.rate * entry.usage, 0) / tierUsage
+            : entries[0].rate;
+          tiers[key] = {
+            usage: Number(tierUsage.toFixed(6)),
+            amount: Number(tierAmount.toFixed(precision)),
+            rate: Number(weightedRate.toFixed(8)),
+          };
+        }
+        return [month, { month, usage, amount, rate, unitCost, tiers }] as const;
+      }),
     );
+    const currentBills: MonthlyUtilityBill[] = [];
     const points = Array.from({ length: 12 }, (_, index) => {
       const monthNumber = String(index + 1).padStart(2, "0");
       const month = `${year}-${monthNumber}`;
       const summary = summaries.get(month);
+      if (summary) currentBills.push(summary);
+      const previousMonth = comparisonYear === null ? "" : `${comparisonYear}-${monthNumber}`;
+      const previousYear = previousMonth ? summaries.get(previousMonth) : undefined;
+      const sameMonthComparison = summary && previousYear ? compareBills(previousYear, summary) : null;
       return {
         month,
         usage: summary?.usage ?? null,
         amount: summary?.amount ?? null,
         rate: summary?.rate ?? null,
-        comparison: summary?.comparison ?? null,
         tiers: summary?.tiers,
-        previousYear:
-          comparisonYear === null ? undefined : summaries.get(`${comparisonYear}-${monthNumber}`),
+        previousYear,
+        sameMonthComparison,
       };
     });
-    const firstRatedBill = points.find((point) => point.rate !== null);
-    const lastBill = points.filter((point) => point.amount !== null).at(-1);
+    const firstBill = currentBills[0];
+    const lastBill = currentBills.at(-1);
     const yearComparison =
-      firstRatedBill?.rate != null &&
-      lastBill?.rate != null &&
-      lastBill.usage !== null &&
-      firstRatedBill.month !== lastBill.month
-        ? {
-            ...compareRate(
-              { month: firstRatedBill.month, rate: firstRatedBill.rate },
-              lastBill.rate,
-              lastBill.usage,
-            ),
-            throughMonth: lastBill.month,
-          }
-        : null;
+      firstBill && lastBill && firstBill !== lastBill ? compareBills(firstBill, lastBill) : null;
     return { id, kind, name, currency, year, comparisonYear, points, yearComparison };
   }).filter((group) => group.points.some((point) => point.amount !== null || point.previousYear));
 }

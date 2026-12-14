@@ -17,7 +17,8 @@ export async function readUtilityBillPdf(file: File, signal: AbortSignal) {
         fields.usage !== undefined &&
         fields.amount !== undefined &&
         (fields.kind !== "water" || fields.water_unit_price !== undefined) &&
-        (fields.kind !== "gas" || fields.gas_unit_price !== undefined)
+        (fields.kind !== "gas" ||
+          (fields.gas_unit_price !== undefined && fields.gas_energy_kwh !== undefined))
       )
         return [];
       try {
@@ -42,5 +43,6 @@ export async function readUtilityBillPdf(file: File, signal: AbortSignal) {
     currency: embedded.currency ?? recovered.currency,
     water_unit_price: embedded.water_unit_price ?? recovered.water_unit_price,
     gas_unit_price: embedded.gas_unit_price ?? recovered.gas_unit_price,
+    gas_energy_kwh: embedded.gas_energy_kwh ?? recovered.gas_energy_kwh,
   };
 }
