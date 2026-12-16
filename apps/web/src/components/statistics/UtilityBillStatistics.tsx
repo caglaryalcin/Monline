@@ -8,8 +8,8 @@ import { UtilityBillDialog } from "@/components/statistics/UtilityBillDialog";
 import { UtilityBillTrendChart } from "@/components/statistics/UtilityBillTrendChart";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Switch } from "@/components/ui/switch";
 import { ThemedSelect } from "@/components/ui/themed-select";
+import { YearMultiSelect } from "@/components/ui/year-multi-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { historyMonth } from "@/lib/costHistory";
 import { resolveLocale } from "@/lib/locale";
@@ -23,8 +23,9 @@ import {
   utilityBillsService,
 } from "@/services/utilityBills";
 
-type BillSortKey = "name" | "kind" | "usage" | "amount";
+type BillSortKey = "name" | "kind" | "month" | "usage" | "amount";
 type BillSort = { key: BillSortKey; direction: "ascending" | "descending" };
+const billYear = (bill: UtilityBill) => Number(bill.month.slice(0, 4));
 
 export function UtilityBillStatistics({ currentYear }: { currentYear: number }) {
   const { user } = useAuth();
@@ -38,42 +39,43 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
     enabled: !!user,
     staleTime: 0,
   });
-  const [selectedYear, setYear] = useState<number | null>(null);
+  const [yearSelection, setYearSelection] = useState<number[] | null>(null);
   const [kind, setKind] = useState<UtilityBillKind | "">("");
-  const [comparePreviousYear, setComparePreviousYear] = useState(true);
-  const [sort, setSort] = useState<BillSort | null>(null);
+  const [sort, setSort] = useState<BillSort>({ key: "month", direction: "descending" });
   const [dialog, setDialog] = useState<UtilityBill | "new" | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [deleting, setDeleting] = useState<string[] | null>(null);
   const bills = query.data ?? [];
-  const billYears = [...new Set(bills.map((bill) => Number(bill.month.slice(0, 4))))].sort(
-    (a, b) => b - a,
-  );
-  const year =
-    selectedYear ?? (billYears.includes(currentYear) ? currentYear : (billYears[0] ?? currentYear));
-  const years = [...new Set([currentYear, year, ...billYears])].sort((a, b) => b - a);
+  const billYears = [...new Set(bills.map(billYear))].sort((a, b) => b - a);
+  const defaultYear = billYears.includes(currentYear) ? currentYear : (billYears[0] ?? currentYear);
+  const years = [...new Set([currentYear, ...billYears, ...(yearSelection ?? [])])]
+    .sort((a, b) => b - a);
   const matchingBills = kind ? bills.filter((bill) => bill.kind === kind) : bills;
-  const yearBills = matchingBills.filter((bill) => bill.month.startsWith(`${year}-`));
+  const defaultYears = matchingBills.some((bill) => billYear(bill) === defaultYear - 1)
+    ? [defaultYear, defaultYear - 1]
+    : [defaultYear];
+  const selectedYears = yearSelection ?? defaultYears;
+  const [year, ...comparisonYears] = selectedYears;
+  const visibleBills = matchingBills.filter((bill) => selectedYears.includes(billYear(bill)));
   const kindLabel = (kind: UtilityBillKind) => t(`utility_bill_type_${kind}`);
-  if (sort) {
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  visibleBills.sort((a, b) => {
     const { key, direction } = sort;
-    const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
-    yearBills.sort((a, b) => {
-      const order =
-        key === "name"
+    const order =
+      key === "kind"
+        ? collator.compare(kindLabel(a.kind), kindLabel(b.kind))
+        : key === "name"
           ? collator.compare(a.name, b.name)
-          : key === "kind"
-            ? collator.compare(kindLabel(a.kind), kindLabel(b.kind))
+          : key === "month"
+            ? a.month.localeCompare(b.month)
             : a[key] - b[key];
-      return direction === "ascending" ? order : -order;
-    });
-  }
-  const hasPreviousYear = matchingBills.some((bill) => bill.month.startsWith(`${year - 1}-`));
+    return direction === "ascending" ? order : -order;
+  });
   const selectedIds = bills.filter((bill) => selected.has(bill.id)).map((bill) => bill.id);
   const allSelected = selectedIds.length === bills.length;
-  const visibleIds = new Set(yearBills.map((bill) => bill.id));
+  const visibleIds = new Set(visibleBills.map((bill) => bill.id));
   const deletingAcrossFilters = deleting?.some((id) => !visibleIds.has(id));
-  const trends = utilityBillTrends(matchingBills, year, comparePreviousYear && hasPreviousYear).sort(
+  const trends = utilityBillTrends(matchingBills, year, comparisonYears).sort(
     (a, b) => a.name.localeCompare(b.name, locale),
   );
   const chartGroups = (["water", "gas", "electricity"] as const)
@@ -85,7 +87,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
 
   function sortableHeader(key: BillSortKey, label: string) {
-    const direction = sort?.key === key ? sort.direction : undefined;
+    const direction = sort.key === key ? sort.direction : undefined;
     const SortIcon =
       direction === "ascending" ? ArrowUp : direction === "descending" ? ArrowDown : ArrowUpDown;
     return (
@@ -104,7 +106,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
             setSort((previous) => ({
               key,
               direction:
-                previous?.key === key && previous.direction === "ascending"
+                previous.key === key && previous.direction === "ascending"
                   ? "descending"
                   : "ascending",
             }))
@@ -140,7 +142,9 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
       ),
     );
     void queryClient.invalidateQueries({ queryKey });
-    setYear(Math.max(...saved.map((bill) => Number(bill.month.slice(0, 4)))));
+    setYearSelection((previous) =>
+      [...new Set([...(previous ?? selectedYears), ...saved.map(billYear)])].sort((a, b) => b - a),
+    );
     setSelected(new Set());
     if (!hasRemainingDrafts) setDialog(null);
   }
@@ -159,17 +163,11 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ThemedSelect
-            value={year}
-            aria-label={t("history_select_year")}
-            onChange={(event) => setYear(Number(event.target.value))}
-          >
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </ThemedSelect>
+          <YearMultiSelect
+            years={years}
+            selected={selectedYears}
+            onChange={setYearSelection}
+          />
           <ThemedSelect
             value={kind}
             aria-label={t("utility_bill_type")}
@@ -182,12 +180,6 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
               </option>
             ))}
           </ThemedSelect>
-          {hasPreviousYear && (
-            <label className="flex cursor-pointer items-center gap-2 px-1 text-xs">
-              <Switch checked={comparePreviousYear} onCheckedChange={setComparePreviousYear} />
-              {t("utility_bill_compare_previous_year", { year: year - 1 })}
-            </label>
-          )}
           <Button type="button" variant="outline" onClick={() => setDialog("new")}>
             <FileUp className="mr-2 h-4 w-4" aria-hidden="true" />
             {t("utility_bill_import")}
@@ -275,7 +267,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
               )}
             </div>
           </div>
-          <div className="overflow-x-auto" hidden={yearBills.length === 0}>
+          <div className="overflow-x-auto" hidden={visibleBills.length === 0}>
             <div
               aria-label={t("utility_bill_imported")}
               role="region"
@@ -293,13 +285,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
                     </th>
                     {sortableHeader("name", t("utility_bill_name"))}
                     {sortableHeader("kind", t("utility_bill_type"))}
-                    <th
-                      scope="col"
-                      aria-sort={sort ? undefined : "descending"}
-                      className="px-4 py-2 font-medium"
-                    >
-                      {t("utility_bill_invoice_month")}
-                    </th>
+                    {sortableHeader("month", t("utility_bill_invoice_month"))}
                     {sortableHeader("usage", t("utility_bill_usage"))}
                     {sortableHeader("amount", t("amount"))}
                     <th scope="col" className="px-4 py-2">
@@ -308,7 +294,7 @@ export function UtilityBillStatistics({ currentYear }: { currentYear: number }) 
                   </tr>
                 </thead>
                 <tbody>
-                  {yearBills.map((bill) => (
+                  {visibleBills.map((bill) => (
                     <tr key={bill.id} className="h-10 [&:not(:last-child)>*]:border-b">
                       <td className="pl-4">
                         <SelectionCheckbox

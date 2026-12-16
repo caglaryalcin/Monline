@@ -23,13 +23,15 @@ interface MonthlyUtilityBill {
   tiers: ElectricityTiers;
 }
 
-export function utilityBillTrends(bills: UtilityBill[], year: number, includePreviousYear = false) {
-  const comparisonYear = includePreviousYear ? year - 1 : null;
+export function utilityBillTrends(bills: UtilityBill[], year: number, comparisonYears: number[] = []) {
+  const years = [year, ...comparisonYears];
+  const yearPrefixes = new Set(years.map(String));
   const groups = new Map<
     string,
     { bill: UtilityBill; months: Map<string, MonthlyUtilityAmounts> }
   >();
   for (const bill of bills) {
+    if (!yearPrefixes.has(bill.month.slice(0, 4))) continue;
     const id = JSON.stringify([bill.kind, bill.name.normalize("NFC").toLowerCase(), bill.currency]);
     const group = groups.get(id) ?? { bill, months: new Map<string, MonthlyUtilityAmounts>() };
     const total: MonthlyUtilityAmounts = group.months.get(bill.month) ?? {
@@ -107,25 +109,27 @@ export function utilityBillTrends(bills: UtilityBill[], year: number, includePre
     const points = Array.from({ length: 12 }, (_, index) => {
       const monthNumber = String(index + 1).padStart(2, "0");
       const month = `${year}-${monthNumber}`;
-      const summary = summaries.get(month);
+      const billsByYear = Object.fromEntries(
+        years.map((value) => [value, summaries.get(`${value}-${monthNumber}`)] as const),
+      );
+      const summary = billsByYear[year];
       if (summary) currentBills.push(summary);
-      const previousMonth = comparisonYear === null ? "" : `${comparisonYear}-${monthNumber}`;
-      const previousYear = previousMonth ? summaries.get(previousMonth) : undefined;
-      const sameMonthComparison = summary && previousYear ? compareBills(previousYear, summary) : null;
-      return {
-        month,
-        usage: summary?.usage ?? null,
-        amount: summary?.amount ?? null,
-        rate: summary?.rate ?? null,
-        tiers: summary?.tiers,
-        previousYear,
-        sameMonthComparison,
-      };
+      const sameMonthComparisons = summary
+        ? comparisonYears.flatMap((value) => {
+            const baseline = billsByYear[value];
+            if (!baseline) return [];
+            return [{
+              ...compareBills(baseline, summary),
+              hasRate: baseline.rate !== null || summary.rate !== null,
+            }];
+          })
+        : [];
+      return { month, billsByYear, sameMonthComparisons };
     });
     const firstBill = currentBills[0];
     const lastBill = currentBills.at(-1);
     const yearComparison =
       firstBill && lastBill && firstBill !== lastBill ? compareBills(firstBill, lastBill) : null;
-    return { id, kind, name, currency, year, comparisonYear, points, yearComparison };
-  }).filter((group) => group.points.some((point) => point.amount !== null || point.previousYear));
+    return { id, kind, name, currency, year, years, points, yearComparison };
+  });
 }

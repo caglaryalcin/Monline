@@ -1,4 +1,5 @@
 import type { StatisticsAmountTrend } from "@/components/statistics/statistics.types";
+import type { BillType } from "@/lib/finance";
 
 import { isBillRecord, type SpendingData } from "./spending";
 
@@ -13,6 +14,7 @@ export interface FinancialStatisticsRow {
   remaining: number;
   status: "settled" | "partial" | "planned";
   seriesId?: string;
+  billType?: BillType;
   unpricedBill?: boolean;
   card?: string;
   progress?: string;
@@ -67,6 +69,7 @@ export function financialStatisticsRows(data: SpendingData, section: FinancialSt
       event.source === "ledger" && (event.provider_row_id || event.row_id)
         ? `ledger:${event.provider_row_id || event.row_id}`
         : `${event.source}-name:${event.name.trim().toLocaleLowerCase()}`,
+    billType: event.bill_type || undefined,
     unpricedBill: event.amount_pending || event.bill_skipped,
   }));
 }

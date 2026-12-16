@@ -13,10 +13,12 @@ import {
 } from "recharts";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { chartYearLine } from "@/lib/chartYear";
 import type { SalaryTag } from "@/lib/finance";
 import { resolveLocale } from "@/lib/locale";
 import { numberFormatter } from "@/lib/numberFormat";
 import { SALARY_TAG_STYLES } from "@/lib/salaryTagStyles";
+import { cn } from "@/lib/utils";
 
 const PREVIOUS_YEAR_COLOR = "#0891b2";
 
@@ -30,8 +32,6 @@ interface YearHistoryPayment {
 export interface DashboardYearPoint {
   month: string;
   value: number | null;
-  previousYear?: number | null;
-  usd?: number | null;
   forecast?: number | null;
   isForecast?: boolean;
   paidTotal?: number | null;
@@ -39,13 +39,21 @@ export interface DashboardYearPoint {
   salaryTag?: SalaryTag | "";
   payments?: YearHistoryPayment[];
   upcomingPayments?: YearHistoryPayment[];
-  previousYearPayments?: YearHistoryPayment[];
+  comparisons?: Partial<Record<number, { value: number | null; payments?: YearHistoryPayment[] }>>;
 }
-interface YearHistorySeries {
-  key: "value" | "usd" | "forecast" | "previousYear";
+type YearHistorySeries = {
   name: string;
   color: string;
-  formatValue: (value: number) => string;
+  dash?: string;
+} & (
+  | { key: "value" | "forecast"; comparisonYear?: never }
+  | { key: `comparisons.${number}.value`; comparisonYear: number }
+);
+
+function seriesValue(point: DashboardYearPoint, item: YearHistorySeries) {
+  if (item.comparisonYear !== undefined)
+    return point.comparisons?.[item.comparisonYear]?.value;
+  return item.key === "forecast" ? point.forecast : point.value;
 }
 
 export function YearHistoryCard({
@@ -56,9 +64,8 @@ export function YearHistoryCard({
   forecastColor,
   currencySymbol = "₺",
   formatValue,
-  series,
-  showAreaFill = true,
-  comparisonYear,
+  comparing,
+  comparisonYears,
   isLoading,
   hasError,
   emptyText,
@@ -72,9 +79,8 @@ export function YearHistoryCard({
   forecastColor?: string;
   currencySymbol?: string;
   formatValue: (value: number) => string;
-  series?: YearHistorySeries[];
-  showAreaFill?: boolean;
-  comparisonYear?: number;
+  comparing: boolean;
+  comparisonYears: number[];
   isLoading?: boolean;
   hasError?: boolean;
   emptyText: string;
@@ -84,23 +90,25 @@ export function YearHistoryCard({
   const { t, i18n } = useTranslation();
   const locale = resolveLocale(i18n, "tr");
   const fillId = `year-history-${useId().replace(/:/g, "")}`;
-  const chartSeries: YearHistorySeries[] = [...(series ?? [{
-    key: "value" as const, name: comparisonYear ? String(year) : t("paid"), color, formatValue,
-  }])];
+  const comparisonSeries = comparisonYears.map((comparisonYear) => ({
+    key: `comparisons.${comparisonYear}.value` as const,
+    comparisonYear,
+    name: String(comparisonYear),
+    ...(comparisonYear === year - 1
+      ? { color: PREVIOUS_YEAR_COLOR, dash: "1 6" }
+      : chartYearLine(comparisonYear, year)),
+  }));
+  const chartSeries: YearHistorySeries[] = [];
+  if (!comparing || data.some((point) => point.value != null))
+    chartSeries.push({ key: "value", name: comparing ? String(year) : t("paid"), color });
   if (data.some((point) => point.isForecast && point.forecast != null))
     chartSeries.push({
       key: "forecast",
       name: t("history_upcoming_payment"),
       color: forecastColor ?? "hsl(var(--muted-foreground))",
-      formatValue,
+      dash: "6 5",
     });
-  if (comparisonYear)
-    chartSeries.push({
-      key: "previousYear",
-      name: String(comparisonYear),
-      color: PREVIOUS_YEAR_COLOR,
-      formatValue,
-    });
+  chartSeries.push(...comparisonSeries);
   const axisNumber = numberFormatter({
     useGrouping: false,
     maximumFractionDigits: 0,
@@ -113,13 +121,13 @@ export function YearHistoryCard({
     `${(Math.abs(Math.round(value)) >= 10000 ? groupedAxisNumber : axisNumber).format(value)}\u00a0${currencySymbol}`;
   const maximum = Math.max(
     0,
-    ...data.flatMap((point) => chartSeries.map((item) => point[item.key] ?? 0)),
+    ...data.flatMap((point) => chartSeries.map((item) => seriesValue(point, item) ?? 0)),
   );
   const axisWidth = Math.max(64, formatAxisValue(Math.ceil(maximum * 1.25)).length * 7 + 12);
-  const monthName = (month: string, short = false) =>
+  const monthName = (month: string, short = false, includeYear = !short) =>
     new Intl.DateTimeFormat(locale, {
       month: short ? "short" : "long",
-      ...(short ? {} : { year: "numeric" as const }),
+      ...(includeYear ? { year: "numeric" as const } : {}),
       timeZone: "UTC",
     }).format(new Date(`${month}-01T12:00:00Z`));
   const dot = (
@@ -127,9 +135,9 @@ export function YearHistoryCard({
     item: YearHistorySeries,
     active = false,
   ) => {
-    if (cx == null || cy == null || payload?.[item.key] == null) return <g />;
+    if (cx == null || cy == null || !payload || seriesValue(payload, item) == null) return <g />;
     if (item.key === "forecast" && !payload.isForecast) return <g />;
-    const comparison = item.key === "previousYear";
+    const comparison = item.comparisonYear !== undefined;
     const tag = comparison ? undefined : payload.salaryTag;
     return (
       <Dot
@@ -144,6 +152,30 @@ export function YearHistoryCard({
       />
     );
   };
+  const legendSeries = comparing || chartSeries.length > 1 ? chartSeries : [];
+  const isComparisonLegendItem = ({ key }: YearHistorySeries) =>
+    comparing && key !== "forecast";
+  const renderLegend = (items: YearHistorySeries[], className?: string) =>
+    items.length > 0 && (
+      <div className={cn(
+        "monline-scroll flex min-w-0 max-h-20 flex-wrap items-center gap-x-3 gap-y-1 overflow-y-auto text-xs text-muted-foreground",
+        className,
+      )}>
+        {items.map((item) => (
+          <span key={item.key} className="inline-flex items-center gap-1.5">
+            {item.comparisonYear !== undefined ? (
+              <span
+                className="w-5 border-t-2"
+                style={{ borderColor: item.color, borderTopStyle: item.dash === "1 6" ? "dotted" : "dashed" }}
+              />
+            ) : (
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+            )}
+            {item.name}
+          </span>
+        ))}
+      </div>
+    );
   return (
     <Card className="h-full overflow-hidden rounded-3xl border shadow-sm">
       <CardHeader className="gap-3 space-y-0 border-b bg-muted/30 pb-4">
@@ -157,18 +189,10 @@ export function YearHistoryCard({
           </div>
           {children}
         </div>
-        {chartSeries.length > 1 && (
-          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-            {chartSeries.map((item) => (
-              <span key={item.key} className="inline-flex items-center gap-1.5">
-                {item.key === "previousYear" ? (
-                  <span className="w-5 border-t-2 border-dotted" style={{ borderColor: item.color }} />
-                ) : (
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                )}
-                {item.name}
-              </span>
-            ))}
+        {legendSeries.length > 0 && (
+          <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2">
+            {renderLegend(legendSeries.filter((item) => !isComparisonLegendItem(item)))}
+            {renderLegend(legendSeries.filter(isComparisonLegendItem).reverse(), "ml-auto justify-end")}
           </div>
         )}
       </CardHeader>
@@ -186,13 +210,13 @@ export function YearHistoryCard({
           >
             {t("dashboard_year_load_error")}
           </p>
-        ) : !data.some((point) => chartSeries.some((item) => point[item.key] != null)) ? (
+        ) : !data.some((point) => chartSeries.some((item) => seriesValue(point, item) != null)) ? (
           <p className="flex h-[280px] items-center justify-center px-4 text-center text-sm text-muted-foreground">
             {emptyText}
           </p>
         ) : (
           <div className="h-[280px] w-full min-w-0" role="img"
-            aria-label={`${title} · ${year}${comparisonYear ? ` / ${comparisonYear}` : ""}`}>
+            aria-label={`${title} · ${[year, ...comparisonYears].join(", ")}`}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={data}
@@ -200,7 +224,7 @@ export function YearHistoryCard({
                 accessibilityLayer
               >
                 <defs>
-                  {showAreaFill && chartSeries.filter((item) => item.key !== "previousYear").map((item) => (
+                  {!comparing && chartSeries.map((item) => (
                     <linearGradient
                       key={item.key}
                       id={`${fillId}-${item.key}`}
@@ -256,7 +280,7 @@ export function YearHistoryCard({
                     const point = data.find((point) => point.month === label);
                     const values = chartSeries
                       .flatMap((item) => {
-                        if (item.key === "previousYear") return [];
+                        if (item.comparisonYear !== undefined) return [];
                         if (item.key === "forecast" && !point?.isForecast) return [];
                         const value = payload.find((entry) => entry.dataKey === item.key)?.value;
                         return typeof value === "number" && Number.isFinite(value)
@@ -280,22 +304,24 @@ export function YearHistoryCard({
                     const paymentGroups = [
                       {
                         key: "paid",
-                        label: t("paid"),
+                        label: comparing ? String(year) : t("paid"),
                         color,
                         items: payments,
                       },
                       {
                         key: "upcoming",
-                        label: t("history_upcoming_payment"),
+                        label: comparing
+                          ? `${year} · ${t("history_upcoming_payment")}`
+                          : t("history_upcoming_payment"),
                         color: forecastColor ?? "hsl(var(--muted-foreground))",
                         items: upcomingPayments,
                       },
-                      {
-                        key: "previousYear",
-                        label: String(comparisonYear),
-                        color: PREVIOUS_YEAR_COLOR,
-                        items: point?.previousYearPayments ?? [],
-                      },
+                      ...comparisonSeries.map((item) => ({
+                        key: item.key,
+                        label: item.name,
+                        color: item.color,
+                        items: point?.comparisons?.[item.comparisonYear]?.payments ?? [],
+                      })),
                     ].filter((group) => group.items.length > 0);
                     return (
                       <div
@@ -303,7 +329,7 @@ export function YearHistoryCard({
                         className="monline-scroll max-h-60 max-w-[min(22rem,80vw)] space-y-2 overflow-y-auto overscroll-contain rounded-xl border bg-card px-4 py-3 text-xs shadow-lg"
                         onMouseMove={(event) => event.stopPropagation()}
                       >
-                        <p className="font-semibold">{monthName(String(label))}</p>
+                        <p className="font-semibold">{monthName(String(label), false, !comparing)}</p>
                         {tag && (
                           <p
                             className={`rounded px-2 py-1 ${SALARY_TAG_STYLES[tag].text} ${SALARY_TAG_STYLES[tag].background}`}
@@ -313,7 +339,7 @@ export function YearHistoryCard({
                         )}
                         {paymentGroups.map((group) => (
                               <div key={group.key} className="space-y-2">
-                                {(paymentGroups.length > 1 || group.key !== "paid") && (
+                                {(comparing || paymentGroups.length > 1 || group.key !== "paid") && (
                                   <p className="text-muted-foreground">{group.label}</p>
                                 )}
                                 <ul className="space-y-2">
@@ -373,7 +399,7 @@ export function YearHistoryCard({
                                   className="font-semibold tabular-nums"
                                   style={{ color: item.color }}
                                 >
-                                  {item.formatValue(value)}
+                                  {formatValue(value)}
                                 </span>
                               </div>
                             ))}
@@ -391,8 +417,8 @@ export function YearHistoryCard({
                     strokeWidth={item.key === "forecast" ? 2 : 3}
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    fill={showAreaFill && item.key !== "previousYear" ? `url(#${fillId}-${item.key})` : "none"}
-                    strokeDasharray={item.key === "previousYear" ? "1 6" : item.key === "forecast" ? "6 5" : undefined}
+                    fill={comparing ? "none" : `url(#${fillId}-${item.key})`}
+                    strokeDasharray={item.dash}
                     dot={(props) => dot(props, item)}
                     activeDot={(props) => dot(props, item, true)}
                     connectNulls={false}

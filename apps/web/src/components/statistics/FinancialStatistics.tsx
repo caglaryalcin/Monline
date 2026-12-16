@@ -10,6 +10,7 @@ import { StatisticsMonthlyAmounts } from "@/components/statistics/StatisticsMont
 import { UtilityBillStatistics } from "@/components/statistics/UtilityBillStatistics";
 import { Button } from "@/components/ui/button";
 import { ThemedSelect } from "@/components/ui/themed-select";
+import { YearMultiSelect } from "@/components/ui/year-multi-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import {
@@ -41,14 +42,14 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
   const locale = resolveLocale(i18n);
   const [year, setYear] = useState(currentYear);
   const [chosenMonth, setChosenMonth] = useState(currentPeriod);
-  const [billTrendYear, setBillTrendYear] = useState(currentYear);
+  const [billTrendYears, setBillTrendYears] = useState([currentYear]);
   const [billDistributionYear, setBillDistributionYear] = useState(currentYear);
   const [billDistributionMonth, setBillDistributionMonth] = useState(currentMonth);
   const [chosenCurrency, setChosenCurrency] = useState("");
   useEffect(() => {
     setYear(currentYear);
     setChosenMonth(currentPeriod);
-    setBillTrendYear(currentYear);
+    setBillTrendYears([currentYear]);
     setBillDistributionYear(currentYear);
     setBillDistributionMonth(currentMonth);
   }, [currentMonth, currentPeriod, currentYear, section, user?.id]);
@@ -77,7 +78,7 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
     ...new Set([
       currentYear,
       year,
-      ...(isBills ? [billTrendYear, billDistributionYear] : []),
+      ...(isBills ? [...billTrendYears, billDistributionYear] : []),
       ...sourceRows.map((row) => Number(row.month.slice(0, 4))),
       ...(section === "installments"
         ? (data.statement_months ?? []).map((value) => Number(value.slice(0, 4)))
@@ -106,13 +107,22 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
     section !== "installments"
       ? financialStatisticsTrends(yearSourceRows, months).sort(sortTrends)
       : [];
-  const billTrends =
-    isBills && billTrendYear !== year
-      ? financialStatisticsTrends(
-          sourceRows.filter((row) => row.month.startsWith(`${billTrendYear}-`)),
-          monthsOfYear(billTrendYear),
-        ).sort(sortTrends)
-      : trends;
+  const billTrendYearSet = new Set(billTrendYears);
+  const compareBillTrends = billTrendYears.length > 1;
+  const billTrends = isBills
+    ? financialStatisticsTrends(
+        sourceRows
+          .filter((row) => billTrendYearSet.has(Number(row.month.slice(0, 4))))
+          .map((row) => ({ ...row, seriesId: row.billType || "other" })),
+        billTrendYears.flatMap(monthsOfYear),
+      )
+        .filter((trend) => !compareBillTrends || trend.points.some((point) => point.hasRecordedAmount))
+        .map((trend) => ({
+          ...trend,
+          name: trend.id === "other" ? t("finance_stats_bill_other") : t(`finance_bill_${trend.id}`),
+        }))
+        .sort(sortTrends)
+    : [];
   const rows =
     section === "installments"
       ? yearRows.filter((row) => row.month === period)
@@ -369,23 +379,17 @@ export function FinancialStatistics({ section }: { section: FinancialStatisticsS
 
           {isBills && (
             <StatisticsAmountTrends
-              title={t("finance_stats_bill_trends", { year: billTrendYear })}
+              title={t("finance_stats_bill_trends")}
               source={t("finance_stats_bill_trends_source")}
               controls={
-                <ThemedSelect
-                  value={billTrendYear}
-                  aria-label={t("history_select_year")}
-                  className="h-10 rounded-xl px-3 text-sm"
-                  onChange={(event) => setBillTrendYear(Number(event.target.value))}
-                >
-                  {years.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </ThemedSelect>
+                <YearMultiSelect
+                  years={years}
+                  selected={billTrendYears}
+                  onChange={setBillTrendYears}
+                />
               }
               trends={billTrends}
+              trendYears={compareBillTrends ? billTrendYears : undefined}
               formatValue={money}
               currencySymbol={getCurrencySymbol(currency, locale)}
             />

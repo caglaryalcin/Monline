@@ -3,8 +3,6 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
-  DefaultLegendContent,
-  type DefaultLegendContentProps,
   DefaultTooltipContent,
   Legend,
   Line,
@@ -15,6 +13,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { StatisticsYearLegend } from "@/components/statistics/StatisticsYearLegend";
+import { chartYearLine } from "@/lib/chartYear";
 import { numberFormatter } from "@/lib/numberFormat";
 import type { utilityBillTrends } from "@/lib/utilityBillStatistics";
 import { cn, formatCurrency, getCurrencySymbol } from "@/lib/utils";
@@ -23,10 +23,7 @@ import { ELECTRICITY_TIERS } from "@/services/utilityBills";
 const chartMargin = { top: 10, right: 12, bottom: 6, left: 4 };
 const tick = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
 const grid = "hsl(var(--border))";
-const currencyLine = "var(--history-line)";
 const usageBar = "hsl(var(--muted-foreground))";
-const previousYearColor = "rgb(var(--chart-1))";
-const previousYearDash = "5 4";
 const headerColors = {
   electricity: "border-amber-400/25 bg-amber-400/20",
   gas: "border-blue-500/25 bg-blue-500/20",
@@ -45,6 +42,8 @@ const tooltipStyle = {
   fontSize: "0.75rem",
   lineHeight: "1rem",
 };
+const comparisonTooltipClass =
+  "monline-scroll max-h-60 space-y-2 overflow-y-auto overscroll-contain whitespace-normal rounded-xl border bg-card px-3 py-2 text-xs text-foreground shadow-sm [overflow-wrap:anywhere]";
 function chartAxisMaximum(values: (number | null | undefined)[]) {
   const maximum = Math.max(0, ...values.map((value) => value ?? 0));
   if (!Number.isFinite(maximum) || maximum === 0) return 1;
@@ -87,30 +86,8 @@ function ChartMarker({
   );
 }
 
-function ComparisonLegend({ payload = [], align, iconSize, layout }: DefaultLegendContentProps) {
-  const previousEntries: typeof payload = [];
-  const currentEntries: typeof payload = [];
-  for (const entry of payload) {
-    const entries = String(entry.dataKey).startsWith("previousYear.")
-      ? previousEntries
-      : currentEntries;
-    entries.push(entry);
-  }
-  const legendProps = { align, iconSize, layout };
-  return (
-    <div className="mx-auto grid w-fit max-w-full grid-cols-2 items-start gap-x-3">
-      <div className="min-w-0">
-        <DefaultLegendContent {...legendProps} payload={previousEntries} />
-      </div>
-      <div className="min-w-0">
-        <DefaultLegendContent {...legendProps} payload={currentEntries} />
-      </div>
-    </div>
-  );
-}
-
 export function UtilityBillTrendChart({
-  series: { id, name, kind, currency, year, comparisonYear, points, yearComparison },
+  series: { id, name, kind, currency, year, years, points, yearComparison },
   monthName,
   wide,
 }: {
@@ -145,49 +122,34 @@ export function UtilityBillTrendChart({
   const money = (value: number) => formatCurrency(value, currency);
   const rateSuffix = kind === "gas" ? rateCurrency : `${rateCurrency}/${rateUnit}`;
   const rate = (value: number) => `${rateNumber.format(value)}${rateSuffix}`;
-  const comparing = comparisonYear !== null;
-  const chartYears = [{ year, previous: false, prefix: "", color: currencyLine }];
-  if (comparisonYear !== null)
-    chartYears.push({
-      year: comparisonYear,
-      previous: true,
-      prefix: "previousYear.",
-      color: previousYearColor,
-    });
-  const yearPoint = (point: (typeof points)[number], previous: boolean) =>
-    previous ? point.previousYear : point;
-  const billedYears = chartYears.filter(({ previous }) =>
-    points.some((point) => yearPoint(point, previous)?.amount != null),
+  const comparing = years.length > 1;
+  const billedYears = years
+    .filter((value) => points.some((point) => point.billsByYear[value]))
+    .map((value) => ({
+      year: value,
+      prefix: `billsByYear.${value}.`,
+      ...chartYearLine(value, year),
+    }));
+  const ratedYears = billedYears.filter(({ year }) =>
+    points.some((point) => point.billsByYear[year]?.rate != null),
   );
-  const ratedYears = billedYears.filter(({ previous }) =>
-    points.some((point) => yearPoint(point, previous)?.rate != null),
-  );
-  const tierSeries = billedYears.flatMap(({ year, previous, prefix, color }) =>
+  const tierSeries = billedYears.flatMap(({ year, prefix, color, dash }) =>
     ELECTRICITY_TIERS.filter((key) =>
-      points.some((point) => yearPoint(point, previous)?.tiers?.[key]),
+      points.some((point) => point.billsByYear[year]?.tiers[key]),
     ).map((key) => ({
       year,
-      previous,
       key,
       dataKey: `${prefix}tiers.${key}.rate`,
       color,
+      dash: key === "high" ? (dash ? `2 4 ${dash}` : "5 4") : dash,
     })),
   );
   const sideBySide = wide && tierSeries.length > 0;
   const tierChartHeight = comparing ? "h-56" : "h-48";
   const seriesLabel = (label: string, seriesYear: number) =>
     comparing ? `${seriesYear} · ${label}` : label;
-  const usageAmountLegend = comparing
-    ? billedYears.map(({ year, previous, prefix, color }) => ({
-        dataKey: `${prefix}amount`,
-        value: seriesLabel(t("utility_bill_usage_and_amount", { unit }), year),
-        color,
-        type: "plainline" as const,
-        payload: { strokeDasharray: previous ? previousYearDash : "none" },
-      }))
-    : undefined;
   const tooltipMonth = (month: string) => monthName(month, false, !comparing);
-  type BillComparison = NonNullable<(typeof points)[number]["sameMonthComparison"]>;
+  type BillComparison = NonNullable<typeof yearComparison>;
   const billDifference = ({ effect, sameUsage }: BillComparison) =>
     effect === null ? (
       t("utility_bill_missing_baseline_usage")
@@ -204,7 +166,7 @@ export function UtilityBillTrendChart({
     </>
   );
   const comparisonDetails = (comparison: BillComparison) => (
-    <div className="space-y-1 tabular-nums text-muted-foreground">
+    <div key={comparison.month} className="space-y-1 tabular-nums text-muted-foreground">
       <p>
         {monthName(comparison.month, false, comparing)} → {monthName(comparison.throughMonth)}
       </p>
@@ -236,6 +198,11 @@ export function UtilityBillTrendChart({
         </p>
       </header>
       <div className="p-2 sm:p-4">
+        {comparing && (
+          <div className="px-2 sm:px-0">
+            <StatisticsYearLegend baseYear={year} years={billedYears.map((item) => item.year)} />
+          </div>
+        )}
         <div
           className={cn("min-w-0", comparing ? "h-64" : "h-56")}
           role="group"
@@ -250,7 +217,9 @@ export function UtilityBillTrendChart({
                 domain={[
                   0,
                   chartAxisMaximum(
-                    points.flatMap((point) => [point.amount, point.previousYear?.amount]),
+                    points.flatMap((point) =>
+                      billedYears.map(({ year }) => point.billsByYear[year]?.amount),
+                    ),
                   ),
                 ]}
                 tick={tick}
@@ -265,7 +234,9 @@ export function UtilityBillTrendChart({
                 domain={[
                   0,
                   chartAxisMaximum(
-                    points.flatMap((point) => [point.usage, point.previousYear?.usage]),
+                    points.flatMap((point) =>
+                      billedYears.map(({ year }) => point.billsByYear[year]?.usage),
+                    ),
                   ),
                 ]}
                 tick={tick}
@@ -277,9 +248,10 @@ export function UtilityBillTrendChart({
               <Tooltip<number, string>
                 contentStyle={tooltipStyle}
                 itemStyle={{ color: "hsl(var(--foreground))" }}
+                wrapperStyle={comparing ? { pointerEvents: "auto" } : undefined}
                 labelFormatter={(month) => tooltipMonth(String(month))}
                 formatter={(value, label, item) => [
-                  item.dataKey === "usage" || item.dataKey === "previousYear.usage"
+                  String(item.dataKey).endsWith(".usage")
                     ? `${quantity.format(value)} ${unit}`
                     : money(value),
                   label,
@@ -287,31 +259,28 @@ export function UtilityBillTrendChart({
                 content={
                   comparing
                     ? (props) => {
-                        if (!props.active) return null;
+                        if (!props.active || !props.payload?.length) return null;
                         const point = points.find((entry) => entry.month === props.label);
-                        const comparison = point?.sameMonthComparison;
-                        if (!comparison || point?.rate != null || point?.previousYear?.rate != null)
-                          return <DefaultTooltipContent<number, string> {...props} />;
+                        const comparisons = point?.sameMonthComparisons.filter((item) => !item.hasRate);
                         return (
-                          <div className="rounded-xl border bg-card text-xs shadow-sm">
+                          <div
+                            className={cn(comparisonTooltipClass, "max-w-[min(18rem,80vw)]")}
+                            onMouseMove={(event) => event.stopPropagation()}
+                          >
                             <DefaultTooltipContent<number, string>
                               {...props}
-                              contentStyle={{ border: 0, background: "transparent" }}
+                              contentStyle={{
+                                border: 0, padding: 0, background: "transparent", whiteSpace: "normal",
+                              }}
                             />
-                            <div className="px-2.5 pb-2.5">{comparisonDetails(comparison)}</div>
+                            {comparisons?.map(comparisonDetails)}
                           </div>
                         );
                       }
                     : undefined
                 }
               />
-              <Legend
-                content={comparing ? ComparisonLegend : undefined}
-                payload={usageAmountLegend}
-                iconType="plainline"
-                iconSize={18}
-                wrapperStyle={{ fontSize: 11 }}
-              />
+              {!comparing && <Legend iconType="plainline" iconSize={18} wrapperStyle={{ fontSize: 11 }} />}
               {billedYears.map(({ year, prefix, color }) => (
                 <Bar
                   key={`${year}-usage`}
@@ -325,14 +294,14 @@ export function UtilityBillTrendChart({
                   isAnimationActive={false}
                 />
               ))}
-              {billedYears.map(({ year, previous, prefix, color }) => (
+              {billedYears.map(({ year, prefix, color, dash }) => (
                 <Line
                   key={`${year}-amount`}
                   yAxisId="amount"
                   dataKey={`${prefix}amount`}
                   name={seriesLabel(t("amount"), year)}
                   stroke={color}
-                  strokeDasharray={previous ? previousYearDash : undefined}
+                  strokeDasharray={dash}
                   strokeWidth={2}
                   dot={<ChartMarker color={color} />}
                   activeDot={<ChartMarker color={color} radius={4} />}
@@ -386,7 +355,9 @@ export function UtilityBillTrendChart({
                       domain={[
                         0,
                         chartAxisMaximum(
-                          points.flatMap((point) => [point.rate, point.previousYear?.rate]),
+                          points.flatMap((point) =>
+                            ratedYears.map(({ year }) => point.billsByYear[year]?.rate),
+                          ),
                         ),
                       ]}
                       tick={tick}
@@ -406,23 +377,27 @@ export function UtilityBillTrendChart({
                       />
                     )}
                     <Tooltip<number, string>
+                      wrapperStyle={{ pointerEvents: "auto" }}
                       content={({ active, label, viewBox }) => {
                         const point = points.find((entry) => entry.month === label);
                         if (
                           !active ||
                           !point ||
-                          (point.rate === null && point.previousYear?.rate == null)
+                          !ratedYears.some(({ year }) => point.billsByYear[year]?.rate != null)
                         )
                           return null;
-                        const priceComparison = comparing ? point.sameMonthComparison : yearComparison;
+                        const comparisons = comparing
+                          ? point.sameMonthComparisons.filter((item) => item.hasRate)
+                          : yearComparison ? [yearComparison] : [];
                         return (
                           <div
-                            className="space-y-1 whitespace-normal rounded-xl border bg-card px-3 py-2 text-xs text-foreground shadow-sm [overflow-wrap:anywhere]"
+                            className={comparisonTooltipClass}
                             style={{ maxWidth: viewBox ? `min(18rem, ${viewBox.width}px)` : "18rem" }}
+                            onMouseMove={(event) => event.stopPropagation()}
                           >
                             <p className="font-medium">{tooltipMonth(point.month)}</p>
-                            {ratedYears.map(({ year, previous, color }) => {
-                              const unitPrice = yearPoint(point, previous)?.rate;
+                            {ratedYears.map(({ year, color }) => {
+                              const unitPrice = point.billsByYear[year]?.rate;
                               if (unitPrice == null) return null;
                               return (
                                 <div key={year} className="flex items-start gap-2 tabular-nums">
@@ -431,25 +406,23 @@ export function UtilityBillTrendChart({
                                 </div>
                               );
                             })}
-                            {priceComparison ? comparisonDetails(priceComparison) : comparing ? (
+                            {comparisons.map(comparisonDetails)}
+                            {comparing && !point.sameMonthComparisons.length && (
                               <p className="text-muted-foreground">
                                 {t("utility_bill_missing_comparison_month")}
                               </p>
-                            ) : null}
+                            )}
                           </div>
                         );
                       }}
                     />
-                    {comparing && (
-                      <Legend content={ComparisonLegend} wrapperStyle={{ fontSize: 11 }} />
-                    )}
-                    {ratedYears.map(({ year, previous, prefix, color }) => (
+                    {ratedYears.map(({ year, prefix, color, dash }) => (
                       <Line
                         key={year}
                         dataKey={`${prefix}rate`}
                         name={comparing ? String(year) : rateTitle}
                         stroke={color}
-                        strokeDasharray={previous ? previousYearDash : undefined}
+                        strokeDasharray={dash}
                         strokeWidth={2}
                         dot={<ChartMarker color={color} />}
                         activeDot={<ChartMarker color={color} radius={4} />}
@@ -479,9 +452,21 @@ export function UtilityBillTrendChart({
                 sideBySide ? "mt-2 sm:mt-3" : "mt-3",
               )}
             >
-              <h5 className="px-2 text-sm font-medium sm:px-0">
-                {t("utility_bill_tier_prices")} ({rateCurrency}/kWh)
-              </h5>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 px-2 sm:px-0">
+                <h5 className="text-sm font-medium">
+                  {t("utility_bill_tier_prices")} ({rateCurrency}/kWh)
+                </h5>
+                {comparing && (
+                  <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {ELECTRICITY_TIERS.filter((key) => tierSeries.some((item) => item.key === key)).map((key) => (
+                      <li key={key} className="inline-flex items-baseline gap-1.5">
+                        <SeriesDot color={usageBar} diamond={key === "high"} />
+                        {t(`utility_bill_tier_${key}`)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <div
                 className={cn("mt-auto min-w-0", tierChartHeight)}
                 role="group"
@@ -497,7 +482,7 @@ export function UtilityBillTrendChart({
                         chartAxisMaximum(
                           points.flatMap((point) =>
                             tierSeries.map(
-                              ({ key, previous }) => yearPoint(point, previous)?.tiers?.[key]?.rate,
+                              ({ key, year }) => point.billsByYear[year]?.tiers[key]?.rate,
                             ),
                           ),
                         ),
@@ -519,21 +504,25 @@ export function UtilityBillTrendChart({
                       />
                     )}
                     <Tooltip<number, string>
+                      wrapperStyle={{ pointerEvents: "auto" }}
                       content={({ active, label }) => {
                         const point = points.find((entry) => entry.month === label);
                         if (
                           !active ||
                           !point ||
                           !tierSeries.some(
-                            ({ key, previous }) => yearPoint(point, previous)?.tiers?.[key],
+                            ({ key, year }) => point.billsByYear[year]?.tiers[key],
                           )
                         )
                           return null;
                         return (
-                          <div className="space-y-2 rounded-xl border bg-card px-3 py-2 text-xs text-foreground shadow-sm">
+                          <div
+                            className={cn(comparisonTooltipClass, "max-w-[min(18rem,80vw)]")}
+                            onMouseMove={(event) => event.stopPropagation()}
+                          >
                             <p className="font-medium">{tooltipMonth(point.month)}</p>
-                            {tierSeries.map(({ key, previous, year, color, dataKey }) => {
-                              const tier = yearPoint(point, previous)?.tiers?.[key];
+                            {tierSeries.map(({ key, year, color, dataKey }) => {
+                              const tier = point.billsByYear[year]?.tiers[key];
                               if (!tier) return null;
                               return (
                                 <div key={dataKey} className="flex items-start gap-2 tabular-nums">
@@ -554,18 +543,14 @@ export function UtilityBillTrendChart({
                         );
                       }}
                     />
-                    <Legend
-                      content={comparing ? ComparisonLegend : undefined}
-                      iconSize={18}
-                      wrapperStyle={{ fontSize: 11 }}
-                    />
-                    {tierSeries.map(({ key, year, color, dataKey }) => (
+                    {!comparing && <Legend iconSize={18} wrapperStyle={{ fontSize: 11 }} />}
+                    {tierSeries.map(({ key, year, color, dash, dataKey }) => (
                       <Line
                         key={dataKey}
                         dataKey={dataKey}
                         name={seriesLabel(t(`utility_bill_tier_${key}`), year)}
                         stroke={color}
-                        strokeDasharray={key === "high" ? "5 4" : undefined}
+                        strokeDasharray={dash}
                         legendType="plainline"
                         strokeWidth={2}
                         dot={<ChartMarker color={color} diamond={key === "high"} />}

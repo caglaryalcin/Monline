@@ -1,9 +1,6 @@
 import type { StatisticsGroupBy } from "@/components/statistics/statistics.types";
 
-export const STATISTICS_COLORS = Array.from(
-  { length: 10 },
-  (_, index) => `rgb(var(--chart-${index + 1}))`,
-);
+export { CHART_COLORS as STATISTICS_COLORS } from "@/lib/chartYear";
 
 export const STATISTICS_CATEGORY_COLORS = [
   "#A78BFA",
