@@ -155,6 +155,8 @@ export function YearHistoryCard({
   const legendSeries = comparing || chartSeries.length > 1 ? chartSeries : [];
   const isComparisonLegendItem = ({ key }: YearHistorySeries) =>
     comparing && key !== "forecast";
+  const yearLegend = legendSeries.filter(isComparisonLegendItem)
+    .sort((a, b) => (a.comparisonYear ?? year) - (b.comparisonYear ?? year));
   const renderLegend = (items: YearHistorySeries[], className?: string) =>
     items.length > 0 && (
       <div className={cn(
@@ -191,8 +193,11 @@ export function YearHistoryCard({
         </div>
         {legendSeries.length > 0 && (
           <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2">
-            {renderLegend(legendSeries.filter((item) => !isComparisonLegendItem(item)))}
-            {renderLegend(legendSeries.filter(isComparisonLegendItem).reverse(), "ml-auto justify-end")}
+            {renderLegend(yearLegend, "ml-7")}
+            {renderLegend(
+              legendSeries.filter((item) => !isComparisonLegendItem(item)),
+              yearLegend.length ? "ml-auto" : undefined,
+            )}
           </div>
         )}
       </CardHeader>
