@@ -2,7 +2,7 @@ export const spendingTranslations = {
   tr: {
     loans_payment_day_edit: "Ödeme gününü düzenle",
     loans_payment_day_set: "Ödeme günü belirle",
-    loans_payment_day_value: "Ödeme günü: {{day}}",
+    loans_payment_day_value: "Ödeme günü: ayın <strong>{{day}}. günü</strong>",
     loans_payment_day_help: "Kredinin geçmiş ve gelecek tüm taksit tarihleri seçilen güne güncellenir. Kısa aylarda ayın son günü kullanılır. Tutarlar, ödendi bilgisi ve fiili ödeme tarihleri korunur.",
     loans_payment_day_failed: "Ödeme günü kaydedilemedi. Sayfayı yenileyip tekrar dene.",
     spending_bill_skip: "Bu ay fatura kesilmedi",
@@ -429,7 +429,7 @@ export const spendingTranslations = {
   en: {
     loans_payment_day_edit: "Edit payment day",
     loans_payment_day_set: "Set payment day",
-    loans_payment_day_value: "Payment day: {{day}}",
+    loans_payment_day_value: "Payment day: <strong>day {{day}}</strong> of the month",
     loans_payment_day_help: "Updates all past and future installment dates to the selected day. Shorter months use their last day. Amounts, paid statuses and actual payment dates are preserved.",
     loans_payment_day_failed: "Could not save the payment day. Refresh the page and try again.",
     spending_bill_skip: "No bill this month",
@@ -857,7 +857,7 @@ export const spendingTranslations = {
   de: {
     loans_payment_day_edit: "Zahlungstag bearbeiten",
     loans_payment_day_set: "Zahlungstag festlegen",
-    loans_payment_day_value: "Zahlungstag: {{day}}",
+    loans_payment_day_value: "Zahlungstag: <strong>{{day}}.</strong> des Monats",
     loans_payment_day_help: "Ändert alle bisherigen und künftigen Ratentermine auf den gewählten Tag. Kürzere Monate verwenden den letzten Tag. Beträge, Zahlungsstatus und tatsächliche Zahlungsdaten bleiben erhalten.",
     loans_payment_day_failed: "Der Zahlungstag konnte nicht gespeichert werden. Seite neu laden und erneut versuchen.",
     spending_bill_skip: "Diesen Monat keine Rechnung",

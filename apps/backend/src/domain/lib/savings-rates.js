@@ -39,6 +39,7 @@ async function referenceRates({ force = false } = {}) {
     source_url: "https://fixer.io/",
     status: !stillConfigured ? "not_configured" : !value ? "unavailable" : !value.rates.GRA ? "gold_unavailable" : null,
     refreshing: stillConfigured && !!refreshPromise,
+    refresh_failed: !!value && Date.now() < retryAfter,
     stale: !value || Date.now() < retryAfter ||
       Date.now() - Date.parse(snapshot.fetched_at) >= exchange.RATE_CACHE_TTL ||
       Date.now() - Date.parse(value.as_of) > 24 * 60 * 60 * 1000,

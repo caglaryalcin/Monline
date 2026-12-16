@@ -119,9 +119,17 @@
   padding: 20px;
 }
 
+.monline-page.monline-calendar-content {
+  max-width: none;
+  padding-inline: 20px;
+}
+
 @media (max-width: 767px) {
   .monline-page.monline-finance-workspace {
     padding: 8px;
+  }
+  .monline-page.monline-calendar-content {
+    padding-inline: 8px;
   }
 }
 
@@ -834,7 +842,7 @@ html[data-theme-changing] *::after {
 
 @media (min-width: 1024px) and (min-height: 800px) {
   .monline-calendar-content {
-    padding: 16px 24px !important;
+    padding-block: 16px !important;
   }
   .monline-calendar-page {
     height: 100%;

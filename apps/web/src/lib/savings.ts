@@ -47,6 +47,7 @@ export interface SavingsRates {
   status?: "not_configured" | "unavailable" | "gold_unavailable" | null;
   stale: boolean;
   refreshing?: boolean;
+  refresh_failed?: boolean;
 }
 
 export function savingsPrecision(asset: SavingsAsset) {

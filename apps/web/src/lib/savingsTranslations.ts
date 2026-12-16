@@ -57,7 +57,7 @@ export const savingsTranslations = {
       "Kur dönüşümleri için Yönetim bölümündeki Fixer API ayarlarında bağlantı etkin ve API anahtarı tanımlı olmalıdır.",
     savings_rates_as_of: "Kur zamanı: {{date}}",
     savings_rates_stale:
-      "Güncel kur alınamadı veya kaynak henüz yeni fiyat yayımlamadı. Görünen değerler son alınan kurlarla hesaplandı.",
+      "Kurlar yenilenemedi. Hesaplamalarda son alınan kurlar kullanılıyor.",
     savings_rates_unavailable:
       "Kurlar şu anda alınamıyor. Birikimlerinizi kaydedebilirsiniz; karşılıkları kurlar alındığında otomatik hesaplanır.",
     savings_missing_values:
@@ -135,7 +135,7 @@ export const savingsTranslations = {
       "Conversions require an enabled connection and API key in Administration → Fixer API.",
     savings_rates_as_of: "Rates as of: {{date}}",
     savings_rates_stale:
-      "Current rates are unavailable or the source has not published new prices. Values use the last available rates.",
+      "Rates could not be refreshed. Values use the last available rates.",
     savings_rates_unavailable:
       "Rates are currently unavailable. You can save your holdings; equivalents will be calculated automatically when rates are available.",
     savings_missing_values:
@@ -213,7 +213,7 @@ export const savingsTranslations = {
       "Umrechnungen erfordern eine aktive Verbindung und einen API-Schlüssel unter Verwaltung → Fixer API.",
     savings_rates_as_of: "Kursstand: {{date}}",
     savings_rates_stale:
-      "Aktuelle Kurse sind nicht verfügbar oder die Quelle hat keine neuen Preise veröffentlicht. Die letzten verfügbaren Kurse werden verwendet.",
+      "Die Kurse konnten nicht aktualisiert werden. Die letzten verfügbaren Kurse werden verwendet.",
     savings_rates_unavailable:
       "Kurse sind derzeit nicht verfügbar. Ersparnisse können gespeichert werden; Gegenwerte werden berechnet, sobald Kurse verfügbar sind.",
     savings_missing_values:

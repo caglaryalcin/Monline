@@ -216,7 +216,15 @@ export function LoansSection({
                 aria-label={`${t("loans_payment_day_edit")} · ${loan.name}`}
                 onClick={() => setPaymentDayFor(loan)}>
                 <Pencil className="h-3 w-3" aria-hidden="true" />
-                {loan.payment_day ? t("loans_payment_day_value", { day: loan.payment_day }) : t("loans_payment_day_set")}
+                <span>
+                  {loan.payment_day ? (
+                    <Trans
+                      i18nKey="loans_payment_day_value"
+                      values={{ day: loan.payment_day }}
+                      components={{ strong: <strong className="font-bold" /> }}
+                    />
+                  ) : t("loans_payment_day_set")}
+                </span>
               </Button>}
             </div>
           </div>

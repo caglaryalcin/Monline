@@ -9,6 +9,7 @@ import { YearHistoryCard } from "@/components/dashboard/YearHistoryCard";
 import { FinanceAnimationIcon } from "@/components/FinanceAnimationIcon";
 import { PageLoading } from "@/components/PageLoading";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import type { BudgetPeriod } from "@/lib/budgetPeriod";
 import client from "@/lib/client";
@@ -81,6 +82,7 @@ export function DashboardYearOverview({
   }, [userId, section]);
   const [chosenCurrency, setChosenCurrency] = useState("");
   const [historyYear, setHistoryYear] = useState(year);
+  const [comparePreviousYear, setComparePreviousYear] = useState(false);
   const options = { enabled: !!userId };
   const finance = useQuery({
     queryKey: ["finance", userId],
@@ -116,17 +118,16 @@ export function DashboardYearOverview({
       }),
     ...options,
   });
-  const payments = useMemo(
-    () =>
-      dashboardYearPayments({
-        finance: finance.data ?? EMPTY_FINANCE,
-        spending: spending.data ?? EMPTY_SPENDING,
-        subscriptions: subscriptions.data ?? [],
-        currencies: currencies.data ?? [],
-        records: records.data ?? [],
-        statements: statements.data ?? [],
-        today,
-      }),
+  const paymentInput = useMemo(
+    () => ({
+      finance: finance.data ?? EMPTY_FINANCE,
+      spending: spending.data ?? EMPTY_SPENDING,
+      subscriptions: subscriptions.data ?? [],
+      currencies: currencies.data ?? [],
+      records: records.data ?? [],
+      statements: statements.data ?? [],
+      today,
+    }),
     [
       finance.data,
       spending.data,
@@ -137,6 +138,7 @@ export function DashboardYearOverview({
       today,
     ],
   );
+  const payments = useMemo(() => dashboardYearPayments(paymentInput), [paymentInput]);
   const billPayments = useMemo(
     () =>
       dashboardYearPayments({
@@ -154,26 +156,13 @@ export function DashboardYearOverview({
     () =>
       historyYear === year
         ? payments
-        : dashboardYearPayments({
-            finance: finance.data ?? EMPTY_FINANCE,
-            spending: spending.data ?? EMPTY_SPENDING,
-            subscriptions: subscriptions.data ?? [],
-            currencies: currencies.data ?? [],
-            records: records.data ?? [],
-            today,
-            year: historyYear,
-          }),
-    [
-      payments,
-      finance.data,
-      spending.data,
-      subscriptions.data,
-      currencies.data,
-      records.data,
-      today,
-      year,
-      historyYear,
-    ],
+        : dashboardYearPayments({ ...paymentInput, year: historyYear }),
+    [payments, paymentInput, year, historyYear],
+  );
+  const previousYear = historyYear - 1;
+  const previousPayments = useMemo(
+    () => dashboardYearPayments({ ...paymentInput, year: previousYear }),
+    [paymentInput, previousYear],
   );
   const historyYears = [
     ...new Set([
@@ -253,20 +242,29 @@ export function DashboardYearOverview({
       : finance.isPending ||
         (section === "bills" && spending.isPending) ||
         (section === "cards" && statements.isPending);
-  const historyCurrencies = [
-    ...new Set(
-      [...historyPayments[section].items, ...historyPayments[section].upcoming].map(
-        (item) => item.currency,
-      ),
-    ),
-  ].sort();
+  const selectedYearItems = [...historyPayments[section].items, ...historyPayments[section].upcoming];
+  const selectedYearCurrencies = [...new Set(selectedYearItems.map((item) => item.currency))].sort();
+  const previousYearItems = previousPayments[section].items;
+  const comparisonEnabled = comparePreviousYear && previousYearItems.length > 0;
+  const historyCurrencies = comparisonEnabled
+    ? [...new Set([...selectedYearCurrencies, ...previousYearItems.map((item) => item.currency)])].sort()
+    : selectedYearCurrencies;
+  const defaultCurrencies = selectedYearCurrencies.length ? selectedYearCurrencies : historyCurrencies;
   const preferredCurrency = currencies.data?.find((item) => item.is_main)?.code || "EUR";
   const currency = historyCurrencies.includes(chosenCurrency)
     ? chosenCurrency
-    : historyCurrencies.includes(preferredCurrency)
+    : defaultCurrencies.includes(preferredCurrency)
       ? preferredCurrency
-      : historyCurrencies[0] || preferredCurrency;
-  const history = dashboardPaymentHistory(historyPayments[section], historyYear, currency, today);
+      : defaultCurrencies[0] || preferredCurrency;
+  const previousHistory = comparisonEnabled && previousYearItems.some((item) => item.currency === currency)
+    ? dashboardPaymentHistory(previousPayments[section], previousYear, currency, today)
+    : null;
+  const history = dashboardPaymentHistory(historyPayments[section], historyYear, currency, today)
+    .map((point, index) => ({
+      ...point,
+      previousYear: previousHistory?.[index]?.value ?? null,
+      previousYearPayments: previousHistory?.[index]?.payments,
+    }));
   const minimumWageText = wages.isFetching
     ? "…"
     : minimumWageChange == null
@@ -393,20 +391,32 @@ export function DashboardYearOverview({
             data={history}
             color={PAYMENT_GRAPH_COLORS[section]}
             forecastColor="hsl(var(--muted-foreground))"
+            showAreaFill={!comparisonEnabled}
+            comparisonYear={previousHistory ? previousYear : undefined}
             currencySymbol={getCurrencySymbol(currency, locale)}
             yearControl={
-              <ThemedSelect
-                aria-label={t("history_select_year")}
-                value={historyYear}
-                onChange={(event) => setHistoryYear(Number(event.target.value))}
-                className="h-10 w-[7.5rem] min-w-[7.5rem] shrink-0 gap-3 rounded-xl px-3 text-base font-semibold [&>span]:line-clamp-none [&>span]:overflow-visible [&>span]:whitespace-nowrap"
-              >
-                {historyYears.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </ThemedSelect>
+              <>
+                <ThemedSelect
+                  aria-label={t("history_select_year")}
+                  value={historyYear}
+                  onChange={(event) => setHistoryYear(Number(event.target.value))}
+                  className="h-10 w-[7.5rem] min-w-[7.5rem] shrink-0 gap-3 rounded-xl px-3 text-base font-semibold [&>span]:line-clamp-none [&>span]:overflow-visible [&>span]:whitespace-nowrap"
+                >
+                  {historyYears.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </ThemedSelect>
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium has-[:disabled]:cursor-default has-[:disabled]:text-muted-foreground">
+                  <Switch
+                    checked={comparisonEnabled}
+                    disabled={!previousYearItems.length}
+                    onCheckedChange={setComparePreviousYear}
+                  />
+                  {t("utility_bill_compare_previous_year", { year: previousYear })}
+                </label>
+              </>
             }
             formatValue={(amount) => money(amount, currency)}
             isLoading={sourceLoading}
@@ -419,7 +429,7 @@ export function DashboardYearOverview({
                 role="group"
                 aria-label={t("dashboard_year_payment_history")}
               >
-                {(["online", "cards", "bills", "loans"] as const).map((key) => (
+                {(["online", "bills", "cards", "loans"] as const).map((key) => (
                   <button
                     key={key}
                     type="button"
@@ -452,6 +462,11 @@ export function DashboardYearOverview({
               )}
             </div>
           </YearHistoryCard>
+          {comparisonEnabled && !previousHistory && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("dashboard_year_comparison_currency_empty", { year: previousYear, currency })}
+            </p>
+          )}
           <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <Lightbulb className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
             {t("dashboard_year_overlap_note")}

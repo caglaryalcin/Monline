@@ -15,13 +15,16 @@ function cached() {
     return parsed ? { ...parsed, fetched_at: saved.fetched_at } : null;
   } catch { return null; }
 }
-function refresh() {
+function refresh(previous) {
   if (!pending) pending = (async () => {
     try {
       const response = await httpClient.send({
-        url: "https://finans.truncgil.com/today.json", method: "GET", timeout: 10, maxBytes: 1024 * 1024,
+        url: "https://finans.truncgil.com/today.json", method: "GET",
+        headers: { "Cache-Control": "no-cache" }, timeout: 10, maxBytes: 1024 * 1024,
       });
-      if (response.statusCode !== 200 || !parseMarketRates(response.json)) throw new Error("market_rates_unavailable");
+      const market = response.statusCode === 200 ? parseMarketRates(response.json) : null;
+      if (!market || (previous && market.as_of < previous.as_of))
+        throw new Error("market_rates_unavailable");
       const value = { payload: response.json, fetched_at: new Date().toISOString() };
       repository.connection.prepare("INSERT INTO monline_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(CACHE_KEY, JSON.stringify(value));
       failed = false; retryAfter = 0;
@@ -34,14 +37,14 @@ function refresh() {
 async function latest() {
   const previous = cached();
   if (Date.now() >= retryAfter && (!previous || Date.now() - Date.parse(previous.fetched_at) >= CACHE_TTL)) {
-    const request = refresh();
+    const request = refresh(previous);
     if (!previous) await request;
   }
   const value = cached();
   if (!value) return null;
-  return { ...value, status: null, refreshing: !!pending,
-    stale: failed || Date.now() - Date.parse(value.as_of) > SOURCE_MAX_AGE ||
-      Date.now() - Date.parse(value.fetched_at) > 2 * CACHE_TTL,
+  const refreshFailed = failed && Date.now() - Date.parse(value.fetched_at) >= 3 * CACHE_TTL;
+  return { ...value, status: null, refreshing: !!pending, refresh_failed: refreshFailed,
+    stale: refreshFailed || Date.now() - Date.parse(value.as_of) > SOURCE_MAX_AGE,
   };
 }
 module.exports = { latest };

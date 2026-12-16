@@ -430,7 +430,11 @@ export function dashboardPaymentHistory(
     const upcomingTotal = sum(group.upcoming, month);
     const payments = group.items
       .filter((item) => item.date.startsWith(month) && item.currency === currency)
-      .flatMap((item) => (item.name ? [{ name: item.name, amount: item.amount }] : []));
+      .map((item) => ({
+        name: item.name,
+        labelKey: item.labelKey ?? (item.name ? undefined : "paid"),
+        amount: item.amount,
+      }));
     const upcomingItems = group.upcoming.filter(
       (item) => item.date.startsWith(month) && item.currency === currency,
     );

@@ -76,7 +76,7 @@ export function FinanceWorkspace({ children }: { children: ReactNode }) {
           {children}
         </div>
       </div>
-      {active === "savings" && <SavingsMarketTicker />}
+      {(active === "savings" || active === "overview") && <SavingsMarketTicker />}
     </section>
     </FinanceCurrencyContext.Provider>
   );

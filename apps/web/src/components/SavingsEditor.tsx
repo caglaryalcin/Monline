@@ -279,7 +279,7 @@ export function SavingsEditor({
               ? t("savings_rate_missing")
               : formatCurrency(preview, currency, { locale })}
           </p>
-          {rates?.stale && preview !== null && (
+          {rates?.refresh_failed && preview !== null && (
             <p className="mt-2 text-xs text-muted-foreground">{t("savings_rates_stale")}</p>
           )}
         </div>

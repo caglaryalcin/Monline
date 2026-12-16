@@ -129,7 +129,8 @@ export function FinanceOverview() {
         </div>
         {!assetLoading && !debtLoading && (summary.assets === null || summary.debts === null) &&
           <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{t("finance_workspace_incomplete")}</p>}
-        {(needsRates || currency.currency !== "TRY") && rates.data?.stale &&
+        {(needsRates || currency.currency !== "TRY") && rates.data?.as_of &&
+          (rates.isError || rates.data.refresh_failed) &&
           <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{t("savings_rates_stale")}</p>}
       </section>
       <div className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
