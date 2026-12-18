@@ -5,7 +5,6 @@ import {
   AreaChart,
   CartesianGrid,
   ComposedChart,
-  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,6 +18,8 @@ import { historyMonth } from "@/lib/costHistory";
 import { resolveLocale } from "@/lib/locale";
 import { numberFormatter } from "@/lib/numberFormat";
 import { cn } from "@/lib/utils";
+
+const areaOpacity = 0.12;
 
 export function StatisticsAmountTrends({
   title,
@@ -166,7 +167,7 @@ export function StatisticsAmountTrends({
                           stroke={color}
                           strokeWidth={2}
                           fill={color}
-                          fillOpacity={0.12}
+                          fillOpacity={areaOpacity}
                           dot={{ r: 3, fill: color, strokeWidth: 0 }}
                           activeDot={{ r: 4, fill: color, strokeWidth: 0 }}
                           isAnimationActive={false}
@@ -174,13 +175,16 @@ export function StatisticsAmountTrends({
                       ) : chartYears.map((year) => {
                         const { color, dash } = chartYearLine(year, baseYear);
                         return (
-                          <Line
+                          <Area
                             key={year}
+                            type="linear"
                             dataKey={`amounts.${year}`}
                             name={String(year)}
                             stroke={color}
                             strokeDasharray={dash}
                             strokeWidth={2}
+                            fill={color}
+                            fillOpacity={areaOpacity}
                             dot={{ r: 3, fill: color, strokeWidth: 0 }}
                             activeDot={{ r: 4, fill: color, strokeWidth: 0 }}
                             isAnimationActive={false}

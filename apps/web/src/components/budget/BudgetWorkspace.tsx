@@ -43,7 +43,7 @@ export function BudgetWorkspace({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth();
   const userId = user?.id ?? "";
   const { t } = useTranslation();
-  const loanCurrency = useFinanceCurrencyValue();
+  const rentCurrency = useFinanceCurrencyValue();
   const today = useLocalToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tab, setTab] = useState("expenses");
@@ -93,7 +93,7 @@ export function BudgetWorkspace({ compact = false }: { compact?: boolean }) {
   const [rentPeriodRow, setRentPeriodRow] = useState<FinanceRow | null>(null);
   return (
     <section className="space-y-5" aria-label={t("budget_workspace")}>
-      {loanPeriodRow && <LoanPeriodDialog initial={loanPeriodRow} pending={mutation.isPending}
+      {loanPeriodRow && <LoanPeriodDialog year={year} initial={loanPeriodRow} pending={mutation.isPending}
         onClose={() => setLoanPeriodRow(null)} onSave={async (period) => {
           await mutation.mutateAsync(() => financeService.save("finance_rows",
             { ...financeRowTagValues("loan"), ...period }, loanPeriodRow.id, year));
@@ -492,8 +492,8 @@ export function BudgetWorkspace({ compact = false }: { compact?: boolean }) {
                                 name: newName.trim(),
                                 kind: "expense",
                                 ...financeRowTagValues(newTag),
-                                ...(newTag === "loan" ? readLoanPeriod(periodForm, loanCurrency) : {}),
-                                ...(newTag === "rent" ? readRentPeriod(periodForm, loanCurrency) : {}),
+                                ...(newTag === "loan" ? readLoanPeriod(periodForm) : {}),
+                                ...(newTag === "rent" ? readRentPeriod(periodForm, rentCurrency) : {}),
                                 notes: "",
                               },
                               undefined,
@@ -530,7 +530,7 @@ export function BudgetWorkspace({ compact = false }: { compact?: boolean }) {
                         ))}
                       </select>
                     </div>
-                    {newTag === "loan" && <LoanPeriodFields />}
+                    {newTag === "loan" && <LoanPeriodFields year={year} />}
                     {newTag === "rent" && <RentPeriodFields />}
                     <Button type="submit" disabled={mutation.isPending}>
                       {t("finance_new_row")}

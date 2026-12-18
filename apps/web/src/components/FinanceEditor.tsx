@@ -282,7 +282,7 @@ export function FinanceEditor({
           ...(rowKind !== "salary" && row?.salary_basis_months ? { salary_basis_months: null } : {}),
           notes: value("notes"),
           ...(isLoan || editor.row?.is_loan ? { is_loan: isLoan } : {}),
-          ...(isLoan ? readLoanPeriod(form, currency) : {}),
+          ...(isLoan ? readLoanPeriod(form) : {}),
           ...(isRent ? readRentPeriod(form, currency) : {}),
           ...(isRent || editor.row?.is_rent ? { is_rent: isRent } : {}),
           ...(billType || editor.row?.bill_type
@@ -563,7 +563,7 @@ export function FinanceEditor({
               {rowKind === "expense" && billType && editor.row?.id && (
                 <FinanceRowProvider row={editor.row} year={year} monthName={monthName} />
               )}
-              {isLoan && <LoanPeriodFields initial={editor.row} />}
+              {isLoan && <LoanPeriodFields initial={editor.row} year={year} />}
               {isRent && <RentPeriodFields initial={editor.row} />}
             </>
           )}

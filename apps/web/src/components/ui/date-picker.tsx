@@ -128,6 +128,7 @@ interface DatePickerProps {
   required?: boolean;
   min?: string;
   max?: string;
+  defaultMonth?: Date;
   className?: string;
   title?: string;
   calendarLabel?: string;
@@ -137,7 +138,7 @@ interface DatePickerProps {
 }
 
 export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function DatePicker(
-  { value, onChange, onBlur, label, name, id, disabled, required, min, max, className, calendarLabel, nativeValidation = false, ...props },
+  { value, onChange, onBlur, label, name, id, disabled, required, min, max, defaultMonth, className, calendarLabel, nativeValidation = false, ...props },
   ref,
 ) {
   const { t, i18n } = useTranslation();
@@ -231,7 +232,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
           mode="single"
           selected={selected}
           onSelect={select}
-          defaultMonth={selected}
+          defaultMonth={selected ?? defaultMonth}
           locale={locale}
           autoFocus
           showOutsideDays

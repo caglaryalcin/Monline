@@ -1382,7 +1382,7 @@ export function FinancePage() {
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {loanTagRows && <LoanPeriodDialog initial={loanTagRows.length === 1 ? loanTagRows[0] : undefined}
+      {loanTagRows && <LoanPeriodDialog year={year} initial={loanTagRows.length === 1 ? loanTagRows[0] : undefined}
         pending={mutate.isPending || history.busy} onClose={() => setLoanTagRows(null)} onSave={async (period) => {
           const saved = await run(() => financeService.tagRows(year,
             loanTagRows.map((row) => ({ id: row.id, tag: financeRowTag(row) })), "loan", period), false);

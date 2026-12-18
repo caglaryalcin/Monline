@@ -14,6 +14,7 @@ const finance = require("./lib/pure/finance.js");
 const financeYears = require("./lib/pure/finance-years.js");
 const { compareCardPayment } = require("./lib/pure/finance-card-payments.js");
 const references = require("./lib/finance-references.js");
+const { updateLoanPaymentDay } = require("./lib/loan-payment-day.js");
 const fields = {
   finance_rows: [
     "name",
@@ -362,23 +363,38 @@ function save(name, owner, body, id) {
   if (name === "finance_rows" && body.is_rent === true && !record.getBool("is_rent") &&
       (!body.rent_start_date || !body.rent_end_date || !finance.amount(body.rent_amount, false)))
     throw new BadRequestError("finance_rent_period_invalid");
-  if (name === "finance_rows" && body.is_loan === true && !record.getBool("is_loan") &&
-      (!body.loan_start_date || !body.loan_end_date || !finance.amount(body.loan_installment_amount, false)))
+  const wasLoan = name === "finance_rows" && record.getBool("is_loan");
+  if (name === "finance_rows" && body.is_loan === true && !wasLoan &&
+      (!body.loan_start_date || !body.loan_end_date))
     throw new BadRequestError("finance_loan_period_invalid");
+  const hasFixedInstallment = Object.hasOwn(body, "loan_installment_amount");
+  const hasPaymentDay = Object.hasOwn(body, "loan_payment_day");
+  const derivePaymentDay = name === "finance_rows" && !hasFixedInstallment && !hasPaymentDay &&
+    typeof body.loan_start_date === "string" && body.loan_start_date !== "" &&
+    (!wasLoan || body.loan_start_date !== record.getString("loan_start_date"));
+  const previousPaymentDay = wasLoan ? record.getFloat("loan_payment_day") : 0;
   for (const key of fields[name])
     if (Object.hasOwn(body, key)) record.set(key, body[key]);
   if (name === "finance_rows" && (body.is_loan === false ||
       (id && body.name != null && body.name !== previousName)))
     record.set("loan_id", "");
+  if (derivePaymentDay && record.getBool("is_loan"))
+    record.set("loan_payment_day", Number(body.loan_start_date.slice(8, 10)));
   repository.save(record);
-  if (name === "finance_rows" && record.getBool("is_loan") &&
-      (Object.hasOwn(body, "loan_installment_amount") || Object.hasOwn(body, "loan_payment_day")))
-    fillMonthlySchedule(owner, record, "loan", Object.hasOwn(body, "loan_payment_day"));
+  if (name === "finance_rows" && record.getBool("is_loan")) {
+    const day = record.getFloat("loan_payment_day") || Number(record.getString("loan_start_date").slice(8, 10));
+    if (day && (hasPaymentDay || (derivePaymentDay && day !== previousPaymentDay))) {
+      const root = financeYears.rootId(record.publicExport());
+      updateLoanPaymentDay(repository, owner, own("finance_rows", owner).filter((row) =>
+        row.getBool("is_loan") && !row.getBool("is_deleted") && financeYears.rootId(row.publicExport()) === root), day);
+    }
+    if (hasFixedInstallment) fillMonthlySchedule(owner, record, "loan");
+  }
   if (name === "finance_rows" && record.getBool("is_rent") && Object.hasOwn(body, "rent_amount"))
     fillMonthlySchedule(owner, record, "rent");
   return record;
 }
-function fillMonthlySchedule(owner, row, type, applyPaymentDay = false) {
+function fillMonthlySchedule(owner, row, type) {
   const start = row.getString(type + "_start_date"), end = row.getString(type + "_end_date");
   const amount = row.getFloat(type === "loan" ? "loan_installment_amount" : "rent_amount");
   const error = type === "loan" ? "finance_loan_period_invalid" : "finance_rent_period_invalid";
@@ -395,9 +411,6 @@ function fillMonthlySchedule(owner, row, type, applyPaymentDay = false) {
   const family = new Set(familyRows.map((item) => item.id));
   const entries = own("finance_entries", owner).filter((entry) => family.has(entry.getString("row_id")));
   const existing = new Set(entries.map((entry) => entry.getString("date").slice(0, 7)));
-  if (applyPaymentDay)
-    require("./lib/loan-payment-day.js").updateLoanPaymentDay(repository, owner,
-      familyRows.filter((item) => item.getBool("is_loan") && !item.getBool("is_deleted")), day);
   for (let index = 0; index <= months; index++) {
     const first = new Date(Date.UTC(startYear, startMonth - 1 + index, 1));
     const year = first.getUTCFullYear(), month = first.getUTCMonth() + 1;
@@ -857,8 +870,8 @@ routerAdd("POST", "/api/finance/rows/tag", (e) => {
           rent_amount: body.rent_amount ?? row.rent_amount ?? 0 } : {}),
         ...(body.tag === "loan" ? { loan_start_date: body.loan_start_date || row.loan_start_date || "",
           loan_end_date: body.loan_end_date || row.loan_end_date || "",
-          loan_payment_day: body.loan_payment_day ?? row.loan_payment_day ?? 0,
-          loan_installment_amount: body.loan_installment_amount ?? row.loan_installment_amount ?? 0 } : {}),
+          ...(body.loan_payment_day != null ? { loan_payment_day: body.loan_payment_day } : {}),
+          ...(body.loan_installment_amount != null ? { loan_installment_amount: body.loan_installment_amount } : {}) } : {}),
         ...(row.kind !== "expense" ? { kind: ["salary", "salary_gross"].includes(body.tag) ? "salary" : "income" } : {}),
         year,
       }, row.id);

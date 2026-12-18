@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type { CardPaymentCheck, FinanceBenchmark, FinanceCardTransaction, FinanceData, FinanceEntry, FinanceRow, FinanceRowTagValue, FinanceStatementLink, SalaryTag } from "@/lib/finance";
 import type { PastedCell, PastedRow } from "@/lib/financeClipboard";
+import type { LoanPeriod, RentPeriod } from "@/lib/loanPeriod";
 
 export type FinanceCellSnapshot = {
   row_id: string;
@@ -39,8 +40,7 @@ export const financeService = {
   removeRows: (year: number, row_ids: string[]) =>
     api.post<{ deleted_rows: number; history: FinanceHistory }>("/api/finance/rows/delete", { year, row_ids }),
   tagRows: (year: number, rows: { id: string; tag: FinanceRowTagValue }[], tag: FinanceRowTagValue,
-    period?: { loan_start_date?: string; loan_end_date?: string; loan_installment_amount?: number; loan_payment_day?: number;
-      rent_start_date?: string; rent_end_date?: string; rent_amount?: number }) =>
+    period?: LoanPeriod | RentPeriod) =>
     api.post<{ tagged_rows: number; history: FinanceHistory }>("/api/finance/rows/tag", { year, rows, tag, ...period }),
   cellAction: (action: "clear" | "move", cells: FinanceCellSnapshot[], targets?: FinanceCellSnapshot[]) =>
     api.post<{ updated: number; history: FinanceHistory }>("/api/finance/cells/action", { action, cells, ...(targets ? { targets } : {}) }),
