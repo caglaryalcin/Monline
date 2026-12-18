@@ -538,31 +538,6 @@ export function FinancePage() {
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <div className="finance-workbook__year">
-          <button
-            disabled={year <= 1970 || grid.busy}
-            aria-label={t("previous_year", { defaultValue: "Previous year" })}
-            onClick={() => setYear(year - 1)}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </button>
-          <Input
-            aria-label={t("year")}
-            type="number"
-            min={1970}
-            max={2200}
-            value={year}
-            disabled={grid.busy}
-            onChange={(event) => setYear(Number(event.target.value))}
-          />
-          <button
-            disabled={year >= 2200 || grid.busy}
-            aria-label={t("next_year", { defaultValue: "Next year" })}
-            onClick={() => setYear(year + 1)}
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
         {sheet === "ledger" && grid.enabled && grid.selection && (
           <div className="finance-workbook__touch-actions">
             <Button
@@ -962,10 +937,37 @@ export function FinancePage() {
           />
         </TabsContent>
         <div className="finance-workbook__footer">
-          <TabsList className="finance-workbook__tabs">
-            <TabsTrigger value="ledger">{label("ledger")}</TabsTrigger>
-            <TabsTrigger value="analysis">{label("analysis")}</TabsTrigger>
-          </TabsList>
+          <div className="finance-workbook__navigation">
+            <TabsList className="finance-workbook__tabs">
+              <TabsTrigger value="ledger">{label("ledger")}</TabsTrigger>
+              <TabsTrigger value="analysis">{label("analysis")}</TabsTrigger>
+            </TabsList>
+            <div className="finance-workbook__year">
+              <button
+                disabled={year <= 1970 || grid.busy}
+                aria-label={t("previous_year", { defaultValue: "Previous year" })}
+                onClick={() => setYear(year - 1)}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <Input
+                aria-label={t("year")}
+                type="number"
+                min={1970}
+                max={2200}
+                value={year}
+                disabled={grid.busy}
+                onChange={(event) => setYear(Number(event.target.value))}
+              />
+              <button
+                disabled={year >= 2200 || grid.busy}
+                aria-label={t("next_year", { defaultValue: "Next year" })}
+                onClick={() => setYear(year + 1)}
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
           {workbookTools}
           {sheet === "ledger" &&
             grid.enabled &&

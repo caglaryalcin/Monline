@@ -38,6 +38,7 @@
   border-radius: 6px;
 }
 .finance-workbook__year {
+  flex-shrink: 0;
   width: 128px;
   height: 34px;
   gap: 0;
@@ -757,13 +758,19 @@
   border-color: hsl(var(--border) / 0.45);
   background: hsl(var(--card) / 0.22);
 }
+.finance-workbook__navigation {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
 .finance-workbook__footer > .finance-workbook__toolbar {
-  margin-inline-end: 12px;
+  min-width: 0;
 }
 .finance-workbook__selection-total {
   display: flex;
   gap: 12px;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 8px 12px;
   border: 1px solid hsl(var(--border));
   border-radius: 9px;
@@ -1096,21 +1103,23 @@
     padding-bottom: max(8px, env(safe-area-inset-bottom));
     border-radius: 16px;
   }
-  .finance-workbook .finance-workbook__tabs {
+  .finance-workbook__navigation {
     width: 100%;
+  }
+  .finance-workbook .finance-workbook__tabs {
+    flex: 1;
     min-width: 0;
   }
   .finance-workbook .finance-workbook__tabs > button {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 40px;
-    padding: 6px 8px;
+    padding: 6px;
+    overflow-wrap: anywhere;
     white-space: normal;
   }
   .finance-workbook__footer > .finance-workbook__toolbar {
     width: 100%;
-    min-width: 0;
-    margin-inline-end: 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
@@ -1146,7 +1155,7 @@
     width: 100%;
     min-width: 0;
     justify-content: space-between;
-    margin-left: 0;
+    margin-inline-start: 0;
     flex-wrap: wrap;
   }
   .finance-workbook__context-menu [role^="menuitem"] {
