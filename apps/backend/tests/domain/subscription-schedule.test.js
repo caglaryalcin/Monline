@@ -116,6 +116,87 @@ it("retains an unconfirmed due date before advancing, independently of payment t
   expect(payments()).toEqual([]);
 });
 
+it.each([
+  { label: "day-before and payment-day", slots: [{ days: 1, hour: 8 }, { days: 0, hour: 8 }] },
+  {
+    label: "five",
+    slots: [
+      { days: 7, hour: 9 },
+      { days: 3, hour: 18 },
+      { days: 1, hour: 8 },
+      { days: 0, hour: 8 },
+      { days: 0, hour: 18 },
+    ],
+  },
+  {
+    label: "twelve",
+    slots: [
+      ...Array.from({ length: 10 }, (_, index) => ({ days: 10 - index, hour: 8 })),
+      { days: 0, hour: 8 },
+      { days: 0, hour: 18 },
+    ],
+  },
+])("sends the $label reminders once each when the schedule advances at midnight", async ({ slots }) => {
+  sub.set("notify", true);
+  sub.set("auto_mark_paid", true);
+  sub.set("notification_reminders", slots);
+  app.save(sub);
+
+  const { save } = require("../../src/server-config.cjs");
+  const settings = app.settings();
+  save(app, "settings", { ...settings, smtp: { ...settings.smtp, enabled: true } });
+  save(app, "server_notification_channels", {
+    localized_templates: {
+      en: { email: { payment: { title: "{{days}} | {{date_iso}} | {{count}}" } } },
+    },
+  });
+  require("../../src/personal-notifications.cjs").update(app, user.id, { email_enabled: true });
+  const send = vi.fn().mockResolvedValue(undefined);
+  const mailClient = vi.spyOn(app, "newMailClient").mockReturnValue({ send });
+
+  const runtime = require("../../src/runtime.cjs");
+  const originalRuntime = { cronAdd: runtime.cronAdd, repository: runtime.repository };
+  const jobs = new Map();
+  const cronModule = require.resolve("../../src/domain/cron_subscriptions.js");
+  Object.assign(runtime, {
+    cronAdd: (name, _expression, callback) => jobs.set(name, callback),
+    repository: app,
+  });
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  try {
+    require(cronModule);
+    const sendNotifications = jobs.get("sendNotifications");
+    const firstPaymentDayReminder = slots.findIndex(({ days }) => days === 0);
+    for (const [index, { days, hour }] of slots.entries()) {
+      if (index === firstPaymentDayReminder) {
+        vi.setSystemTime(new Date(2026, 9, 23));
+        await jobs.get("updateNextPayment")();
+        expect(app.findRecordById("subscriptions", sub.id).getString("next_payment")).toBe("2026-11-23");
+      }
+
+      vi.setSystemTime(new Date(2026, 9, 23 - days, hour));
+      await sendNotifications();
+      await sendNotifications();
+      expect(send).toHaveBeenCalledTimes(index + 1);
+      expect(send).toHaveBeenLastCalledWith(expect.objectContaining({
+        to: [{ address: user.getString("email") }],
+        subject: `${days} | 2026-10-23 | 1`,
+        text: expect.stringContaining(sub.getString("name")),
+      }));
+    }
+
+    vi.setSystemTime(new Date(2026, 9, 23, 23));
+    await sendNotifications();
+    expect(send).toHaveBeenCalledTimes(slots.length);
+  } finally {
+    vi.useRealTimers();
+    mailClient.mockRestore();
+    Object.assign(runtime, originalRuntime);
+    delete require.cache[cronModule];
+  }
+});
+
 it.each([true, false])(
   "only marks opted-in payments paid when tracking is enabled (%s)",
   (tracking) => {

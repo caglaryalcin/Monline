@@ -98,6 +98,36 @@ it("deduplicates paid history and keeps inactive subscriptions in the paid list"
   expect(result.details["2026/12"].pending).toEqual([]);
 });
 
+it("forecasts only the last charge of a non-renewing subscription in the current month", () => {
+  const december = new Date(2026, 11, 8, 12);
+  const weekly: Subscription = {
+    ...subscription,
+    auto_renew: false,
+    next_payment: "2026-12-07",
+    cycle: "weekly",
+    expand: { ...subscription.expand, cycle: { id: "weekly", name: "Weekly" } },
+  };
+
+  const unpaid = costHistoryPayments([weekly], currencies, [], 2026, december);
+  expect(unpaid.details["2026/12"].pending).toEqual([
+    expect.objectContaining({ date: "2026-12-07", amount: 20 }),
+  ]);
+  expect(unpaid.forecasts).toEqual([{ name: "2026/12", cost: 20 }]);
+
+  const paid = costHistoryPayments(
+    [weekly],
+    currencies,
+    [payment({ due_date: "2026-12-07", paid_at: "2026-12-07T12:00:00", amount: 20 })],
+    2026,
+    december,
+  );
+  expect(paid.details["2026/12"].pending).toEqual([]);
+  expect(paid.details["2026/12"].paid).toEqual([
+    expect.objectContaining({ date: "2026-12-07", amount: 20 }),
+  ]);
+  expect(paid.forecasts).toEqual([]);
+});
+
 it("keeps historical years free of forecasts and limits details to the selected year", () => {
   expect(costHistoryPayments([subscription], currencies, [], 2025, now).forecasts).toEqual([]);
   const december = costHistoryPayments([subscription], currencies, [], 2026, new Date(2026, 11, 3));

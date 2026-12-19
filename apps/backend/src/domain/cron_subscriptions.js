@@ -20,11 +20,17 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
   const { normalizeReminderSlots } = require(
     domainPath + "/lib/pure/reminder-slots.js",
   );
+  const { isBillingPaused, nextUnpausedBillingDate } = require(
+    "./lib/pure/subscription-pauses.mjs",
+  );
   const notifHelpers = require(domainPath + "/lib/notifications.js");
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const currentHour = now.getHours();
   const todayStr = dateHelpers.formatLocalDate(today);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = dateHelpers.formatLocalDate(tomorrow);
 
   if (currentHour === 0) {
     try {
@@ -94,6 +100,22 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
         reminders,
         currentHour,
       );
+    const paymentsDueToday = new Map();
+    if (dueReminders.some((reminder) => reminder.days === 0)) {
+      // Schedule advancement can save today's charge and move next_payment before this job runs.
+      const payments = repository.findRecordsByFilter(
+        "payment_records",
+        "user = {:userId} && subscription_id != '' && due_date >= {:today} && due_date < {:tomorrow}",
+        "due_date",
+        0,
+        0,
+        { userId, today: todayStr, tomorrow: tomorrowStr },
+      );
+      for (const payment of payments) {
+        const subscriptionId = payment.getString("subscription_id");
+        if (!paymentsDueToday.has(subscriptionId)) paymentsDueToday.set(subscriptionId, payment);
+      }
+    }
     for (const reminder of dueReminders) {
       const days = Number(reminder.days);
       if (!isFinite(days)) continue;
@@ -104,9 +126,13 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
       const grouped = {};
       for (const sub of reminder.subscriptions) {
         if (!recordTypes.isExpense(sub.get("record_type"))) continue;
-        const cycleName = repository.findRecordById("cycles", sub.getString("cycle")).getString("name");
-        const nextPayment = require("./lib/pure/subscription-pauses.mjs").nextUnpausedBillingDate(sub, cycleName);
-        if (nextPayment !== targetDateStr) continue;
+        const payment = days === 0 ? paymentsDueToday.get(sub.id) : undefined;
+        if (payment) {
+          if (isBillingPaused(sub, targetDateStr)) continue;
+        } else {
+          const cycleName = repository.findRecordById("cycles", sub.getString("cycle")).getString("name");
+          if (nextUnpausedBillingDate(sub, cycleName) !== targetDateStr) continue;
+        }
 
         try {
           const existing = repository.findRecordsByFilter(
@@ -131,7 +157,7 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
         try {
           const cur = repository.findRecordById(
             "currencies",
-            sub.getString("currency"),
+            payment?.getString("currency") || sub.getString("currency"),
           );
           currencySymbol = cur.getString("symbol");
           currencyCode = cur.getString("code");
@@ -139,10 +165,11 @@ cronAdd("sendNotifications", "0 * * * *", async () => {
         grouped[payerId].push({
           id: sub.id,
           name: sub.getString("name"),
-          price: require("./lib/pure/subscription-trial.mjs").subscriptionAmount(sub, nextPayment),
+          price: payment?.get("amount") ??
+            require("./lib/pure/subscription-trial.mjs").subscriptionAmount(sub, targetDateStr),
           currency: currencySymbol,
           currency_code: currencyCode,
-          next_payment: nextPayment,
+          next_payment: targetDateStr,
         });
       }
       if (Object.keys(grouped).length === 0) continue;

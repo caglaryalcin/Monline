@@ -1,4 +1,5 @@
 import { toDateOnly, toDateStr } from "@/components/calendar/types";
+import { buildBudgetPeriod } from "@/lib/budgetPeriod";
 import { buildMonthlyBudget } from "@/lib/monthlyBudget";
 import { recordedPayments } from "@/lib/recordedPayments";
 import { isCredit } from "@/lib/recordTypes";
@@ -46,13 +47,11 @@ export function costHistoryPayments(
     const group: CostHistoryPaymentMonth = { paid: [], pending: [] };
     details[month] = group;
     const upcoming = month > currentMonth;
-    for (const entry of buildMonthlyBudget(
-      upcoming ? renewing : subscriptions,
-      currencies,
-      records,
-      true,
-      date,
-    )) {
+    const entries =
+      month === currentMonth
+        ? buildBudgetPeriod(subscriptions, currencies, records, true, now, 1).entries
+        : buildMonthlyBudget(upcoming ? renewing : subscriptions, currencies, records, true, date);
+    for (const entry of entries) {
       if (entry.status === "paid" || !Number.isFinite(entry.amount) || entry.amount < 0) continue;
       if (month < currentMonth && !savedPending.has(entry.id)) continue;
       if (
