@@ -195,14 +195,7 @@ export function CostHistoryCard({
                 )}
                 <XAxis
                   dataKey="name"
-                  tickFormatter={(name) =>
-                    historyMonth(
-                      String(name),
-                      language,
-                      false,
-                      !String(name).startsWith(`${selectedYear}/`),
-                    )
-                  }
+                  tickFormatter={(name) => historyMonth(String(name), language, false, false)}
                   tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}

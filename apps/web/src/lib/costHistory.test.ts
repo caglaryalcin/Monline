@@ -132,15 +132,19 @@ describe("monthly cost history", () => {
     expect(source).toEqual([{ name: "2026/10", cost: 100 }]);
   });
 
-  it("keeps January's forecast visible after December, labeled with the new year", () => {
+  it("keeps the forecast within the selected year in December", () => {
     const points = yearMonths(
-      [{ name: "2026/12", cost: 100 }],
+      [{ name: "2026/11", cost: 100 }],
       2026,
-      [{ name: "2027/01", cost: 200 }],
+      [
+        { name: "2026/12", cost: 150 },
+        { name: "2027/01", cost: 200 },
+      ],
       new Date(2026, 11, 18),
     );
-    expect(points).toHaveLength(13);
-    expect(points[12]).toEqual({ name: "2027/01", cost: null, forecast: 200, isForecast: true });
+    expect(points).toHaveLength(12);
+    expect(points[10]).toEqual({ name: "2026/11", cost: 100, forecast: 100 });
+    expect(points[11]).toMatchObject({ name: "2026/12", forecast: 150, isForecast: true });
   });
 
   it("does not attach the live forecast to a historical year", () => {

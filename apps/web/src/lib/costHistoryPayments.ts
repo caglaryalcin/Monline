@@ -40,8 +40,7 @@ export function costHistoryPayments(
       !isCredit(subscription) &&
       subscription.expand?.cycle?.name !== "One-Time",
   );
-  const count = year === now.getFullYear() && now.getMonth() === 11 ? 13 : 12;
-  for (let index = 0; index < count; index++) {
+  for (let index = 0; index < 12; index++) {
     const date = new Date(year, index, 1);
     const month = `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}`;
     const group: CostHistoryPaymentMonth = { paid: [], pending: [] };

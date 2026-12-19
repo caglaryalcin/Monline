@@ -75,30 +75,22 @@ export function yearMonths(
   });
   if (year !== now.getFullYear()) return points;
   const currentName = `${year}/${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const upcoming = forecasts.filter(
-    (point) =>
-      Number.isFinite(point.cost) &&
-      point.cost >= 0 &&
-      point.name >= currentName &&
-      (point.name.startsWith(`${year}/`) ||
-        (now.getMonth() === 11 && point.name === `${year + 1}/01`)) &&
-      /^\d{4}\/(0[1-9]|1[0-2])$/.test(point.name),
+  const upcomingByMonth = new Map(
+    forecasts
+      .filter((point) => Number.isFinite(point.cost) && point.cost >= 0)
+      .map(({ name, cost }) => [name, cost]),
   );
-  if (!upcoming.length) return points;
-  for (const forecast of upcoming) {
-    let target = points.find((point) => point.name === forecast.name);
-    if (!target) {
-      target = { name: forecast.name, cost: null };
-      points.push(target);
-    }
-    if (forecast.name === currentName) {
-      target.paidCost = target.cost;
-      target.upcomingCost = forecast.cost;
-      target.forecast =
-        (Math.round((target.cost ?? 0) * 100) + Math.round(forecast.cost * 100)) / 100;
-    } else target.forecast = forecast.cost;
-    target.cost = null;
-    target.isForecast = true;
+  for (const point of points) {
+    const upcomingCost = upcomingByMonth.get(point.name);
+    if (upcomingCost === undefined || point.name < currentName) continue;
+    if (point.name === currentName) {
+      point.paidCost = point.cost;
+      point.upcomingCost = upcomingCost;
+      point.forecast =
+        (Math.round((point.cost ?? 0) * 100) + Math.round(upcomingCost * 100)) / 100;
+    } else point.forecast = upcomingCost;
+    point.cost = null;
+    point.isForecast = true;
   }
   for (let index = 1; index < points.length; index++) {
     const point = points[index];

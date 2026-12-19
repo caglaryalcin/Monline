@@ -98,9 +98,13 @@ it("deduplicates paid history and keeps inactive subscriptions in the paid list"
   expect(result.details["2026/12"].pending).toEqual([]);
 });
 
-it("keeps historical years free of forecasts and includes next January when viewing December", () => {
+it("keeps historical years free of forecasts and limits details to the selected year", () => {
   expect(costHistoryPayments([subscription], currencies, [], 2025, now).forecasts).toEqual([]);
-  const result = costHistoryPayments([subscription], currencies, [], 2026, new Date(2026, 11, 3));
-  expect(result.details["2027/01"].pending[0].amount).toBe(20);
-  expect(result.forecasts).toContainEqual({ name: "2027/01", cost: 20 });
+  const december = costHistoryPayments([subscription], currencies, [], 2026, new Date(2026, 11, 3));
+  expect(december.details["2027/01"]).toBeUndefined();
+  expect(december.forecasts).toEqual([{ name: "2026/12", cost: 20 }]);
+
+  const january = costHistoryPayments([subscription], currencies, [], 2027, new Date(2027, 0, 3));
+  expect(january.details["2027/01"].pending[0].amount).toBe(20);
+  expect(january.forecasts).toContainEqual({ name: "2027/01", cost: 20 });
 });
