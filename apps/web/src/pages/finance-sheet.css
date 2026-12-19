@@ -377,6 +377,28 @@
   background: transparent;
   outline: none;
 }
+.finance-sheet td[data-finance-fill-target] {
+  background: hsl(var(--primary) / 0.1);
+  box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.55);
+}
+.finance-sheet__fill-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  width: 12px;
+  height: 12px;
+  place-items: end;
+  padding: 1px;
+  cursor: crosshair;
+}
+.finance-sheet__fill-handle::after {
+  width: 6px;
+  height: 6px;
+  background: hsl(var(--primary));
+  content: "";
+}
 .finance-sheet__cell.is-cut {
   outline: 1px dashed hsl(var(--primary));
   outline-offset: -3px;

@@ -1887,6 +1887,7 @@ function FinanceSection({
               const hasTags = cell.some((entry) => verifications?.[entry.id]);
               const quickEditing =
                 grid.quickEdit?.row.id === row.id && grid.quickEdit.month === index + 1;
+              const fill = grid.fillCell(row.id, index);
               const contributingEntries =
                 summaryTrace &&
                 (typeof summaryTrace.column !== "number" || summaryTrace.column === index + 1)
@@ -1906,6 +1907,9 @@ function FinanceSection({
                 <td
                   key={index}
                   className="finance-sheet__month-cell"
+                  data-finance-fill-row={row.id}
+                  data-finance-fill-col={index}
+                  data-finance-fill-target={fill.target || undefined}
                   data-summary-contributor={contributingEntries.length > 0 || undefined}
                   title={contributionTitle}
                 >
@@ -2008,6 +2012,16 @@ function FinanceSection({
                         </span>
                       )}
                     </button>
+                  )}
+                  {fill.handle && (
+                    <button
+                      {...grid.fillHandleProps}
+                      type="button"
+                      className="finance-sheet__fill-handle"
+                      title={label("fill_handle")}
+                      aria-label={label("fill_handle")}
+                      aria-keyshortcuts="ArrowRight ArrowDown"
+                    />
                   )}
                   {cardTagged && !quickEditing && (
                     <FinanceCellTag

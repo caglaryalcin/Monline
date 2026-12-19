@@ -12,6 +12,7 @@ import {
   type FinanceClipboard,
   type GridPoint,
   type GridSelection,
+  prepareFinanceFill,
   prepareFinancePaste,
   readFinanceMetadata,
   selectionBounds,
@@ -32,6 +33,7 @@ type GridContext = {x:number;y:number} & (
 
 type Section = "summary" | "income" | "expense";
 type Drag = { type: "cell"; anchor: GridPoint } | { type: "column"; section: Section; col: number };
+type FillDrag = { pointerId: number; x: number; y: number; source: GridSelection; scrollFrame?: number };
 type CutBuffer = { cells: FinanceCellSnapshot[]; height: number; width: number; layout?: GridPoint[]; text: string; metadata: FinanceClipboard };
 let internalClipboard: { text: string; metadata: FinanceClipboard; timestamp: number } | null =
   null;
@@ -92,13 +94,21 @@ export function useFinanceGrid({
   const [context, setContext] = useState<GridContext | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const fillDrag = useRef<FillDrag | null>(null);
+  const [fillEnd, setFillEnd] = useState<GridPoint | null>(null);
   const moved = useRef(false);
   const columnAnchor = useRef<{ section: Section; col: number; append?: boolean } | null>(null);
   const saving = useRef(false);
   const columnPointerHandled = useRef(false);
   const cellPointerHandled = useRef(false);
   const selectionEpoch = useRef(0);
+  const cancelFill = useCallback(() => {
+    if (fillDrag.current?.scrollFrame !== undefined) cancelAnimationFrame(fillDrag.current.scrollFrame);
+    fillDrag.current = null;
+    setFillEnd(null);
+  }, []);
   const clearSelection = useCallback(() => {
+    cancelFill();
     setEnabled(false);
     setSelection(null);
     setContext(null);
@@ -106,7 +116,7 @@ export function useFinanceGrid({
     drag.current = null;
     moved.current = false;
     selectionEpoch.current++;
-  }, []);
+  }, [cancelFill]);
   useEffect(() => {
     const outside = (event: globalThis.PointerEvent) => {
       if (event.button !== 0 || !(event.target instanceof Element)) return;
@@ -123,6 +133,7 @@ export function useFinanceGrid({
   }, [clearSelection]);
   const rowKey = rows.map((row) => row.id).join(",");
   useEffect(() => {
+    cancelFill();
     setSelection(null);
     columnAnchor.current = null;
     drag.current = null;
@@ -130,20 +141,34 @@ export function useFinanceGrid({
     setContext(null);
     setQuickEdit(null);
     setQuickName(null);
-  }, [year, rowKey]);
+  }, [year, rowKey, ownerId, cancelFill]);
   useEffect(() => {
-    const release = () => {
+    const release = (event: globalThis.PointerEvent) => {
       drag.current = null;
+      if (fillDrag.current?.pointerId === event.pointerId) cancelFill();
+    };
+    const cancel = () => {
+      drag.current = null;
+      cancelFill();
+    };
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || !fillDrag.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelFill();
     };
     window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    window.addEventListener("blur", release);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
+    window.addEventListener("keydown", escape, true);
     return () => {
+      if (fillDrag.current?.scrollFrame !== undefined) cancelAnimationFrame(fillDrag.current.scrollFrame);
       window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-      window.removeEventListener("blur", release);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("keydown", escape, true);
     };
-  }, []);
+  }, [cancelFill]);
   const point = (id: string, col: number) => ({ row: rows.findIndex((row) => row.id === id), col });
   const focusCell = (at: GridPoint) => {
     const cell = [
@@ -421,6 +446,29 @@ export function useFinanceGrid({
         : "finance_clipboard_failed";
     toast.error(t(code));
   };
+  const savePaste = async (buildPlan: () => ReturnType<typeof prepareFinancePaste>, fill = false) => {
+    if (busy || saving.current) return;
+    const epoch = selectionEpoch.current;
+    try {
+      const plan = buildPlan();
+      saving.current = true;
+      setBusy(true);
+      const result = plan.rows
+        ? await applyPaste(year, plan.cells, plan.rows)
+        : await applyPaste(year, plan.cells);
+      await onSaved();
+      if (epoch === selectionEpoch.current) {
+        if (fill) columnAnchor.current = null;
+        setSelection(plan.selection);
+      }
+      toast.success(t("finance_clipboard_pasted", { count: result.updated }));
+    } catch (error) {
+      showError(error);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
   const pasteText = async (text: string, metadata?: FinanceClipboard) => {
     if (!selection || busy || saving.current) return;
     if (cutBuffer && text === cutBuffer.text && metadata?.cutId === cutBuffer.metadata.cutId) {
@@ -428,8 +476,7 @@ export function useFinanceGrid({
       return;
     }
     setCutBuffer(null);
-    const epoch = selectionEpoch.current;
-    try {
+    await savePaste(() => {
       const section = columnAnchor.current?.section;
       const plan = prepareFinancePaste(
         text,
@@ -448,20 +495,98 @@ export function useFinanceGrid({
         plan.cells = plan.cells.map((cell) => ({ ...cell,
           amount: displayCurrency.toStored(cell.amount, cell.expected_amount ?? undefined),
         }));
-      saving.current = true;
-      setBusy(true);
-      const result = plan.rows
-        ? await applyPaste(year, plan.cells, plan.rows)
-        : await applyPaste(year, plan.cells);
-      await onSaved();
-      if (epoch === selectionEpoch.current) setSelection(plan.selection);
-      toast.success(t("finance_clipboard_pasted", { count: result.updated }));
-    } catch (error) {
-      showError(error);
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
+      return plan;
+    });
+  };
+  const fillBounds = (() => {
+    if (!enabled || !selection || selection.cells || busy || cutBuffer || quickEdit || quickName) return null;
+    const bounds = selectionBounds(selection);
+    if (bounds.left < 0 || !rows[bounds.top] || !rows[bounds.bottom]) return null;
+    if (selectionColumns(selection).length !== bounds.right - bounds.left + 1) return null;
+    return bounds;
+  })();
+  const fillCell = (rowId: string, col: number) => {
+    if (!fillBounds) return { handle: false, target: false };
+    const { top, bottom, left, right } = fillBounds;
+    const row = point(rowId, col).row;
+    const handle = row === bottom && col === right && (right < 11 || bottom < rows.length - 1);
+    const target = !!fillEnd && (
+      (row >= top && row <= bottom && col > right && col <= fillEnd.col) ||
+      (col >= left && col <= right && row > bottom && row <= fillEnd.row)
+    );
+    return { handle, target };
+  };
+  const fillTo = async (source: GridSelection, end: GridPoint) => {
+    const { top, bottom, left, right } = selectionBounds(source);
+    const anchor = end.col > right ? { row: top, col: right + 1 } : { row: bottom + 1, col: left };
+    focusCell({ row: bottom, col: right });
+    await savePaste(() => prepareFinanceFill(rows, entries, year, source, { anchor, focus: end }), true);
+  };
+  const fillPointAt = (x: number, y: number, active: FillDrag) => {
+    const cell = document.elementFromPoint(x, y)
+      ?.closest<HTMLTableCellElement>("[data-finance-fill-row]");
+    if (!cell || !containerRef.current?.contains(cell)) return null;
+    const hit = point(cell.dataset.financeFillRow ?? "", Number(cell.dataset.financeFillCol));
+    if (hit.row < 0) return null;
+    const { bottom, right } = selectionBounds(active.source);
+    const dx = x - active.x;
+    const dy = y - active.y;
+    if (hit.col > right && (hit.row <= bottom || dx >= dy)) return { row: bottom, col: hit.col };
+    if (hit.row > bottom) return { row: hit.row, col: right };
+    return null;
+  };
+  const previewFill = (x: number, y: number, active: FillDrag) => {
+    const end = fillPointAt(x, y, active);
+    setFillEnd((previous) =>
+      previous?.row === end?.row && previous?.col === end?.col ? previous : end,
+    );
+  };
+  const scrollFill = (x: number, y: number, active: FillDrag) => {
+    const container = containerRef.current;
+    if (active !== fillDrag.current || !container || x - active.x <= Math.abs(y - active.y)) return;
+    const { right, top, bottom } = container.getBoundingClientRect();
+    if (x < right - 24 || x > right || y < top || y > bottom) return;
+    const previous = container.scrollLeft;
+    container.scrollLeft += 8;
+    if (container.scrollLeft === previous) return;
+    previewFill(x, y, active);
+    active.scrollFrame = requestAnimationFrame(() => scrollFill(x, y, active));
+  };
+  const fillHandleProps = {
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      if (!selection || !fillBounds || fillDrag.current || event.button !== 0 || event.pointerType === "touch") return;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.current = null;
+      fillDrag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, source: selection };
+    },
+    onPointerMove: (event: PointerEvent<HTMLButtonElement>) => {
+      const active = fillDrag.current;
+      if (!active || active.pointerId !== event.pointerId) return;
+      if (active.scrollFrame !== undefined) cancelAnimationFrame(active.scrollFrame);
+      previewFill(event.clientX, event.clientY, active);
+      scrollFill(event.clientX, event.clientY, active);
+    },
+    onPointerUp: (event: PointerEvent<HTMLButtonElement>) => {
+      const active = fillDrag.current;
+      if (!active || active.pointerId !== event.pointerId) return;
+      const end = fillPointAt(event.clientX, event.clientY, active);
+      cancelFill();
+      if (end) void fillTo(active.source, end);
+    },
+    onLostPointerCapture: (event: PointerEvent<HTMLButtonElement>) => {
+      if (fillDrag.current?.pointerId === event.pointerId) cancelFill();
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (!selection || !fillBounds || fillDrag.current || event.repeat) return;
+      if (event.key !== "ArrowRight" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      const end = {
+        row: fillBounds.bottom + Number(event.key === "ArrowDown"),
+        col: fillBounds.right + Number(event.key === "ArrowRight"),
+      };
+      if (end.row < rows.length && end.col < 12) void fillTo(selection, end);
+    },
   };
   const editable = (target: EventTarget | null) =>
     target instanceof HTMLElement &&
@@ -879,6 +1004,8 @@ export function useFinanceGrid({
     containerRef,
     containerProps,
     cellProps,
+    fillCell,
+    fillHandleProps,
     appendRowProps,
     rowProps,
     columnProps,

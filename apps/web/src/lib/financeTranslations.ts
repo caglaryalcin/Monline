@@ -345,6 +345,7 @@ export const financeTranslations = {
       "Eine Zielzelle wurde inzwischen geändert. Aktualisiere die Tabelle und versuche es erneut. Es wurde nichts eingefügt.",
     finance_clipboard_failed: "Einfügen fehlgeschlagen. Die vorhandenen Werte bleiben erhalten.",
     finance_clipboard_pasted: "{{count}} Zellen eingefügt.",
+    finance_fill_handle: "Zum Kopieren nach rechts oder unten ziehen",
     finance_clipboard_copied: "Auswahl kopiert.",
     finance_clipboard_copy_key: "Verwende Strg+C, um die ausgewählten Zellen zu kopieren.",
     finance_clipboard_paste_key:
@@ -826,6 +827,7 @@ export const financeTranslations = {
       "A destination cell changed. Refresh the table and try again. Nothing was pasted.",
     finance_clipboard_failed: "Could not paste. Existing values were kept.",
     finance_clipboard_pasted: "Pasted {{count}} cells.",
+    finance_fill_handle: "Drag right or down to copy cells",
     finance_clipboard_copied: "Selection copied.",
     finance_clipboard_copy_key: "Use Ctrl+C to copy the selected cells.",
     finance_clipboard_paste_key: "Click a selected cell and use Ctrl+V to paste.",
@@ -1305,6 +1307,7 @@ export const financeTranslations = {
       "Hedef hücrelerden biri değişmiş. Tabloyu yenileyip tekrar dene. Hiçbir değer yapıştırılmadı.",
     finance_clipboard_failed: "Yapıştırılamadı. Mevcut değerler korundu.",
     finance_clipboard_pasted: "{{count}} hücre yapıştırıldı.",
+    finance_fill_handle: "Hücreleri kopyalamak için sağa veya aşağı sürükle",
     finance_clipboard_copied: "Seçim kopyalandı.",
     finance_clipboard_copy_key: "Seçili hücreleri kopyalamak için Ctrl+C kullan.",
     finance_clipboard_paste_key: "Seçili bir hücreye tıklayıp Ctrl+V ile yapıştır.",

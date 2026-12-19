@@ -380,6 +380,31 @@ export function prepareFinancePaste(
   };
 }
 
+export function prepareFinanceFill(
+  rows: FinanceRow[],
+  entries: FinanceEntry[],
+  year: number,
+  source: GridSelection,
+  destination: GridSelection,
+) {
+  const { top, bottom, left, right } = selectionBounds(destination);
+  const height = bottom - top + 1;
+  const width = right - left + 1;
+  if (height * width > 1200) throw new Error("finance_clipboard_too_large");
+
+  const metadata = copyFinanceMetadata(rows, entries, year, source);
+  const cells = Array.from({ length: height }, (_, row) => {
+    const sourceRow = metadata.cells[row % metadata.cells.length];
+    return Array.from({ length: width }, (_, col) => sourceRow[col % sourceRow.length]);
+  });
+  const plan = prepareFinancePaste("", rows, entries, year, destination, { ...metadata, cells });
+  const origin = selectionBounds(source);
+  return {
+    ...plan,
+    selection: { anchor: { row: origin.top, col: origin.left }, focus: destination.focus },
+  };
+}
+
 function parseTsv(text: string) {
   const result: string[][] = [[]];
   let field = "",
