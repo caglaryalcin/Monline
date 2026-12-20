@@ -112,55 +112,55 @@ export function StatisticsPaymentsCard({
   const color = (id: string) => STATISTICS_COLORS[ids.indexOf(id) % STATISTICS_COLORS.length];
   return (
     <Card className="overflow-hidden rounded-3xl border shadow-sm">
-      <CardHeader className="gap-4 border-b bg-muted/20 pb-4">
+      <CardHeader className="border-b bg-muted/20 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-lg">
             {t(includesLedger ? "statistics_monthly_payments_income" : "payments_by_month")}
           </CardTitle>
-          {year && onYearChange && (
-            <ThemedSelect
-              aria-label={t("history_select_year")}
-              value={year}
-              onChange={(event) => onYearChange(Number(event.target.value) as number)}
-              className="h-10 rounded-xl px-3 text-sm"
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            <div
+              className="inline-flex flex-wrap rounded-xl border bg-background p-1"
+              role="group"
+              aria-label={t("payments_view")}
             >
-              {availableYears.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
+              {modes.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  onClick={() => {
+                    setMode(value);
+                    if (value === "paid" && year && year > currentYear) onYearChange?.(currentYear);
+                  }}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                    mode === value ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {t(
+                    value === "paid"
+                      ? "budget_paid"
+                      : value === "income"
+                        ? "statistics_expected_income"
+                        : "payments_upcoming",
+                  )}
+                </button>
               ))}
-            </ThemedSelect>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <div
-            className="inline-flex rounded-xl border bg-background p-1"
-            role="group"
-            aria-label={t("payments_view")}
-          >
-            {modes.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={mode === value}
-                onClick={() => {
-                  setMode(value);
-                  if (value === "paid" && year && year > currentYear) onYearChange?.(currentYear);
-                }}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                  mode === value ? "bg-primary text-primary-foreground" : "text-muted-foreground",
-                )}
+            </div>
+            {year && onYearChange && (
+              <ThemedSelect
+                aria-label={t("history_select_year")}
+                value={year}
+                onChange={(event) => onYearChange(Number(event.target.value))}
+                className="h-10 rounded-xl px-3 text-sm"
               >
-                {t(
-                  value === "paid"
-                    ? "budget_paid"
-                    : value === "income"
-                      ? "statistics_expected_income"
-                      : "payments_upcoming",
-                )}
-              </button>
-            ))}
+                {availableYears.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </ThemedSelect>
+            )}
           </div>
         </div>
       </CardHeader>

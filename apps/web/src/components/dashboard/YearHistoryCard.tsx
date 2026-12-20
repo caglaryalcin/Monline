@@ -35,11 +35,16 @@ export interface DashboardYearPoint {
   forecast?: number | null;
   isForecast?: boolean;
   paidTotal?: number | null;
+  completedTotal?: number | null;
   upcomingTotal?: number | null;
   salaryTag?: SalaryTag | "";
   payments?: YearHistoryPayment[];
   upcomingPayments?: YearHistoryPayment[];
-  comparisons?: Partial<Record<number, { value: number | null; payments?: YearHistoryPayment[] }>>;
+  comparisons?: Partial<Record<number, {
+    value: number | null;
+    completedTotal?: number | null;
+    payments?: YearHistoryPayment[];
+  }>>;
 }
 type YearHistorySeries = {
   name: string;
@@ -312,6 +317,7 @@ export function YearHistoryCard({
                         label: comparing ? String(year) : t("paid"),
                         color,
                         items: payments,
+                        total: point?.completedTotal,
                       },
                       {
                         key: "upcoming",
@@ -320,12 +326,14 @@ export function YearHistoryCard({
                           : t("history_upcoming_payment"),
                         color: forecastColor ?? "hsl(var(--muted-foreground))",
                         items: upcomingPayments,
+                        total: null,
                       },
                       ...comparisonSeries.map((item) => ({
                         key: item.key,
                         label: item.name,
                         color: item.color,
                         items: point?.comparisons?.[item.comparisonYear]?.payments ?? [],
+                        total: point?.comparisons?.[item.comparisonYear]?.completedTotal,
                       })),
                     ].filter((group) => group.items.length > 0);
                     return (
@@ -384,6 +392,12 @@ export function YearHistoryCard({
                                     </li>
                                   ))}
                                 </ul>
+                                {group.total != null && (
+                                  <div className="flex items-center justify-between gap-6 border-t pt-2 font-semibold">
+                                    <span>{t("total")}</span>
+                                    <span className="shrink-0 tabular-nums">{formatValue(group.total)}</span>
+                                  </div>
+                                )}
                               </div>
                             ))}
                         {!paymentGroups.length && values.map(({ item, value }) => (

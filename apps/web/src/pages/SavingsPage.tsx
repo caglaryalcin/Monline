@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Banknote,
+  ChevronDown,
   Coins,
   DollarSign,
   Euro,
@@ -9,7 +10,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -48,6 +49,47 @@ import {
 import { cn, formatCurrency, getCurrencyFractionDigits, getCurrencySymbol } from "@/lib/utils";
 import { savingsRatesKey, savingsRatesRefetchInterval, savingsService } from "@/services/savings";
 
+// The last row is reserved for the banknote breakdown when it is open.
+const SAVING_CARD_ROWS = 4;
+
+function SavingsBanknoteBreakdown({
+  saving,
+  denominations,
+  locale,
+  id,
+  expanded,
+  onResize,
+}: {
+  saving: Saving;
+  denominations: number[];
+  locale: string;
+  id: string;
+  expanded: boolean;
+  onResize: (savingId: string, height: number) => void;
+}) {
+  const listRef = useRef<HTMLDListElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!expanded || !list) return;
+    const measure = () => onResize(saving.id, list.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [expanded, onResize, saving.id]);
+
+  return (
+    <dl ref={listRef} id={id} hidden={!expanded} className="space-y-1.5 px-3 pb-2 text-xs">
+      {denominations.map((denomination) => (
+        <div key={denomination} className="flex flex-wrap justify-between gap-2 tabular-nums">
+          <dt>{formatCurrency(denomination, saving.asset, { locale, maximumFractionDigits: 0 })}</dt>
+          <dd>× {formatNumber(saving.banknotes?.[denomination] ?? 0, { maximumFractionDigits: 0 }, locale)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function SavingsPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -62,6 +104,12 @@ export function SavingsPage() {
   const [editor, setEditor] = useState<{ saving?: Saving; editBanknotes?: boolean } | null>(null);
   const [editorPending, setEditorPending] = useState(false);
   const [deleting, setDeleting] = useState<Saving | null>(null);
+  const [expandedBanknotes, setExpandedBanknotes] = useState<Partial<Record<string, number>>>({});
+  const updateBreakdownHeight = useCallback((id: string, height: number) => {
+    setExpandedBanknotes((current) =>
+      current[id] === undefined || current[id] === height ? current : { ...current, [id]: height },
+    );
+  }, []);
   const holdings = useQuery({ queryKey: key, queryFn: savingsService.list, enabled: !!user?.id });
   const rates = useQuery({
     queryKey: ratesKey,
@@ -119,9 +167,15 @@ export function SavingsPage() {
       icon: Banknote,
       accent: "20 184 166",
     })),
-  ];
+  ].map((group) => ({
+    ...group,
+    items: valued.filter(({ saving }) =>
+      group.id === "gold" ? isGoldSavingsAsset(saving.asset) : saving.asset === group.id,
+    ),
+  }));
+  const columnRows = 1 + SAVING_CARD_ROWS * Math.max(...groups.map(({ items }) => items.length));
 
-  const renderSavingCard = ({ saving, value }: (typeof valued)[number]) => {
+  const renderSavingCard = ({ saving, value }: (typeof valued)[number], index: number) => {
     const isCurrency = isSavingsCurrency(saving.asset);
     const unit = isCurrency
       ? saving.asset === "TRY"
@@ -129,12 +183,21 @@ export function SavingsPage() {
         : saving.asset
       : t(saving.asset === "GRA" ? "savings_unit_gram" : "savings_unit_piece");
     const rate = savingsUnitRate(saving.asset, rates.data, currency);
+    const denominations = banknoteDenominations(saving.asset);
+    const banknotes = saving.banknotes ?? {};
+    const breakdown = denominations.filter((denomination) => (banknotes[denomination] ?? 0) > 0);
+    const expanded = breakdown.length > 0 && expandedBanknotes[saving.id] !== undefined;
+    const breakdownHeight = expanded ? expandedBanknotes[saving.id] ?? 0 : 0;
+    const breakdownId = `savings-banknotes-${saving.id}`;
     return (
       <article
         key={saving.id}
-        className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border bg-card/60 p-4 backdrop-blur-sm transition-all duration-300"
+        className="group relative mt-4 grid min-w-0 grid-rows-subgrid overflow-hidden rounded-2xl bg-card/60 px-4 pt-4 ring-1 ring-inset ring-border backdrop-blur-sm transition-all duration-300"
+        style={{
+          gridRow: `${2 + index * SAVING_CARD_ROWS} / span ${expanded ? SAVING_CARD_ROWS : SAVING_CARD_ROWS - 1}`,
+        }}
       >
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="mb-3 flex flex-wrap content-start items-start justify-between gap-3">
           <div className="min-w-0 basis-24 flex-1">
             <h2 className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">
               {saving.name}
@@ -162,81 +225,92 @@ export function SavingsPage() {
           </p>
         </div>
 
-        {saving.notes && (
-          <p className="mt-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-            {saving.notes}
-          </p>
-        )}
-        {Object.keys(saving.banknotes ?? {}).length > 0 && (
-          <details className="mt-3 rounded-xl border bg-background/30 px-3 py-2 text-xs">
-            <summary className="cursor-pointer font-medium">{t("savings_banknotes")}</summary>
-            <dl className="mt-2 space-y-1.5">
-              {banknoteDenominations(saving.asset)
-                .filter((value) => (saving.banknotes?.[value] ?? 0) > 0)
-                .map((value) => (
-                  <div key={value} className="flex flex-wrap justify-between gap-2 tabular-nums">
-                    <dt>
-                      {formatCurrency(value, saving.asset, { locale, maximumFractionDigits: 0 })}
-                    </dt>
-                    <dd>
-                      ×{" "}
-                      {formatNumber(saving.banknotes![value], { maximumFractionDigits: 0 }, locale)}
-                    </dd>
-                  </div>
-                ))}
-            </dl>
-          </details>
-        )}
-        {banknoteDenominations(saving.asset).length > 0 && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="mt-3 h-auto whitespace-normal px-2 py-1.5 text-xs"
-            onClick={() => setEditor({ saving, editBanknotes: true })}
-          >
-            {t("savings_banknotes_edit")}
-          </Button>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          {rate !== null && (
-            <div className="min-w-0 basis-28 flex-1 text-xs">
-              <p className="text-muted-foreground">{t("savings_rate")}</p>
-              <p className="mt-1 font-medium tabular-nums text-foreground/80 [overflow-wrap:anywhere]">
-                {formatCurrency(rate, currency, {
-                  locale,
-                  maximumFractionDigits: 2,
-                  minimumFractionDigits: 2,
-                })}
+        <div className="flex min-w-0 flex-col gap-4 pb-4" style={{ marginBottom: -breakdownHeight }}>
+          <div className="flex min-w-0 flex-col">
+            {saving.notes && (
+              <p className="mt-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                {saving.notes}
               </p>
+            )}
+            {breakdown.length > 0 && (
+              <div className="mt-3 rounded-xl border bg-background/30">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-expanded={expanded}
+                  aria-controls={breakdownId}
+                  className="h-auto w-full justify-between gap-2 whitespace-normal rounded-xl px-3 py-2 text-left text-xs"
+                  onClick={() => setExpandedBanknotes((current) => ({
+                    ...current,
+                    [saving.id]: current[saving.id] === undefined ? 0 : undefined,
+                  }))}
+                >
+                  {t("savings_banknotes")}
+                  <ChevronDown className={cn("h-4 w-4 shrink-0", expanded && "rotate-180")} aria-hidden="true" />
+                </Button>
+                <SavingsBanknoteBreakdown
+                  saving={saving}
+                  denominations={breakdown}
+                  locale={locale}
+                  id={breakdownId}
+                  expanded={expanded}
+                  onResize={updateBreakdownHeight}
+                />
+              </div>
+            )}
+            {denominations.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-3 h-auto whitespace-normal px-2 py-1.5 text-xs"
+                onClick={() => setEditor({ saving, editBanknotes: true })}
+              >
+                {t("savings_banknotes_edit")}
+              </Button>
+            )}
+          </div>
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            {rate !== null && (
+              <div className="min-w-0 basis-28 flex-1 text-xs">
+                <p className="text-muted-foreground">{t("savings_rate")}</p>
+                <p className="mt-1 font-medium tabular-nums text-foreground/80 [overflow-wrap:anywhere]">
+                  {formatCurrency(rate, currency, {
+                    locale,
+                    maximumFractionDigits: 2,
+                    minimumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+            )}
+            <div className="ml-auto flex max-w-full shrink-0 items-center gap-1 rounded-full border bg-background/80 p-1 shadow-sm backdrop-blur">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 rounded-full text-muted-foreground"
+                onClick={() => setEditor({ saving })}
+                aria-label={`${t("edit")}: ${saving.name}`}
+                title={t("edit")}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 rounded-full text-muted-foreground"
+                onClick={() => setDeleting(saving)}
+                aria-label={`${t("delete")}: ${saving.name}`}
+                title={t("delete")}
+              >
+                <Trash2 className="h-3.5 w-3.5 text-destructive" />
+              </Button>
             </div>
-          )}
-          <div className="ml-auto flex max-w-full shrink-0 items-center gap-1 rounded-full border bg-background/80 p-1 shadow-sm backdrop-blur">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 rounded-full text-muted-foreground"
-              onClick={() => setEditor({ saving })}
-              aria-label={`${t("edit")}: ${saving.name}`}
-              title={t("edit")}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 rounded-full text-muted-foreground"
-              onClick={() => setDeleting(saving)}
-              aria-label={`${t("delete")}: ${saving.name}`}
-              title={t("delete")}
-            >
-              <Trash2 className="h-3.5 w-3.5 text-destructive" />
-            </Button>
           </div>
         </div>
+        {/* Reserve expansion space without increasing the shared height of closed cards. */}
+        {expanded && <div aria-hidden="true" style={{ height: breakdownHeight }} />}
       </article>
     );
   };
@@ -290,11 +364,8 @@ export function SavingsPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] items-start gap-4">
-            {groups.map(({ id, label, icon: Icon, accent }) => {
-              const items = valued.filter(({ saving }) =>
-                id === "gold" ? isGoldSavingsAsset(saving.asset) : saving.asset === id,
-              );
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-x-4">
+            {groups.map(({ id, label, icon: Icon, accent, items }) => {
               const unavailable = items.some((item) => item.value === null);
               const sum =
                 items.reduce((value, item) => value + Math.round((item.value || 0) * scale), 0) /
@@ -304,10 +375,11 @@ export function SavingsPage() {
               return (
                 <section
                   key={id}
-                  className="min-w-0 space-y-4"
+                  className="grid min-w-0 grid-rows-subgrid pb-4"
+                  style={{ gridRow: `span ${columnRows}` }}
                   aria-label={t(label, { defaultValue: id })}
                 >
-                  <div className={cn(animation && "finance-animated-card")}>
+                  <div className={animation ? "finance-animated-card" : undefined}>
                     <SummaryCard
                       title={t(label, { defaultValue: id })}
                       value={unavailable ? "—" : money(sum)}
@@ -329,26 +401,31 @@ export function SavingsPage() {
                 </section>
               );
             })}
-            <div className="finance-animated-card [grid-column-end:-1]">
-              <SummaryCard
-                title={t(missing ? "savings_partial_total" : "savings_total")}
-                value={records.length > 0 && missing === records.length ? "—" : money(total)}
-                icon={
-                  <FinanceAnimationIcon
-                    asset="wallet"
-                    fallback={
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-[22px] w-[22px] items-center justify-center text-xl leading-none"
-                      >
-                        💰
-                      </span>
-                    }
-                  />
-                }
-                accent="139 92 246"
-                description={t("savings_entry_count", { count: records.length })}
-              />
+            <div
+              className="grid min-w-0 grid-rows-subgrid pb-4 [grid-column-end:-1]"
+              style={{ gridRow: `span ${columnRows}` }}
+            >
+              <div className="finance-animated-card">
+                <SummaryCard
+                  title={t(missing ? "savings_partial_total" : "savings_total")}
+                  value={records.length > 0 && missing === records.length ? "—" : money(total)}
+                  icon={
+                    <FinanceAnimationIcon
+                      asset="wallet"
+                      fallback={
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-[22px] w-[22px] items-center justify-center text-xl leading-none"
+                        >
+                          💰
+                        </span>
+                      }
+                    />
+                  }
+                  accent="139 92 246"
+                  description={t("savings_entry_count", { count: records.length })}
+                />
+              </div>
             </div>
           </div>
 

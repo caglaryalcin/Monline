@@ -37,6 +37,7 @@ export interface DashboardPaymentGroup {
   upcoming: PaymentItem[];
   totals: { currency: string; amount: number }[];
   unpriced: number;
+  incompleteMonths?: string[];
 }
 
 interface DashboardYearInput {
@@ -199,12 +200,25 @@ export function dashboardYearPayments({
     loans: [],
   };
   const unpriced = { cards: 0, online: 0, bills: 0, loans: 0 };
+  const incompleteMonths = {
+    cards: new Set<string>(),
+    online: new Set<string>(),
+    bills: new Set<string>(),
+    loans: new Set<string>(),
+  };
   const add = (section: DashboardPaymentSection, item: PaymentItem, future = false) => {
     if (!Number.isFinite(item.amount) || item.amount < 0 || !/^[A-Z]{3}$/.test(item.currency)) {
       unpriced[section]++;
+      incompleteMonths[section].add(item.date.slice(0, 7));
       return;
     }
     (future ? upcoming : groups)[section].push(item);
+  };
+  const addPlanned = (section: DashboardPaymentSection, item: PaymentItem) => {
+    if (!inYear(item.date)) return;
+    // Overdue entries still count when deciding whether a month is fully paid.
+    incompleteMonths[section].add(item.date.slice(0, 7));
+    if (inFuture(item.date)) add(section, item, true);
   };
   const rows = new Map(
     finance.finance_rows
@@ -236,7 +250,7 @@ export function dashboardYearPayments({
         ...(section === "bills" ? { bill: billRecords.get(`ledger:${entry.id}`) } : {}),
       };
     if (entry.status === "settled" && inPeriod(date)) add(section, item);
-    else if (entry.status === "planned" && inFuture(date)) add(section, item, true);
+    else if (entry.status === "planned") addPlanned(section, item);
   }
   const billCandidates = spending.events.filter(
     (event) => event.source === "manual_bill" && isBillRecord(event) && !event.undated,
@@ -254,7 +268,7 @@ export function dashboardYearPayments({
         bill: event,
       };
     if (event.status === "settled" && inPeriod(date)) add("bills", item);
-    else if (event.status === "planned" && inFuture(date)) add("bills", item, true);
+    else if (event.status === "planned") addPlanned("bills", item);
   }
   const cardForecast = forecastCardPayments(
     statements,
@@ -347,6 +361,7 @@ export function dashboardYearPayments({
     );
     if (typeof record.amount !== "number") {
       unpriced.online++;
+      incompleteMonths.online.add(date.slice(0, 7));
       continue;
     }
     add("online", {
@@ -356,16 +371,16 @@ export function dashboardYearPayments({
       name: record.name || subscription.name,
     });
   }
-  for (const subscription of subscriptions.filter((subscription) => online(subscription) && !subscription.inactive)) {
+  for (const subscription of subscriptions.filter(online)) {
     const saved = records.filter((record) => record.subscription_id === subscription.id);
     const dates = new Set(
       saved
-        .filter((record) => inFuture(record.due_date.slice(0, 10)))
+        .filter((record) => inYear(record.due_date.slice(0, 10)))
         .map((record) => record.due_date.slice(0, 10)),
     );
-    if (!subscription.inactive && year === today.slice(0, 4)) {
+    if (!subscription.inactive) {
       const schedule = { ...subscription, calendar_projection_hidden: false };
-      for (let month = Number(today.slice(5, 7)); month <= 12; month++) {
+      for (let month = 1; month <= 12; month++) {
         for (const occurrence of getOccurrencesInMonth(
           schedule,
           Number(year),
@@ -381,8 +396,13 @@ export function dashboardYearPayments({
     for (const date of dates) {
       const record = getPaymentRecord(saved, subscription.id, date);
       if (record?.paid_at || isBillingPaused(subscription, date)) continue;
+      if (subscription.inactive) {
+        if (date <= today && (!subscription.cancellation_date || date <= subscription.cancellation_date.slice(0, 10)))
+          incompleteMonths.online.add(date.slice(0, 7));
+        continue;
+      }
       const currencyId = record?.currency || subscription.currency;
-      add(
+      addPlanned(
         "online",
         {
           date,
@@ -393,7 +413,6 @@ export function dashboardYearPayments({
             record?.currency ? record.expand?.currency : subscription.expand?.currency,
           ),
         },
-        true,
       );
     }
   }
@@ -405,6 +424,7 @@ export function dashboardYearPayments({
         upcoming: upcoming[section],
         totals: spendingTotals(groups[section]),
         unpriced: unpriced[section],
+        incompleteMonths: [...incompleteMonths[section]],
       },
     ]),
   ) as Record<DashboardPaymentSection, DashboardPaymentGroup>;
@@ -416,6 +436,8 @@ export function dashboardPaymentHistory(
   currency: string,
   today: string,
 ) {
+  const incompleteMonths = new Set(group.incompleteMonths);
+  for (const item of group.upcoming) incompleteMonths.add(item.date.slice(0, 7));
   const sum = (items: PaymentItem[], month: string) => {
     const matching = items.filter(
       (item) => item.date.startsWith(month) && item.currency === currency,
@@ -466,6 +488,7 @@ export function dashboardPaymentHistory(
           ? null
           : (Math.round((paidTotal ?? 0) * 100) + Math.round(upcomingTotal * 100)) / 100,
       paidTotal,
+      completedTotal: incompleteMonths.has(month) ? null : paidTotal,
       upcomingTotal,
       isForecast: upcomingTotal != null,
       payments,
