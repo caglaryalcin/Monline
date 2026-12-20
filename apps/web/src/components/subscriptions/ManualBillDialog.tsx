@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { isValidISODate } from "@/lib/dateInput";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
+import { BILL_TYPES, type BillType } from "@/lib/finance";
 import { parseClipboardAmount } from "@/lib/financeClipboard";
 import { queryKeys } from "@/lib/queryKeys";
 import type { SpendingEvent } from "@/lib/spending";
@@ -43,6 +44,7 @@ export function ManualBillDialog({
   });
   const currencies = currencyQuery.data ?? [];
   const [name, setName] = useState(bill?.name || "");
+  const [billType, setBillType] = useState<BillType | "">(bill?.bill_type ?? "");
   const [date, setDate] = useState(bill?.date || `${month}-01`);
   const [amount, setAmount] = useState(bill ? String(bill.amount) : "");
   const [chosenCurrency, setCurrency] = useState(bill?.currency || "");
@@ -75,7 +77,7 @@ export function ManualBillDialog({
   const mutation = useMutation({
     mutationFn: () =>
       billsService.save(
-        { name: name.trim(), date, amount: parsed!, currency, status, notes: notes.trim() },
+        { name: name.trim(), date, amount: parsed!, currency, status, notes: notes.trim(), bill_type: billType },
         bill?.manual_bill_id,
       ),
     onSuccess: async () => {
@@ -108,6 +110,21 @@ export function ManualBillDialog({
               disabled={mutation.isPending}
               onChange={(event) => setName(event.target.value)}
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="manual-bill-type">{t("utility_bill_type")}</Label>
+            <select
+              id="manual-bill-type"
+              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              value={billType}
+              disabled={mutation.isPending}
+              onChange={(event) => setBillType(event.target.value as BillType | "")}
+            >
+              <option value="">{t("spending_bill_type_unspecified")}</option>
+              {BILL_TYPES.map((type) => (
+                <option key={type} value={type}>{t(`finance_bill_${type}`)}</option>
+              ))}
+            </select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="manual-bill-date">{t("statement_date")}</Label>

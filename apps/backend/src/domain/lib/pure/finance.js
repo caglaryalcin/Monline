@@ -1,5 +1,5 @@
 const { validDate } = require("./backfill-schedule.js");
-const { BILL_TYPES, validBillType } = require("./bill-types.js");
+const { BILL_TYPES, validBillType, validContractRenewalDate } = require("./bill-types.js");
 const ROW_TAGS = ["", "salary", "salary_gross", "credit_card", "loan", "rent", ...BILL_TYPES];
 const SALARY_TAGS = ["", "job_change", "raise", "seniority_raise", "seniority_inflation_raise"];
 function rowTag(row) {
@@ -94,6 +94,8 @@ function validate(name, value) {
         !["", "credit_card"].includes(value.expense_type)) ||
       (value.expense_type && value.kind !== "expense") ||
       !validBillType(value.bill_type) ||
+      !validContractRenewalDate(value.contract_renewal_date ?? "") ||
+      (value.contract_renewal_date && value.origin_row) ||
       (value.bill_type &&
         (value.kind !== "expense" || value.expense_type === "credit_card")) ||
       (value.payment_card != null &&

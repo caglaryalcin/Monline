@@ -54,6 +54,7 @@ const FIELDS = {
     "source_subscription",
     "payment_card",
     "bill_type",
+    "contract_renewal_date",
     "row_order",
     "is_loan",
     "is_rent",
@@ -224,7 +225,7 @@ const FIELDS = {
     "scope",
     "updated_at",
   ],
-  manual_bills: ["name", "date", "amount", "currency", "status", "notes", "bill_skip"],
+  manual_bills: require("./pure/manual-bills.js").FIELDS,
   utility_bills: require("./pure/utility-bills.js").FIELDS,
   budget_matches: [
     "target_type",

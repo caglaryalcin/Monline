@@ -3,7 +3,8 @@ const { sourceAmountSafe, unitemizedFees } = require("../statement-checks.js");
 const { statementPurchaseTotal } = require("./statement-refunds.mjs");
 const { validDate } = require("./backfill-schedule.js");
 const { isStatementPayment } = require("./statement-tracking.js");
-const { rowForYear } = require("./finance-years.js");
+const { rootId, rowForYear } = require("./finance-years.js");
+const { validContractRenewalDate } = require("./bill-types.js");
 
 const normalized = (value) =>
   String(value || "")
@@ -250,6 +251,10 @@ function spendingData(data, { trackingOnly = false } = {}) {
     )
       continue;
     const cardPayment = row.expense_type === "credit_card";
+    const contractRow = !cardPayment && row.bill_type === "mobile" && !row.is_deleted
+      ? rows.get(rootId(row))
+      : undefined;
+    const renewalDate = contractRow && (contractRow.contract_renewal_date ?? "");
     const cardPaid =
       !cardPayment && !row.is_loan &&
       (entry.payment_tag === "credit_card" ||
@@ -270,7 +275,7 @@ function spendingData(data, { trackingOnly = false } = {}) {
       currency: "TRY",
       source: "ledger",
       row_id: row.id,
-      provider_row_id: row.origin_row || row.id,
+      provider_row_id: rootId(row),
       card_row_id: paymentCard?.id || "",
       card_paid: cardPaid,
       payment_tag: entry.payment_tag || "",
@@ -288,6 +293,7 @@ function spendingData(data, { trackingOnly = false } = {}) {
       category: "other",
       bill: !cardPayment && !!row.bill_type,
       bill_type: !cardPayment ? row.bill_type || "" : "",
+      ...(validContractRenewalDate(renewalDate) ? { contract_renewal_date: renewalDate } : {}),
       counts_as_expense: !billSkipped && !cardPayment && !row.is_auto_carryover,
       payment_record_id: entry.source_payment || "",
       notes: entry.notes || "",

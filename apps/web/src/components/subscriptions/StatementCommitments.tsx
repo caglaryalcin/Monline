@@ -62,7 +62,8 @@ export function StatementCommitments({
   onDeleteDebt?: (debt: CardDebt) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const currentMonth = useLocalToday().slice(0, 7);
+  const today = useLocalToday();
+  const currentMonth = today.slice(0, 7);
   const [limit, setLimit] = useState(20);
   const [providerFor, setProviderFor] = useState<({ name: string } & MerchantLogoTarget) | null>(
     null,
@@ -198,6 +199,7 @@ export function StatementCommitments({
                       key={bill.id}
                       bill={bill}
                       layout={layout}
+                      today={today}
                       providerName={choiceFor(bill)?.provider_name}
                       providerKnown={!!findLogoService(bill.name) || !!choiceFor(bill)}
                       onChooseProvider={() =>

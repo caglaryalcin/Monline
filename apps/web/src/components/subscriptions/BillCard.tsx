@@ -1,4 +1,5 @@
-import { BadgeCheck, Building2, CalendarDays, CalendarOff, Check, Clock, ExternalLink } from "lucide-react";
+import { BadgeCheck, Building2, CalendarClock, CalendarDays, CalendarOff, Check, Clock, ExternalLink } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { StatementLink } from "@/components/StatementLink";
@@ -8,6 +9,7 @@ import { resolveLocale } from "@/lib/locale";
 import type { SpendingEvent } from "@/lib/spending";
 import { cn, formatCurrency } from "@/lib/utils";
 
+import { BillContractRenewalDialog } from "./BillContractRenewalDialog";
 import { BillMonthStatusAction } from "./BillMonthStatusAction";
 import { ManualBillActions } from "./ManualBillActions";
 import { SubscriptionSourceBadge } from "./SubscriptionSourceBadge";
@@ -15,28 +17,41 @@ import { SubscriptionSourceBadge } from "./SubscriptionSourceBadge";
 export function BillCard({
   bill,
   layout,
+  today,
   providerName,
   providerKnown,
   onChooseProvider,
 }: {
   bill: SpendingEvent;
   layout: "grid" | "list";
+  today: string;
   providerName?: string;
   providerKnown: boolean;
   onChooseProvider: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [showContract, setShowContract] = useState(false);
   const locale = resolveLocale(i18n);
   const settled = bill.status === "settled";
   const amount = bill.bill_skipped ? "—" : bill.amount_pending
     ? t("spending_bill_amount_pending")
     : formatCurrency(bill.amount, bill.currency, {});
-  const date = new Intl.DateTimeFormat(locale, {
+  const dateFormatter = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(`${bill.date}T12:00:00Z`));
+  });
+  const date = dateFormatter.format(new Date(`${bill.date}T12:00:00Z`));
+  const renewalDate = bill.contract_renewal_date ?? "";
+  const contractId = bill.bill_type === "mobile" && bill.contract_renewal_date !== undefined
+    ? bill.manual_bill_id || bill.row_id
+    : undefined;
+  const renewalLabel = renewalDate
+    ? t(renewalDate < today ? "spending_contract_overdue" : "spending_contract_next_renewal", {
+      date: dateFormatter.format(new Date(`${renewalDate}T12:00:00Z`)),
+    })
+    : t("spending_contract_set_renewal");
   const providerLabel = t(providerKnown ? "spending_provider_change" : "spending_provider_choose");
 
   return (
@@ -151,6 +166,24 @@ export function BillCard({
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           <BillMonthStatusAction bill={bill} />
           <div className="flex max-w-full flex-wrap items-center justify-end gap-1 rounded-2xl border bg-background/80 p-1 shadow-sm backdrop-blur sm:rounded-full">
+            {contractId && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={cn(
+                  "h-8 w-8",
+                  renewalDate
+                    ? "bg-green-500/15 text-green-700 hover:bg-green-500/25 hover:text-green-700 dark:text-green-400 dark:hover:text-green-400"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                title={renewalLabel}
+                aria-label={`${renewalLabel} · ${bill.name}`}
+                onClick={() => setShowContract(true)}
+              >
+                <CalendarClock className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -175,6 +208,15 @@ export function BillCard({
           </div>
         </div>
       </div>
+      {showContract && contractId && (
+        <BillContractRenewalDialog
+          id={contractId}
+          source={bill.manual_bill_id ? "manual_bill" : "ledger"}
+          name={bill.name}
+          renewalDate={renewalDate}
+          onClose={() => setShowContract(false)}
+        />
+      )}
     </article>
   );
 }

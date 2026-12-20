@@ -319,9 +319,12 @@ class Repository {
     for (const [table, field] of [
       ["finance_rows", "payment_card"],
       ["finance_rows", "bill_type"],
+      ["finance_rows", "contract_renewal_date"],
       ["finance_entries", "payment_tag"],
       ["finance_entries", "bill_skip"],
       ["manual_bills", "bill_skip"],
+      ["manual_bills", "bill_type"],
+      ["manual_bills", "contract_renewal_date"],
       ["payment_methods", "finance_card"],
     ])
       if (

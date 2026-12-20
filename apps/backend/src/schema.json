@@ -2217,6 +2217,7 @@
       { "name": "loan_end_date", "type": "text", "hidden": false, "required": false },
       { "name": "loan_installment_amount", "type": "number", "hidden": false, "required": false },
       { "name": "loan_payment_day", "type": "number", "hidden": false, "required": false },
+      { "name": "contract_renewal_date", "type": "text", "hidden": false, "max": 10 },
       { "name": "rent_start_date", "type": "text", "hidden": false, "required": false },
       { "name": "rent_end_date", "type": "text", "hidden": false, "required": false },
       { "name": "rent_amount", "type": "number", "hidden": false, "required": false },
@@ -2231,7 +2232,7 @@
         "hidden": false
       }
     ],
-    "sql": "CREATE TABLE \"finance_rows\" (\"id\" TEXT NOT NULL DEFAULT '' PRIMARY KEY, \"user\" TEXT NOT NULL DEFAULT '', \"name\" TEXT NOT NULL DEFAULT '', \"kind\" TEXT NOT NULL DEFAULT '', \"salary_basis\" TEXT NOT NULL DEFAULT '', \"salary_basis_months\" JSON DEFAULT NULL, \"notes\" TEXT NOT NULL DEFAULT '', \"source_subscription\" TEXT NOT NULL DEFAULT '', \"expense_type\" TEXT NOT NULL DEFAULT '', \"payment_card\" TEXT NOT NULL DEFAULT '', \"bill_type\" TEXT NOT NULL DEFAULT '', \"row_order\" REAL NOT NULL DEFAULT 0, \"is_loan\" INTEGER NOT NULL DEFAULT 0, \"year\" REAL NOT NULL DEFAULT 0, \"origin_row\" TEXT NOT NULL DEFAULT '', \"is_deleted\" INTEGER NOT NULL DEFAULT 0, \"loan_id\" TEXT NOT NULL DEFAULT '', \"is_rent\" INTEGER NOT NULL DEFAULT 0, \"is_auto_carryover\" INTEGER NOT NULL DEFAULT 0, \"loan_principal\" REAL NOT NULL DEFAULT 0)"
+    "sql": "CREATE TABLE \"finance_rows\" (\"id\" TEXT NOT NULL DEFAULT '' PRIMARY KEY, \"user\" TEXT NOT NULL DEFAULT '', \"name\" TEXT NOT NULL DEFAULT '', \"kind\" TEXT NOT NULL DEFAULT '', \"salary_basis\" TEXT NOT NULL DEFAULT '', \"salary_basis_months\" JSON DEFAULT NULL, \"notes\" TEXT NOT NULL DEFAULT '', \"source_subscription\" TEXT NOT NULL DEFAULT '', \"expense_type\" TEXT NOT NULL DEFAULT '', \"payment_card\" TEXT NOT NULL DEFAULT '', \"bill_type\" TEXT NOT NULL DEFAULT '', \"row_order\" REAL NOT NULL DEFAULT 0, \"is_loan\" INTEGER NOT NULL DEFAULT 0, \"year\" REAL NOT NULL DEFAULT 0, \"origin_row\" TEXT NOT NULL DEFAULT '', \"is_deleted\" INTEGER NOT NULL DEFAULT 0, \"loan_id\" TEXT NOT NULL DEFAULT '', \"is_rent\" INTEGER NOT NULL DEFAULT 0, \"is_auto_carryover\" INTEGER NOT NULL DEFAULT 0, \"loan_principal\" REAL NOT NULL DEFAULT 0, \"contract_renewal_date\" TEXT NOT NULL DEFAULT '')"
   },
   {
     "name": "finance_entries",
@@ -2661,6 +2662,8 @@
         "max": 2000,
         "hidden": false
       },
+      { "name": "bill_type", "type": "text", "hidden": false, "max": 20 },
+      { "name": "contract_renewal_date", "type": "text", "hidden": false, "max": 10 },
       {
         "name": "bill_skip",
         "type": "text",
@@ -2668,7 +2671,7 @@
         "hidden": false
       }
     ],
-    "sql": "CREATE TABLE \"manual_bills\" (\"id\" TEXT NOT NULL DEFAULT '' PRIMARY KEY, \"user\" TEXT NOT NULL DEFAULT '', \"name\" TEXT NOT NULL DEFAULT '', \"date\" TEXT NOT NULL DEFAULT '', \"amount\" REAL NOT NULL DEFAULT 0, \"currency\" TEXT NOT NULL DEFAULT '', \"status\" TEXT NOT NULL DEFAULT '', \"notes\" TEXT NOT NULL DEFAULT '', \"bill_skip\" TEXT NOT NULL DEFAULT '')"
+    "sql": "CREATE TABLE \"manual_bills\" (\"id\" TEXT NOT NULL DEFAULT '' PRIMARY KEY, \"user\" TEXT NOT NULL DEFAULT '', \"name\" TEXT NOT NULL DEFAULT '', \"date\" TEXT NOT NULL DEFAULT '', \"amount\" REAL NOT NULL DEFAULT 0, \"currency\" TEXT NOT NULL DEFAULT '', \"status\" TEXT NOT NULL DEFAULT '', \"notes\" TEXT NOT NULL DEFAULT '', \"bill_skip\" TEXT NOT NULL DEFAULT '', \"bill_type\" TEXT NOT NULL DEFAULT '', \"contract_renewal_date\" TEXT NOT NULL DEFAULT '')"
   },
   {
     "name": "utility_bills",

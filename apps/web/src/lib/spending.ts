@@ -20,6 +20,7 @@ export interface SpendingEvent {
   counts_as_expense: boolean;
   bill: boolean;
   bill_type?: BillType | "";
+  contract_renewal_date?: string;
   statement_id?: string;
   statement_period?: string;
   bank?: string;

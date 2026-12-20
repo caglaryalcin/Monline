@@ -1,3 +1,4 @@
+const { isDeepStrictEqual } = require("node:util");
 const {
   repository,
   routerAdd,
@@ -122,6 +123,8 @@ function check(record) {
   const values = Object.fromEntries(
     fields[record.collection().name].map((key) => [key, record.get(key)]),
   );
+  if (record.collection().name === "finance_rows")
+    values.contract_renewal_date = record.getString("contract_renewal_date");
   const reason = finance.validate(record.collection().name, values);
   if (reason) throw new BadRequestError(reason);
   if (
@@ -254,6 +257,15 @@ function isLoanMetadataUpdate(record) {
     )
   );
 }
+function isContractRenewalUpdate(record) {
+  const previous = record.original();
+  return record.id === previous.id &&
+    record.getString("contract_renewal_date") !== previous.getString("contract_renewal_date") &&
+    record.collection().fields.every(
+      ({ name }) => name === "contract_renewal_date" ||
+        isDeepStrictEqual(record.get(name), previous.get(name)),
+    );
+}
 for (const event of [onRecordCreate, onRecordUpdate])
   event(
     (e) => {
@@ -267,7 +279,8 @@ for (const event of [onRecordCreate, onRecordUpdate])
       check(e.record);
       if (event === onRecordUpdate && e.record.collection().name === "finance_rows" &&
           !e.record.getBool("__monline_restore") && !e.record.getFloat("year") &&
-          !finance.isCarryoverRow(e.record.publicExport()) && !isLoanMetadataUpdate(e.record))
+        !finance.isCarryoverRow(e.record.publicExport()) && !isLoanMetadataUpdate(e.record) &&
+        !isContractRenewalUpdate(e.record))
         throw new BadRequestError("finance_invalid_year");
       return e.next();
     },
