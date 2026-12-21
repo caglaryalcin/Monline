@@ -375,6 +375,9 @@ export function SubscriptionsPage() {
       {historySubscription ? (
         <SubscriptionHistoryDialog
           sub={historySubscription}
+          currencyCode={
+            currencies.find((currency) => currency.id === historySubscription.currency)?.code
+          }
           userId={userId}
           onClose={() => setHistorySubscription(null)}
         />

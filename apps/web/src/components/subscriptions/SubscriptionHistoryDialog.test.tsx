@@ -23,7 +23,7 @@ vi.mock("@/lib/utils", async (importOriginal) => {
   const actual = await importOriginal<typeof Utils>();
   return {
     ...actual,
-    formatPrice: (value: number, symbol: string) => `${value.toFixed(2)} ${symbol}`,
+    formatPrice: (value: number, symbol: string) => `${value.toFixed(2)}${symbol}`,
     formatDate: (value: string) => `date(${value})`,
   };
 });
@@ -143,7 +143,7 @@ describe("SubscriptionHistoryDialog", () => {
     renderDialog();
 
     expect(await screen.findByText("total_spent")).toBeInTheDocument();
-    expect(screen.getByText("80.00 $")).toBeInTheDocument();
+    expect(screen.getByText("80.00$")).toBeInTheDocument();
     expect(
       screen.getByText("history_since:date(2026-01-01) · history_payments:8"),
     ).toBeInTheDocument();
@@ -154,8 +154,8 @@ describe("SubscriptionHistoryDialog", () => {
       .map((item) => item.querySelector("p")?.textContent);
     expect(labels).toEqual(["history_event_price_changed", "history_event_created"]);
 
-    expect(screen.getAllByText("10.00 $")).toHaveLength(2);
-    expect(screen.getByText("12.00 $")).toBeInTheDocument();
+    expect(screen.getAllByText("10.00$")).toHaveLength(2);
+    expect(screen.getByText("12.00$")).toBeInTheDocument();
     expect(screen.getByText(/\+20/)).toBeInTheDocument();
     expect(screen.queryByText("confirmed_label")).not.toBeInTheDocument();
   });
@@ -194,7 +194,7 @@ describe("SubscriptionHistoryDialog", () => {
     renderDialog();
 
     expect(await screen.findByText("confirmed_label")).toBeInTheDocument();
-    expect(screen.getByText("45.00 $")).toBeInTheDocument();
+    expect(screen.getByText("45.00$")).toBeInTheDocument();
     expect(screen.getByText("history_payments:3")).toBeInTheDocument();
     expect(screen.getByText("history_confirmed_note")).toBeInTheDocument();
   });
@@ -225,7 +225,7 @@ describe("SubscriptionHistoryDialog", () => {
     renderDialog();
 
     expect(await screen.findByText("no_history_yet")).toBeInTheDocument();
-    expect(screen.getByText("80.00 $")).toBeInTheDocument();
+    expect(screen.getByText("80.00$")).toBeInTheDocument();
   });
 
   it("renders cycle and currency changes as label transitions", async () => {

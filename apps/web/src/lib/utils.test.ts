@@ -112,27 +112,33 @@ describe("formatPrice", () => {
     }
   });
 
-  it("keeps legacy output when the setting or currency is absent", () => {
-    expect(formatPrice(30, "$", { currencyCode: "USD", locale: "en-US" })).toBe("30.00 $");
-    expect(formatPrice(30, "¤", { showCurrencyCode: true, locale: "en-US" })).toBe("30.00 ¤");
+  it("joins the amount and symbol when the setting or currency code is absent", () => {
+    expect(formatPrice(30, "$", { currencyCode: "USD", locale: "en-US" })).toBe("30.00$");
+    expect(formatPrice(30, "¤", { showCurrencyCode: true, locale: "en-US" })).toBe("30.00¤");
   });
   it("formats price with symbol", () => {
-    expect(formatPrice(9.99, "$")).toBe("9.99 $");
+    expect(formatPrice(9.99, "$")).toBe("9.99$");
+  });
+
+  it("formats amounts when only the currency code is available", () => {
+    const options = { currencyCode: "USD", locale: "en-US" };
+    expect(formatPrice(30, undefined, options)).toBe("30.00$");
+    expect(formatPrice(30, undefined, { ...options, showCurrencyCode: true })).toBe("$30.00 USD");
   });
 
   it("always shows two decimal places", () => {
-    expect(formatPrice(10, "€")).toBe("10.00 €");
+    expect(formatPrice(10, "€")).toBe("10.00€");
   });
 
   it.each([
     ["JPY", "¥"],
     ["KRW", "₩"],
   ])("omits decimals for zero-decimal currency %s", (currencyCode, symbol) => {
-    expect(formatPrice(1000, symbol, { currencyCode })).toBe(`1,000 ${symbol}`);
+    expect(formatPrice(1000, symbol, { currencyCode })).toBe(`1,000${symbol}`);
   });
 
   it("uses the ISO precision for currencies with three decimals", () => {
-    expect(formatPrice(1, "د.ب", { currencyCode: "BHD" })).toBe("1.000 د.ب");
+    expect(formatPrice(1, "د.ب", { currencyCode: "BHD" })).toBe("1.000د.ب");
   });
 
   it("respects custom locale (pt-BR uses comma separator)", () => {

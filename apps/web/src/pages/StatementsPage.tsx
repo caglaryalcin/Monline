@@ -28,9 +28,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { api } from "@/lib/api";
 import client from "@/lib/client";
-import { numberFormatter } from "@/lib/numberFormat";
 import { queryKeys } from "@/lib/queryKeys";
 import {
   detectStatement,
@@ -67,6 +67,7 @@ export function StatementsPage() {
 }
 
 function StatementWorkspace({ userId }: { userId: string }) {
+  const formatPrice = usePriceFormatter();
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -153,7 +154,7 @@ function StatementWorkspace({ userId }: { userId: string }) {
         Math.abs(row.amount * 100 - Math.round(row.amount * 100)) < 0.00001,
     );
   const money = (amount: number, currency: string) =>
-    numberFormatter({ style: "currency", currency }).format(amount);
+    formatPrice(amount, undefined, { currencyCode: currency });
   const monthLabel = (value: string) =>
     new Intl.DateTimeFormat(i18n.language.replace("_", "-"), {
       month: "long",

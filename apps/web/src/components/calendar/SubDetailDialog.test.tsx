@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   toMain: vi.fn((price: number) => price * 2),
   daysUntil: vi.fn(() => 3),
   formatDate: vi.fn(() => "Mar 10, 2026"),
-  formatPrice: vi.fn((price: number, symbol: string) => `${price} ${symbol}`),
+  formatPrice: vi.fn((price: number, symbol: string) => `${price}${symbol}`),
   sanitizeHref: vi.fn((href: string) => href),
 }));
 
@@ -276,7 +276,7 @@ describe("SubDetailDialog", () => {
       />,
     );
     expect(screen.getByText("paid")).toBeInTheDocument();
-    expect(screen.getAllByText(/15 \$/)).toHaveLength(2);
+    expect(screen.getAllByText(/15\$/)).toHaveLength(2);
   });
 
   it("renders currency conversion when cur differs from mainCurrency (lines 127-131)", () => {
@@ -357,7 +357,7 @@ describe("SubDetailDialog", () => {
       />,
     );
 
-    expect(screen.getByText("10 $")).toBeInTheDocument();
+    expect(screen.getByText("10$")).toBeInTheDocument();
     expect(screen.queryByText("Streaming")).not.toBeInTheDocument();
     expect(screen.queryByText("Visa")).not.toBeInTheDocument();
     expect(screen.queryByText("Daniel")).not.toBeInTheDocument();
@@ -383,7 +383,7 @@ describe("SubDetailDialog", () => {
       />,
     );
 
-    expect(screen.getByText("10 $")).toBeInTheDocument();
+    expect(screen.getByText("10$")).toBeInTheDocument();
   });
 
   it("renders paid status without amount or proof link when they are absent", () => {
@@ -442,7 +442,7 @@ describe("SubDetailDialog", () => {
       />,
     );
 
-    expect(screen.getAllByText(/15 \$/)).toHaveLength(2);
+    expect(screen.getAllByText(/15\$/)).toHaveLength(2);
   });
 
   it("forwards dialog onOpenChange to onClose", () => {
@@ -494,7 +494,7 @@ describe("SubDetailDialog", () => {
     expect(screen.queryByText("mark_as_paid")).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        (_, element) => element?.tagName === "P" && element.textContent === "+500 $",
+        (_, element) => element?.tagName === "P" && element.textContent === "+500$",
       ),
     ).toBeInTheDocument();
   });

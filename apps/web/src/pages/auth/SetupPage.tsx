@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { SUPPORTED_LANGUAGES } from "@/lib/languages";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ const STEPS = ["setup_account", "setup_defaults", "setup_notifications", "setup_
 
 export function SetupPage() {
   const { t, i18n } = useTranslation();
+  const formatPrice = usePriceFormatter();
   const navigate = useNavigate();
   const { user, isAdmin, isLoading, refreshUser } = useAuth();
   const search = setupRoute.useSearch();
@@ -504,7 +506,10 @@ export function SetupPage() {
                       [t("username"), values.username],
                       [t("email"), values.email],
                       [t("main_currency"), values.currency],
-                      [t("budget_this_month"), `${values.budget} ${values.currency}`],
+                      [
+                        t("budget_this_month"),
+                        formatPrice(Number(values.budget), undefined, { currencyCode: values.currency }),
+                      ],
                       [
                         t("language"),
                         SUPPORTED_LANGUAGES.find((language) => language.code === values.language)

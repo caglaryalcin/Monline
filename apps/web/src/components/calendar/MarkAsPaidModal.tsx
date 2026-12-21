@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { useLogoSearch } from "@/hooks/useLogoSearch";
 import { isValidISODate } from "@/lib/dateInput";
@@ -17,7 +18,7 @@ import { editedPaymentDate, paymentDateForRecord } from "@/lib/paymentDate";
 import { editablePaymentNotes } from "@/lib/paymentNotes";
 import { subscriptionAmount } from "@/lib/subscriptionTrial";
 import { toast } from "@/lib/toast";
-import { formatDate, formatPrice } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { paymentRecordsService } from "@/services/paymentRecords";
 import type { PaymentRecord, Subscription } from "@/types";
 
@@ -45,7 +46,8 @@ export function MarkAsPaidModal({
   onSaved,
   t,
 }: MarkAsPaidModalProps) {
-  const cur = sub.expand?.currency;
+  const formatPrice = usePriceFormatter();
+  const cur = existingRecord?.expand?.currency ?? sub.expand?.currency;
   const dueDate = toDateStr(date);
   const alreadyPaid = !!existingRecord?.paid_at;
   const editing = mode === "edit" || alreadyPaid;

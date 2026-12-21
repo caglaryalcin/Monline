@@ -358,7 +358,7 @@
   "backup_codes": "Yedek Kodlar",
   "show_original_price": "Orijinal fiyatı göster",
   "show_currency_code": "Para birimi kodlarını göster",
-  "show_currency_code_desc": "Tüm para birimlerinde abonelik fiyatının yanında para birimi kodunu gösterin (örneğin ₺300,00 TRY).",
+  "show_currency_code_desc": "Monline genelinde tutarları ₺300,00 TRY biçiminde gösterir. Ayar kapalıyken tutarlar 300,00₺ biçiminde görünür.",
   "hide_disabled": "Pasif abonelikleri gizle",
   "disabled_to_bottom": "Pasifleri alta taşı",
   "subscription_progress": "Ödeme dönemi ilerlemesini göster",

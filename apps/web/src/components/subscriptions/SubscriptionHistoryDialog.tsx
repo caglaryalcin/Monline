@@ -10,9 +10,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { isCredit } from "@/lib/recordTypes";
-import { cn, formatDate, formatPrice } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { subscriptionHistoryService } from "@/services/subscriptionHistory";
 import type { Subscription, SubscriptionHistory } from "@/types";
 
@@ -48,12 +49,18 @@ function TotalCard({
   );
 }
 
-function EntryValue({ entry, symbol }: { entry: HistoryEntry; symbol: string }) {
+function EntryValue({
+  entry,
+  formatAmount,
+}: {
+  entry: HistoryEntry;
+  formatAmount: (amount: number) => string;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5 text-sm">
       {entry.fromPrice !== null && (
         <span className="font-mono text-muted-foreground line-through">
-          {formatPrice(entry.fromPrice, symbol)}
+          {formatAmount(entry.fromPrice)}
         </span>
       )}
       {entry.fromText && <span className="text-muted-foreground">{entry.fromText}</span>}
@@ -61,7 +68,7 @@ function EntryValue({ entry, symbol }: { entry: HistoryEntry; symbol: string }) 
         <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
       )}
       {entry.toPrice !== null && (
-        <span className="font-mono font-bold">{formatPrice(entry.toPrice, symbol)}</span>
+        <span className="font-mono font-bold">{formatAmount(entry.toPrice)}</span>
       )}
       {entry.toText && <span className="font-medium">{entry.toText}</span>}
       {entry.changePercent !== null && (
@@ -86,9 +93,19 @@ function EntryValue({ entry, symbol }: { entry: HistoryEntry; symbol: string }) 
   );
 }
 
-function HistoryContent({ history, credit }: { history: SubscriptionHistory; credit: boolean }) {
+function HistoryContent({
+  history,
+  credit,
+  currencyCode,
+}: {
+  history: SubscriptionHistory;
+  credit: boolean;
+  currencyCode?: string;
+}) {
   const { t } = useTranslation();
+  const formatPrice = usePriceFormatter();
   const symbol = history.subscription.currency_symbol || "$";
+  const formatAmount = (value: number) => formatPrice(value, symbol, { currencyCode });
   const totals = history.totals;
   const entries = toHistoryEntries(history.events);
 
@@ -105,14 +122,14 @@ function HistoryContent({ history, credit }: { history: SubscriptionHistory; cre
         <TotalCard
           highlight
           label={credit ? t("total_received") : t("total_spent")}
-          value={formatPrice(totals.estimated_total, symbol)}
+          value={formatAmount(totals.estimated_total)}
           caption={spentCaption}
           note={t("history_estimate_note")}
         />
         {totals.paid_payments > 0 && (
           <TotalCard
             label={t("confirmed_label")}
-            value={formatPrice(totals.paid_total, symbol)}
+            value={formatAmount(totals.paid_total)}
             caption={t("history_payments", { payments: totals.paid_payments })}
             note={t("history_confirmed_note")}
           />
@@ -137,7 +154,7 @@ function HistoryContent({ history, credit }: { history: SubscriptionHistory; cre
                   {entry.backfilled ? ` · ${t("history_backfilled")}` : ""}
                 </p>
               </div>
-              <EntryValue entry={entry} symbol={symbol} />
+              <EntryValue entry={entry} formatAmount={formatAmount} />
             </li>
           ))}
         </ol>
@@ -148,10 +165,12 @@ function HistoryContent({ history, credit }: { history: SubscriptionHistory; cre
 
 export function SubscriptionHistoryDialog({
   sub,
+  currencyCode = sub.expand?.currency?.code,
   userId,
   onClose,
 }: {
   sub: Subscription;
+  currencyCode?: string;
   userId: string;
   onClose: () => void;
 }) {
@@ -187,7 +206,7 @@ export function SubscriptionHistoryDialog({
           </p>
         )}
 
-        {data && <HistoryContent history={data} credit={isCredit(sub)} />}
+        {data && <HistoryContent history={data} credit={isCredit(sub)} currencyCode={currencyCode} />}
       </DialogContent>
     </Dialog>
   );

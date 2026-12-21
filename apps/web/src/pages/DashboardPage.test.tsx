@@ -189,8 +189,8 @@ describe("DashboardPage", () => {
   it("applies the currency-code preference to summary and budget amounts", () => {
     const { Wrapper } = createQueryClientWrapper();
     const { rerender } = render(<DashboardPage />, { wrapper: Wrapper });
-    expect(screen.getByText("total_yearly:125.00 $")).toBeInTheDocument();
-    expect(screen.getByText("budget:100.00 $")).toBeInTheDocument();
+    expect(screen.getByText("total_yearly:125.00$")).toBeInTheDocument();
+    expect(screen.getByText("budget:100.00$")).toBeInTheDocument();
 
     mocks.user!.show_currency_code = true;
     rerender(<DashboardPage />);
@@ -215,7 +215,7 @@ describe("DashboardPage", () => {
     const { Wrapper } = createQueryClientWrapper();
     const { rerender } = render(<DashboardPage />, { wrapper: Wrapper });
     expect(screen.getByText("forecast:20.3")).toBeInTheDocument();
-    expect(screen.getByText("next_month_cost:90.00 $")).toBeInTheDocument();
+    expect(screen.getByText("next_month_cost:90.00$")).toBeInTheDocument();
     mocks.budgetError = true;
     rerender(<DashboardPage />);
     expect(screen.getByText("forecast:")).toBeInTheDocument();
@@ -236,10 +236,10 @@ describe("DashboardPage", () => {
       target: { value: "2025" },
     });
     expect(mocks.usePaidTotals).toHaveBeenLastCalledWith("user-1", 2025);
-    expect(screen.getByText("total_weekly:10.00 $")).toBeInTheDocument();
-    expect(screen.getByText("total_monthly:40.00 $")).toBeInTheDocument();
-    expect(screen.getByText("total_yearly:480.00 $")).toBeInTheDocument();
-    expect(screen.getByText("next_month_cost:90.00 $")).toBeInTheDocument();
+    expect(screen.getByText("total_weekly:10.00$")).toBeInTheDocument();
+    expect(screen.getByText("total_monthly:40.00$")).toBeInTheDocument();
+    expect(screen.getByText("total_yearly:480.00$")).toBeInTheDocument();
+    expect(screen.getByText("next_month_cost:90.00$")).toBeInTheDocument();
     expect(screen.getByText("forecast:90")).toBeInTheDocument();
   });
 
@@ -249,13 +249,13 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />, { wrapper: Wrapper });
 
-    expect(screen.getByText("total_weekly:7.00 $")).toBeInTheDocument();
-    expect(screen.getByText("total_monthly:25.00 $")).toBeInTheDocument();
-    expect(screen.getByText("total_yearly:125.00 $")).toBeInTheDocument();
-    expect(screen.getByText("next_month_cost:90.00 $")).toBeInTheDocument();
-    expect(screen.queryByText("total_yearly:600.00 $")).not.toBeInTheDocument();
+    expect(screen.getByText("total_weekly:7.00$")).toBeInTheDocument();
+    expect(screen.getByText("total_monthly:25.00$")).toBeInTheDocument();
+    expect(screen.getByText("total_yearly:125.00$")).toBeInTheDocument();
+    expect(screen.getByText("next_month_cost:90.00$")).toBeInTheDocument();
+    expect(screen.queryByText("total_yearly:600.00$")).not.toBeInTheDocument();
     expect(screen.getByText("history:1")).toBeInTheDocument();
-    expect(screen.getByText("budget:100.00 $")).toBeInTheDocument();
+    expect(screen.getByText("budget:100.00$")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /dashboard_show/ })).not.toBeInTheDocument();
     expect(screen.queryByText("dashboard_preview_label")).not.toBeInTheDocument();
 
@@ -301,6 +301,6 @@ describe("DashboardPage", () => {
     const { Wrapper } = createQueryClientWrapper();
     render(<DashboardPage />, { wrapper: Wrapper });
 
-    expect(screen.getByText("total_monthly:25.00 $")).toBeInTheDocument();
+    expect(screen.getByText("total_monthly:25.00$")).toBeInTheDocument();
   });
 });

@@ -14,6 +14,8 @@ import { api } from "@/lib/api";
 import { authService } from "@/services/auth";
 import type { User } from "@/types";
 
+import { ShowCurrencyCodeContext } from "./CurrencyDisplayContext";
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
@@ -165,7 +167,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, isLoading, isAdmin, login, logout, refreshUser],
   );
 
-  return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={contextValue}>
+      <ShowCurrencyCodeContext.Provider value={user?.show_currency_code ?? false}>
+        {children}
+      </ShowCurrencyCodeContext.Provider>
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

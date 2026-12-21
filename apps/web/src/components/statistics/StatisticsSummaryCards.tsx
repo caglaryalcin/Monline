@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { formatPrice } from "@/lib/utils";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 
 interface StatisticsSummaryCardsProps {
   mainCode?: string;
@@ -18,6 +18,7 @@ export function StatisticsSummaryCards({
   totalMonthly,
   totalYearly,
 }: StatisticsSummaryCardsProps) {
+  const formatPrice = usePriceFormatter();
   const { t } = useTranslation();
 
   return (

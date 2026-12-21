@@ -19,8 +19,9 @@ import {
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { isCredit } from "@/lib/recordTypes";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { Currency, PaymentRecord } from "@/types";
 
 import { CalendarDayMenu } from "./CalendarDayMenu";
@@ -86,6 +87,7 @@ export function CalendarMonthCard({
   onSelectDate,
   onAddHistorical,
 }: CalendarMonthCardProps) {
+  const formatPrice = usePriceFormatter();
   const { t, i18n } = useTranslation();
   const drag = useCalendarDrag(onMovePayment, movingPayment, onPrev, onNext);
   const weeks = Math.max(1, Math.ceil(allCells.length / 7));

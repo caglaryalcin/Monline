@@ -16,11 +16,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemedSelect } from "@/components/ui/themed-select";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { api } from "@/lib/api";
 import { type BackfillSelection, localToday } from "@/lib/backfillPayments";
 import { CYCLE_NAME_KEYS } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
-import { numberFormatter } from "@/lib/numberFormat";
 import { queryKeys } from "@/lib/queryKeys";
 import { nextStatementPaymentDate } from "@/lib/statementPaymentDate";
 import { type ReviewTransaction, validStatementDate } from "@/lib/statements";
@@ -269,6 +269,7 @@ function ImportForm({
   setBusy: (value: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const formatPrice = usePriceFormatter();
   const queryClient = useQueryClient();
   const today = localToday();
   const eligible = (row: ReviewTransaction) => validStatementDate(row.date) && row.date <= today;
@@ -586,10 +587,7 @@ function ImportForm({
         }
         const combinableDays = [...selectedByDate].filter(([, items]) => items.length > 1);
         const formatAmount = (amount: number) =>
-          numberFormatter({
-            style: "currency",
-            currency: group.currency,
-          }).format(amount);
+          formatPrice(amount, currency?.symbol, { currencyCode: group.currency });
         return (
           <section
             key={group.key}
@@ -705,10 +703,7 @@ function ImportForm({
                       )}
                     </span>
                     <span className="shrink-0 tabular-nums">
-                      {numberFormatter({
-                        style: "currency",
-                        currency: row.currency,
-                      }).format(row.amount)}
+                      {formatAmount(row.amount)}
                     </span>
                   </label>
                 );

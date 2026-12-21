@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import type { SubscriptionFormValues } from "@/hooks/useSubscriptionForm";
 import { localToday } from "@/lib/backfillPayments";
 import { subscriptionPrice } from "@/lib/subscriptionTrial";
-import { formatPrice } from "@/lib/utils";
 import type { Currency, Subscription } from "@/types";
 
 export function SubscriptionPriceChangesEditor({ control, errors, currency, savedChanges }: {
@@ -18,6 +18,7 @@ export function SubscriptionPriceChangesEditor({ control, errors, currency, save
   currency?: Currency;
   savedChanges?: Subscription["price_changes"];
 }) {
+  const formatPrice = usePriceFormatter();
   const { t } = useTranslation();
   const { fields, append, remove } = useFieldArray({ control, name: "price_changes" });
   const price = useWatch({ control, name: "price" });

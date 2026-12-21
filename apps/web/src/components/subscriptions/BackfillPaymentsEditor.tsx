@@ -6,9 +6,9 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { backfillDates, type BackfillSelection, localToday } from "@/lib/backfillPayments";
 import type { BusinessCalendar } from "@/lib/lastWeekday";
-import { numberFormatter } from "@/lib/numberFormat";
 import { subscriptionAmount } from "@/lib/subscriptionTrial";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/types";
@@ -74,6 +74,7 @@ export function BackfillPaymentsEditor({
   onChange,
 }: Props) {
   const { t, i18n } = useTranslation();
+  const formatPrice = usePriceFormatter();
   const [enabled, setEnabled] = useState(false);
   const [chosenStart, setChosenStart] = useState<string | null>(null);
   const rangeStart = chosenStart ?? start;
@@ -174,9 +175,7 @@ export function BackfillPaymentsEditor({
       year: "numeric",
     }).format(new Date(date + "T12:00:00"));
   const total = selected.reduce((sum, row) => sum + (row.amount ?? 0), 0);
-  const totalLabel = numberFormatter(
-    currency?.code ? { style: "currency", currency: currency.code } : {},
-  ).format(total);
+  const totalLabel = formatPrice(total, currency?.symbol, { currencyCode: currency?.code });
 
   return (
     <fieldset disabled={disabled} className="space-y-3 rounded-xl border bg-muted/20 p-4">

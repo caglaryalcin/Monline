@@ -11,10 +11,11 @@ import type {
 } from "@/components/statistics/statistics.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ThemedSelect } from "@/components/ui/themed-select";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { usePersistentExpandedItems } from "@/hooks/usePersistentDisclosure";
 import type { CategoryCostMode } from "@/lib/categoryPeriodCosts";
 import { numberFormatter } from "@/lib/numberFormat";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface StatisticsDistributionCardProps {
   userId?: string;
@@ -55,6 +56,7 @@ export function StatisticsDistributionCard({
   isLoading,
   hasError,
 }: StatisticsDistributionCardProps) {
+  const formatPrice = usePriceFormatter();
   const { t, i18n } = useTranslation();
   const [expandedCategories, toggleCategory] = usePersistentExpandedItems(
     userId,

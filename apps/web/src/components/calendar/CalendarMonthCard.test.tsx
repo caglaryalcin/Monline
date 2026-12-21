@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
       `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
   ),
   toMain: vi.fn((price: number) => price),
-  formatPrice: vi.fn((price: number, symbol: string) => `${price.toFixed(2)} ${symbol}`),
+  formatPrice: vi.fn((price: number, symbol: string) => `${price.toFixed(2)}${symbol}`),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -293,7 +293,7 @@ describe("CalendarMonthCard", () => {
       />,
     );
 
-    expect(screen.getByText("10.00 $")).toBeInTheDocument();
+    expect(screen.getByText("10.00$")).toBeInTheDocument();
     expect(screen.getByText("Netflix")).toBeInTheDocument();
     expect(screen.getByText("Spotify")).toBeInTheDocument();
     expect(screen.getByText("Drive")).toBeInTheDocument();
@@ -546,7 +546,7 @@ describe("CalendarMonthCard", () => {
 
     expect(screen.getByText("A")).toBeInTheDocument();
     expect(screen.getByText("Archive")).toBeInTheDocument();
-    expect(screen.queryByText("15.00 $")).not.toBeInTheDocument();
+    expect(screen.queryByText("15.00$")).not.toBeInTheDocument();
   });
 
   it("keeps credits out of the day total and marks their amount as incoming", () => {
@@ -587,10 +587,10 @@ describe("CalendarMonthCard", () => {
       />,
     );
 
-    expect(screen.queryByText("520.00 $")).not.toBeInTheDocument();
-    expect(screen.getAllByText("20.00 $")).toHaveLength(1);
+    expect(screen.queryByText("520.00$")).not.toBeInTheDocument();
+    expect(screen.getAllByText("20.00$")).toHaveLength(1);
     expect(
-      screen.getByText((_, element) => element?.textContent === "+500.00 $"),
+      screen.getByText((_, element) => element?.textContent === "+500.00$"),
     ).toBeInTheDocument();
   });
 });

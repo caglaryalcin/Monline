@@ -6,17 +6,18 @@ import { parseLocalDate } from "@/components/calendar/types";
 import { StatisticsDistributionCard } from "@/components/statistics/StatisticsDistributionCard";
 import { StatisticsPaymentsCard } from "@/components/statistics/StatisticsPaymentsCard";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { type CategoryCostMode, categoryPeriodCosts } from "@/lib/categoryPeriodCosts";
 import { historyMonth } from "@/lib/costHistory";
 import { buildPaymentStatistics } from "@/lib/paymentStatistics";
 import { queryKeys } from "@/lib/queryKeys";
-import { formatPrice } from "@/lib/utils";
 import { currenciesService } from "@/services/currencies";
 import { paymentRecordsService } from "@/services/paymentRecords";
 import { subscriptionsService } from "@/services/subscriptions";
 
 export function StatisticsPage() {
+  const formatPrice = usePriceFormatter();
   const { t, i18n } = useTranslation();
   const language = i18n?.resolvedLanguage ?? i18n?.language ?? "en";
   const [year, month, day] = useLocalToday().split("-").map(Number);

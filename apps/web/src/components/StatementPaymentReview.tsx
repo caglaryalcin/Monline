@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { displayDateInput } from "@/lib/dateInput";
-import { numberFormatter } from "@/lib/numberFormat";
 
 export interface StatementPaymentReviewItem {
   transaction_ids: string[];
@@ -58,6 +58,7 @@ export function StatementPaymentReview({
   onConfirm: (matches: StatementPaymentMatch[]) => void;
 }) {
   const { t } = useTranslation();
+  const formatPrice = usePriceFormatter();
   const inputId = useId();
   const [choices, setChoices] = useState<Record<string, string>>({});
   const keyFor = (review: StatementPaymentReviewItem) => JSON.stringify(review.transaction_ids);
@@ -67,7 +68,7 @@ export function StatementPaymentReview({
     .filter((choice) => choice && choice !== "new");
   const reused = new Set(payments).size !== payments.length;
   const money = (amount: number, currency: string) =>
-    numberFormatter({ style: "currency", currency }).format(amount);
+    formatPrice(amount, undefined, { currencyCode: currency });
   return (
     <section className="space-y-4" aria-label={t("statement_payment_review_title")}>
       <div

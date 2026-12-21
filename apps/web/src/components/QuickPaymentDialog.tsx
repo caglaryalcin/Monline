@@ -4,8 +4,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import type { QuickPaymentTarget } from "@/lib/quickPayment";
-import { formatDate, formatPrice } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 
 export function QuickPaymentDialog({ target, pending, onClose, onConfirm }: {
   target: QuickPaymentTarget | null;
@@ -14,6 +15,7 @@ export function QuickPaymentDialog({ target, pending, onClose, onConfirm }: {
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
+  const formatPrice = usePriceFormatter();
   if (!target) return null;
   const currency = target.currencyInfo;
   return (

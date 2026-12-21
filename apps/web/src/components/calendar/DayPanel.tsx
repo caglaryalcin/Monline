@@ -4,10 +4,11 @@ import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { formatBillingPeriod } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
 import { isCredit } from "@/lib/recordTypes";
-import { formatDate, formatPrice } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { Currency, PaymentRecord } from "@/types";
 
@@ -50,6 +51,7 @@ export function DayPanel({
   onSelectEntry,
   onClose,
 }: DayPanelProps) {
+  const formatPrice = usePriceFormatter();
   const dateLabel = formatDate(toDateStr(new Date(year, month - 1, day)));
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const thisDay = new Date(year, month - 1, day);

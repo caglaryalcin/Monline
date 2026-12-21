@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { StatCard } from "@/components/calendar/StatCard";
 import { FinanceAnimationIcon } from "@/components/FinanceAnimationIcon";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { useAnimationPreferences } from "@/hooks/useAnimationPreferences";
-import { formatPrice } from "@/lib/utils";
 import type { Currency } from "@/types";
 
 interface CalendarOverviewProps {
@@ -28,6 +28,7 @@ export function CalendarOverview({
   mainCurrency,
   budgetOverrun = 0,
 }: CalendarOverviewProps) {
+  const formatPrice = usePriceFormatter();
   const { t } = useTranslation();
   const { gifsEnabled } = useAnimationPreferences();
   const currencySymbol = mainCurrency?.symbol ?? "$";

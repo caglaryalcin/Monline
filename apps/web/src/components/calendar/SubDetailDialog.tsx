@@ -23,13 +23,14 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { formatBillingPeriod } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
 import { editablePaymentNotes, isRecoveredPaymentNote } from "@/lib/paymentNotes";
 import { isCredit } from "@/lib/recordTypes";
 import type { SubscriptionNotRenewedActions } from "@/lib/subscriptionNotRenewed";
 import { subscriptionAmount } from "@/lib/subscriptionTrial";
-import { daysUntil, formatDate, formatPrice, sanitizeHref } from "@/lib/utils";
+import { daysUntil, formatDate, sanitizeHref } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { paymentRecordsService } from "@/services/paymentRecords";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
@@ -75,6 +76,7 @@ export function SubDetailDialog({
   movingPayment,
   t,
 }: SubDetailDialogProps) {
+  const formatPrice = usePriceFormatter();
   const [moveDate, setMoveDate] = useState(toDateStr(date));
   const cur =
     paymentRecord?.expand?.currency ??

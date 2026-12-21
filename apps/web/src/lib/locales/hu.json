@@ -364,7 +364,7 @@
   "backup_codes": "Biztonsági kódok",
   "show_original_price": "Eredeti ár megjelenítése",
   "show_currency_code": "Pénznemkódok megjelenítése",
-  "show_currency_code_desc": "Jelenítse meg a pénznemkódot az előfizetési árak mellett minden pénznemhez (például 30,00 USD).",
+  "show_currency_code_desc": "Az összegek megjelenítése a Monline egészében €30,00 EUR formátumban. Kikapcsolva az összegek 30,00€ formátumban jelennek meg.",
   "hide_disabled": "Az inaktív előfizetések elrejtése",
   "disabled_to_bottom": "Inaktív áthelyezés lefelé",
   "subscription_progress": "Az előfizetés folyamatának megjelenítése",

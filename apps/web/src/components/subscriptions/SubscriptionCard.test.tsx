@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
     ) =>
       options?.showCurrencyCode && options.currencyCode
         ? `${symbol}${price.toFixed(2)} ${options.currencyCode}`
-        : `${price.toFixed(2)} ${symbol}`,
+        : `${price.toFixed(2)}${symbol}`,
   ),
   formatDate: vi.fn(() => "Apr 10, 2026"),
   daysUntil: vi.fn((_date: string) => 3),
@@ -322,7 +322,7 @@ describe("SubscriptionCard", () => {
         onDelete={vi.fn()}
       />,
     );
-    expect(screen.getByText("10.00 ₺")).toBeInTheDocument();
+    expect(screen.getByText("10.00₺")).toBeInTheDocument();
     rerender(
       <SubscriptionCard
         sub={sub}
@@ -336,8 +336,8 @@ describe("SubscriptionCard", () => {
         onDelete={vi.fn()}
       />,
     );
-    expect(screen.getByText("500.00 ₺")).toBeInTheDocument();
-    expect(screen.queryByText("10.00 ₺")).not.toBeInTheDocument();
+    expect(screen.getByText("500.00₺")).toBeInTheDocument();
+    expect(screen.queryByText("10.00₺")).not.toBeInTheDocument();
   });
   beforeEach(() => {
     vi.clearAllMocks();
@@ -378,7 +378,7 @@ describe("SubscriptionCard", () => {
 
     expect(screen.getByText("Netflix")).toBeInTheDocument();
     expect(screen.getByText("Streaming")).toBeInTheDocument();
-    expect(screen.getByText("20.00 $")).toBeInTheDocument();
+    expect(screen.getByText("20.00$")).toBeInTheDocument();
     expect(screen.getByText("monthly", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText("next_payment")).toBeInTheDocument();
     expect(screen.queryByText("next")).not.toBeInTheDocument();
@@ -562,7 +562,7 @@ describe("SubscriptionCard", () => {
 
     expect(screen.getByText("Bonus")).toBeInTheDocument();
     expect(screen.getByText("credit_income")).toBeInTheDocument();
-    expect(screen.getByText("+500.00 $")).toBeInTheDocument();
+    expect(screen.getByText("+500.00$")).toBeInTheDocument();
     expect(screen.getByText("one_time")).toBeInTheDocument();
     expect(screen.getByText("received_on")).toBeInTheDocument();
     expect(screen.queryByText("billing_cycle")).not.toBeInTheDocument();
@@ -758,7 +758,7 @@ describe("SubscriptionCard", () => {
         "https://cdn.example.com/netflix.png",
       );
       expect(screen.getByText("Streaming")).toBeInTheDocument();
-      expect(screen.getByText("20.00 $")).toBeInTheDocument();
+      expect(screen.getByText("20.00$")).toBeInTheDocument();
       expect(screen.getByText("monthly", { selector: "p" })).toBeInTheDocument();
       expect(screen.getByText("next_payment")).toBeInTheDocument();
       expect(screen.getByText("Apr 10, 2026")).toBeInTheDocument();
@@ -814,7 +814,7 @@ describe("SubscriptionCard", () => {
       expect(screen.getByText("B")).toBeInTheDocument();
       expect(screen.getByText("credit_income")).toBeInTheDocument();
       expect(screen.getByText("inactive_label")).toBeInTheDocument();
-      expect(screen.getByText("+20.00 $")).toBeInTheDocument();
+      expect(screen.getByText("+20.00$")).toBeInTheDocument();
       expect(screen.getByText("one_time")).toBeInTheDocument();
       expect(screen.queryByText("received_on")).not.toBeInTheDocument();
 

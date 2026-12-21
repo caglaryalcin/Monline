@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   getPaymentRecord: vi.fn(),
   toDateStr: vi.fn((date: Date) => date.toISOString().slice(0, 10)),
   toMain: vi.fn((price: number) => price * 2),
-  formatPrice: vi.fn((price: number, symbol: string) => `${price} ${symbol}`),
+  formatPrice: vi.fn((price: number, symbol: string) => `${price}${symbol}`),
 }));
 
 vi.mock("@/components/calendar/types", async (importOriginal) => {
@@ -144,7 +144,7 @@ describe("DayPanel", () => {
     );
 
     expect(screen.getByText("1 subscription ·")).toBeInTheDocument();
-    expect(screen.getAllByText("10 $")).toHaveLength(2);
+    expect(screen.getAllByText("10$")).toHaveLength(2);
     expect(screen.getByText("Streaming")).toBeInTheDocument();
     expect(screen.getByText("billing_preset_monthly")).toBeInTheDocument();
     expect(screen.getByText("paid")).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe("DayPanel", () => {
       />,
     );
 
-    expect(screen.getByText("10 $")).toBeInTheDocument();
+    expect(screen.getByText("10$")).toBeInTheDocument();
   });
 
   it("shows overdue badge and circledot in no-logo div when isOverdue is true", () => {

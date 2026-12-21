@@ -364,7 +364,7 @@
   "backup_codes": "Backup Codes",
   "show_original_price": "Show original price",
   "show_currency_code": "Show currency codes",
-  "show_currency_code_desc": "Show the currency code beside subscription prices for every currency (for example, $30.00 USD).",
+  "show_currency_code_desc": "Show amounts as $30.00 USD across Monline. Turn off to display 30.00$.",
   "hide_disabled": "Hide inactive subscriptions",
   "disabled_to_bottom": "Move inactive to bottom",
   "subscription_progress": "Show subscription progress",

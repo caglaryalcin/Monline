@@ -8,8 +8,9 @@ import type {
   StatisticsPieDatum,
 } from "@/components/statistics/statistics.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { numberFormatter } from "@/lib/numberFormat";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface StatisticsBreakdownCardProps {
   data: StatisticsPieDatum[];
@@ -28,6 +29,7 @@ export function StatisticsBreakdownCard({
   totalMonthly,
   categoryDetails,
 }: StatisticsBreakdownCardProps) {
+  const formatPrice = usePriceFormatter();
   const { t } = useTranslation();
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 

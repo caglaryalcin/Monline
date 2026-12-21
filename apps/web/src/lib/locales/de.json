@@ -342,7 +342,7 @@
   "backup_codes": "Backup-Codes",
   "show_original_price": "Originalpreis anzeigen",
   "show_currency_code": "Währungscodes anzeigen",
-  "show_currency_code_desc": "Den Währungscode bei Abonnementpreisen für jede Währung anzeigen (zum Beispiel €30,00 EUR).",
+  "show_currency_code_desc": "Beträge in ganz Monline als €30,00 EUR anzeigen. Ist die Einstellung aus, erscheint 30,00€.",
   "hide_disabled": "Inaktive Abonnements ausblenden",
   "disabled_to_bottom": "Inaktive nach unten verschieben",
   "subscription_progress": "Abonnementfortschritt anzeigen",

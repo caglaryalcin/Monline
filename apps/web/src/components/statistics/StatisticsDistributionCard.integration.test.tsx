@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 import type * as Recharts from "recharts";
 
+import { ShowCurrencyCodeContext } from "@/contexts/CurrencyDisplayContext";
 import { categoryPeriodCosts } from "@/lib/categoryPeriodCosts";
 import type { PaymentRecord, Subscription } from "@/types";
 
@@ -131,7 +132,7 @@ it("shows changed period totals even when recurring categories keep the same per
       ]}
     />,
   );
-  expect(screen.getAllByText("240.00 $").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("240.00$").length).toBeGreaterThan(0);
   expect(screen.getByText("Streaming (25%)")).toBeInTheDocument();
   rerender(
     <StatisticsDistributionCard
@@ -145,7 +146,28 @@ it("shows changed period totals even when recurring categories keep the same per
       ]}
     />,
   );
-  expect(screen.getAllByText("480.00 $").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("480.00$").length).toBeGreaterThan(0);
   expect(screen.getByText("Streaming (25%)")).toBeInTheDocument();
-  expect(screen.queryByText("240.00 $")).not.toBeInTheDocument();
+  expect(screen.queryByText("240.00$")).not.toBeInTheDocument();
+});
+
+it("updates Statistics amounts when the account enables currency codes", () => {
+  const card = (
+    <StatisticsDistributionCard
+      title="Categories"
+      mainCode="USD"
+      mainSymbol="$"
+      data={[{ name: "Streaming", value: 30 }]}
+    />
+  );
+  const { rerender } = render(
+    <ShowCurrencyCodeContext.Provider value={false}>{card}</ShowCurrencyCodeContext.Provider>,
+  );
+  expect(screen.getAllByText("30.00$").length).toBeGreaterThan(0);
+
+  rerender(
+    <ShowCurrencyCodeContext.Provider value>{card}</ShowCurrencyCodeContext.Provider>,
+  );
+  expect(screen.getAllByText("$30.00 USD").length).toBeGreaterThan(0);
+  expect(screen.queryByText("30.00$")).not.toBeInTheDocument();
 });

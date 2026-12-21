@@ -22,15 +22,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { type CostHistoryPoint, historyMonth, yearMonths } from "@/lib/costHistory";
 import type { CostHistoryPaymentDetails } from "@/lib/costHistoryPayments";
-import { numberFormatter } from "@/lib/numberFormat";
 
 interface CostHistoryCardProps {
   data: CostHistoryPoint[];
   formatValue: (value: number) => string;
   currencySymbol?: string;
+  currencyCode?: string;
   isLoading?: boolean;
   hasError?: boolean;
   className?: string;
@@ -45,6 +46,7 @@ export function CostHistoryCard({
   data,
   formatValue,
   currencySymbol = "$",
+  currencyCode,
   isLoading,
   hasError,
   className = "lg:col-span-2",
@@ -55,6 +57,7 @@ export function CostHistoryCard({
   paymentDetails,
 }: CostHistoryCardProps) {
   const { t, i18n } = useTranslation();
+  const formatPrice = usePriceFormatter();
   const language = i18n?.resolvedLanguage ?? i18n?.language ?? "en";
   const fillId = `history-${useId().replace(/:/g, "")}`;
   const currentYear = Number(useLocalToday().slice(0, 4));
@@ -78,18 +81,12 @@ export function CostHistoryCard({
   const classic = variant === "classic";
   const lineColor = classic ? "hsl(var(--primary))" : "var(--history-line)";
   const forecastColor = "hsl(var(--muted-foreground))";
-  const axisNumber = numberFormatter({
-    notation: "standard",
-    useGrouping: false,
-    maximumFractionDigits: 0,
-  });
-  const groupedAxisNumber = numberFormatter({
-    notation: "standard",
-    useGrouping: true,
-    maximumFractionDigits: 0,
-  });
   const formatAxisValue = (value: number) =>
-    `${(Math.abs(Math.round(value)) >= 10000 ? groupedAxisNumber : axisNumber).format(value)}\u00a0${currencySymbol}`;
+    formatPrice(value, currencySymbol, {
+      currencyCode,
+      fractionDigits: 0,
+      useGrouping: Math.abs(Math.round(value)) >= 10000,
+    });
   const maximum = Math.max(
     0,
     ...chartData.flatMap((point) => [point.cost ?? 0, point.forecast ?? 0]),

@@ -138,6 +138,7 @@ export function DashboardPage() {
               paymentDetails={monthlyBudget.paymentDetails}
               formatValue={formatValue}
               currencySymbol={summaryData?.mainSymbol ?? "$"}
+              currencyCode={summaryData?.mainCode}
               isLoading={summary.isLoading || yearlyCosts.isLoading || monthlyBudget.isLoading}
               hasError={!!yearlyCosts.error || monthlyBudget.hasError || summary.isError}
               className=""

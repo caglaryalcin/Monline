@@ -2,7 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import i18n from "i18next";
 import { twMerge } from "tailwind-merge";
 
-import { resolveNumberLocale } from "@/lib/numberFormat";
+import { numberFormatter, resolveNumberLocale } from "@/lib/numberFormat";
 import { automaticLogoUrls } from "@/lib/subscriptionLogo";
 import { subscriptionsService } from "@/services/subscriptions";
 import type { Currency, Subscription } from "@/types";
@@ -38,10 +38,12 @@ export function getColorForSub(sub: Subscription, index: number): string {
   return EVENT_COLORS[(hash + index) % EVENT_COLORS.length];
 }
 
-interface PriceFormatOptions {
+export interface PriceFormatOptions {
   currencyCode?: string;
   locale?: string;
   showCurrencyCode?: boolean;
+  fractionDigits?: number;
+  useGrouping?: boolean;
 }
 
 export function getCurrencyFractionDigits(currencyCode?: string): number {
@@ -61,25 +63,45 @@ export function getCurrencyFractionDigits(currencyCode?: string): number {
 
 export function formatPrice(
   price: number,
-  symbol: string,
+  symbol: string | undefined,
   options: PriceFormatOptions | string = {},
 ): string {
   const opts = typeof options === "string" ? {} : options;
   const locale = typeof options === "string" ? options : (options.locale ?? resolveNumberLocale());
-  const fractionDigits = getCurrencyFractionDigits(opts.currencyCode);
+  const code = opts.currencyCode?.trim().toUpperCase();
+  const fractionDigits = opts.fractionDigits ?? getCurrencyFractionDigits(code);
 
   let amount: string;
   try {
-    amount = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
-    }).format(price);
+    amount = numberFormatter(
+      {
+        minimumFractionDigits: fractionDigits,
+        maximumFractionDigits: fractionDigits,
+        useGrouping: opts.useGrouping,
+      },
+      locale,
+    ).format(price);
   } catch {
     amount = price.toFixed(fractionDigits);
   }
 
-  const code = opts.showCurrencyCode ? opts.currencyCode?.trim().toUpperCase() : undefined;
-  return code ? `${symbol}${amount} ${code}` : `${amount} ${symbol}`;
+  const displaySymbol = symbol?.trim() || currencySymbol(code, locale);
+  return opts.showCurrencyCode && code
+    ? `${displaySymbol}${amount} ${code}`
+    : `${amount}${displaySymbol}`;
+}
+
+function currencySymbol(code: string | undefined, locale: string): string {
+  if (!code) return "";
+  try {
+    return (
+      numberFormatter({ style: "currency", currency: code, currencyDisplay: "narrowSymbol" }, locale)
+        .formatToParts(0)
+        .find((part) => part.type === "currency")?.value ?? ""
+    );
+  } catch {
+    return "";
+  }
 }
 
 export function toMonthly(price: number, cycleName: string, frequency: number): number {

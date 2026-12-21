@@ -113,7 +113,7 @@ it("redraws SVG sectors and keeps the visible percentages in sync with the table
   await waitFor(() => {
     const tooltip = container.querySelector(".recharts-tooltip-wrapper")!;
     expect(tooltip).toHaveStyle({ visibility: "visible" });
-    expect(within(tooltip as HTMLElement).getByText("80.00 $")).toBeInTheDocument();
+    expect(within(tooltip as HTMLElement).getByText("80.00$")).toBeInTheDocument();
   });
 });
 

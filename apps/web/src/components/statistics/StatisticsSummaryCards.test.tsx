@@ -20,9 +20,9 @@ describe("StatisticsSummaryCards", () => {
     );
 
     expect(screen.getByText("total_monthly")).toBeInTheDocument();
-    expect(screen.getByText("100.00 $")).toBeInTheDocument();
+    expect(screen.getByText("100.00$")).toBeInTheDocument();
     expect(screen.getByText("total_yearly")).toBeInTheDocument();
-    expect(screen.getByText("1,200.00 $")).toBeInTheDocument();
+    expect(screen.getByText("1,200.00$")).toBeInTheDocument();
     expect(screen.getByText("subscriptions")).toBeInTheDocument();
     expect(screen.getByText("6")).toBeInTheDocument();
   });
@@ -38,7 +38,7 @@ describe("StatisticsSummaryCards", () => {
       />,
     );
 
-    expect(screen.getByText("1,000 ¥")).toBeInTheDocument();
-    expect(screen.getByText("12,000 ¥")).toBeInTheDocument();
+    expect(screen.getByText("1,000¥")).toBeInTheDocument();
+    expect(screen.getByText("12,000¥")).toBeInTheDocument();
   });
 });
