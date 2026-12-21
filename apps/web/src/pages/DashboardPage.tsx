@@ -75,6 +75,7 @@ export function DashboardPage() {
   const formatValue = (value: number) =>
     formatPrice(value, summaryData?.mainSymbol ?? "$", {
       currencyCode: summaryData?.mainCode,
+      showCurrencyCode: user?.show_currency_code,
     });
 
   const { budget, chartData, totalCredits } = useDashboardDerivedData({

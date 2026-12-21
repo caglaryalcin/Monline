@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { queryKeys } from "@/lib/queryKeys";
-import type * as Utils from "@/lib/utils";
 import { createQueryClientWrapper } from "@/test/query-client";
 import type { User } from "@/types";
 
@@ -61,14 +60,6 @@ vi.mock("@/services/yearlyCosts", () => ({
   },
 }));
 
-vi.mock("@/lib/utils", async (importOriginal) => {
-  const actual = await importOriginal<typeof Utils>();
-  return {
-    ...actual,
-    formatPrice: (value: number, symbol: string) => `${value} ${symbol}`,
-  };
-});
-
 vi.mock("@/components/dashboard/SummaryCard", () => ({
   SummaryCard: ({ title, value, icon, iconClass }: { title: string; value: string; icon: React.ReactNode; iconClass?: string }) => (
     <div>
@@ -106,7 +97,9 @@ vi.mock("@/components/dashboard/CostHistoryCard", () => ({
 }));
 
 vi.mock("@/components/dashboard/BudgetOverviewCard", () => ({
-  BudgetOverviewCard: ({ budget }: { budget: number }) => <div>budget:{budget}</div>,
+  BudgetOverviewCard: ({ budget, formatValue }: { budget: number; formatValue: (value: number) => string }) => (
+    <div>budget:{formatValue(budget)}</div>
+  ),
 }));
 
 import { DashboardPage } from "./DashboardPage";
@@ -175,6 +168,7 @@ describe("DashboardPage", () => {
           { name: "2026/12", cost: 100 },
         ],
         mainSymbol: "$",
+        mainCode: "USD",
       },
       isLoading: false,
     });
@@ -192,6 +186,22 @@ describe("DashboardPage", () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it("applies the currency-code preference to summary and budget amounts", () => {
+    const { Wrapper } = createQueryClientWrapper();
+    const { rerender } = render(<DashboardPage />, { wrapper: Wrapper });
+    expect(screen.getByText("total_yearly:125.00 $")).toBeInTheDocument();
+    expect(screen.getByText("budget:100.00 $")).toBeInTheDocument();
+
+    mocks.user!.show_currency_code = true;
+    rerender(<DashboardPage />);
+
+    expect(screen.getByText("total_weekly:$7.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("total_monthly:$25.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("total_yearly:$125.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("next_month_cost:$90.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("budget:$100.00 USD")).toBeInTheDocument();
+  });
+
   it("uses dated payment forecasts without changing the next-month card and hides incomplete forecasts on errors", () => {
     mocks.paymentForecasts = [{ name: "2026/10", cost: 20.3 }];
     mocks.budgetEntries = [
@@ -205,7 +215,7 @@ describe("DashboardPage", () => {
     const { Wrapper } = createQueryClientWrapper();
     const { rerender } = render(<DashboardPage />, { wrapper: Wrapper });
     expect(screen.getByText("forecast:20.3")).toBeInTheDocument();
-    expect(screen.getByText("next_month_cost:90 $")).toBeInTheDocument();
+    expect(screen.getByText("next_month_cost:90.00 $")).toBeInTheDocument();
     mocks.budgetError = true;
     rerender(<DashboardPage />);
     expect(screen.getByText("forecast:")).toBeInTheDocument();
@@ -226,10 +236,10 @@ describe("DashboardPage", () => {
       target: { value: "2025" },
     });
     expect(mocks.usePaidTotals).toHaveBeenLastCalledWith("user-1", 2025);
-    expect(screen.getByText("total_weekly:10 $")).toBeInTheDocument();
-    expect(screen.getByText("total_monthly:40 $")).toBeInTheDocument();
-    expect(screen.getByText("total_yearly:480 $")).toBeInTheDocument();
-    expect(screen.getByText("next_month_cost:90 $")).toBeInTheDocument();
+    expect(screen.getByText("total_weekly:10.00 $")).toBeInTheDocument();
+    expect(screen.getByText("total_monthly:40.00 $")).toBeInTheDocument();
+    expect(screen.getByText("total_yearly:480.00 $")).toBeInTheDocument();
+    expect(screen.getByText("next_month_cost:90.00 $")).toBeInTheDocument();
     expect(screen.getByText("forecast:90")).toBeInTheDocument();
   });
 
@@ -239,13 +249,13 @@ describe("DashboardPage", () => {
 
     render(<DashboardPage />, { wrapper: Wrapper });
 
-    expect(screen.getByText("total_weekly:7 $")).toBeInTheDocument();
-    expect(screen.getByText("total_monthly:25 $")).toBeInTheDocument();
-    expect(screen.getByText("total_yearly:125 $")).toBeInTheDocument();
-    expect(screen.getByText("next_month_cost:90 $")).toBeInTheDocument();
-    expect(screen.queryByText("total_yearly:600 $")).not.toBeInTheDocument();
+    expect(screen.getByText("total_weekly:7.00 $")).toBeInTheDocument();
+    expect(screen.getByText("total_monthly:25.00 $")).toBeInTheDocument();
+    expect(screen.getByText("total_yearly:125.00 $")).toBeInTheDocument();
+    expect(screen.getByText("next_month_cost:90.00 $")).toBeInTheDocument();
+    expect(screen.queryByText("total_yearly:600.00 $")).not.toBeInTheDocument();
     expect(screen.getByText("history:1")).toBeInTheDocument();
-    expect(screen.getByText("budget:100")).toBeInTheDocument();
+    expect(screen.getByText("budget:100.00 $")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /dashboard_show/ })).not.toBeInTheDocument();
     expect(screen.queryByText("dashboard_preview_label")).not.toBeInTheDocument();
 
@@ -291,6 +301,6 @@ describe("DashboardPage", () => {
     const { Wrapper } = createQueryClientWrapper();
     render(<DashboardPage />, { wrapper: Wrapper });
 
-    expect(screen.getByText("total_monthly:25 $")).toBeInTheDocument();
+    expect(screen.getByText("total_monthly:25.00 $")).toBeInTheDocument();
   });
 });

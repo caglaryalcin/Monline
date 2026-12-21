@@ -101,6 +101,7 @@ test("does not recreate a moved occurrence on its original date", (t) => {
 });
 
 test("checks the confirmed amount and currency against current server data", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now });
   const f = fixture(t);
   assert.throws(() => f.pay({ expected_amount: 99 }), /quick_payment_changed/);
   assert.throws(() => f.pay({ expected_currency: "another-currency" }), /quick_payment_changed/);
