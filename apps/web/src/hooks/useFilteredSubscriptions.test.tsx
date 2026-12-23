@@ -26,6 +26,31 @@ function getSubscription(overrides: Partial<Subscription> = {}): Subscription {
 }
 
 describe("useFilteredSubscriptions", () => {
+  it("combines the payer with either a selected payment account or method", () => {
+    const subscriptions = [
+      getSubscription({ id: "by-account", payer: "person-1", payment_account: "shared-id" }),
+      getSubscription({ id: "by-method", payer: "person-1", payment_method: "method-1" }),
+      getSubscription({ id: "other-payer", payer: "person-2", payment_account: "shared-id" }),
+      getSubscription({ id: "other-method", payer: "person-1", payment_method: "shared-id" }),
+    ];
+
+    const { result } = renderHook(() =>
+      useFilteredSubscriptions({
+        subscriptions,
+        searchTerm: "",
+        filters: {
+          ...INITIAL_SUBSCRIPTION_FILTERS,
+          members: ["person-1"],
+          payments: ["account:shared-id", "method-1"],
+        },
+        sort: "name",
+        sortDir: "asc",
+      }),
+    );
+
+    expect(result.current.map((subscription) => subscription.id)).toEqual(["by-account", "by-method"]);
+  });
+
   it("applies and removes the saved hide-inactive preference immediately", () => {
     const subscriptions = [
       getSubscription({ id: "active" }),

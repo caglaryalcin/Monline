@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   listCurrencies: vi.fn(),
   listCategories: vi.fn(),
   listPaymentMethods: vi.fn(),
+  listPaymentAccounts: vi.fn(),
   listHousehold: vi.fn(),
   deleteSubscription: vi.fn(),
   deleteAllSubscriptions: vi.fn(),
@@ -86,6 +87,12 @@ vi.mock("@/services/categories", () => ({
 vi.mock("@/services/paymentMethods", () => ({
   paymentMethodsService: {
     listForForm: mocks.listPaymentMethods,
+  },
+}));
+
+vi.mock("@/services/paymentAccounts", () => ({
+  paymentAccountsService: {
+    list: mocks.listPaymentAccounts,
   },
 }));
 
@@ -321,6 +328,7 @@ describe("SubscriptionsPage", () => {
     ]);
     mocks.listCategories.mockResolvedValue([{ id: "cat-1", name: "Streaming" }]);
     mocks.listPaymentMethods.mockResolvedValue([{ id: "pm-1", name: "Visa" }]);
+    mocks.listPaymentAccounts.mockResolvedValue([]);
     mocks.listHousehold.mockResolvedValue([{ id: "hh-1", name: "Daniel" }]);
     mocks.deleteSubscription.mockResolvedValue(undefined);
     mocks.cloneSubscription.mockResolvedValue(undefined);

@@ -24,6 +24,30 @@ const categories: Category[] = [
 ];
 
 describe("SubscriptionsFiltersPanel", () => {
+  it("toggles payer and payment choices without clearing the other filter", () => {
+    const onChange = vi.fn();
+    render(
+      <SubscriptionsFiltersPanel
+        categories={[]}
+        members={[{ id: "member-1", name: "Daniel" }]}
+        payments={[{ id: "account:account-1", name: "Visa" }]}
+        filters={{ ...defaultFilters, members: ["member-1"] }}
+        onChange={onChange}
+      />,
+    );
+
+    const payer = screen.getByRole("button", { name: "Daniel" });
+    expect(payer).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Visa" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...defaultFilters,
+      members: ["member-1"],
+      payments: ["account:account-1"],
+    });
+    fireEvent.click(payer);
+    expect(onChange).toHaveBeenLastCalledWith(defaultFilters);
+  });
+
   it("renders state filter buttons (all, active, inactive)", () => {
     render(
       <SubscriptionsFiltersPanel categories={[]} filters={defaultFilters} onChange={vi.fn()} />,

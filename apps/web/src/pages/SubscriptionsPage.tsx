@@ -30,6 +30,7 @@ import { categoriesService } from "@/services/categories";
 import { currenciesService } from "@/services/currencies";
 import { fixerService } from "@/services/fixer";
 import { householdService } from "@/services/household";
+import { paymentAccountsService } from "@/services/paymentAccounts";
 import { paymentMethodsService } from "@/services/paymentMethods";
 import { subscriptionsService } from "@/services/subscriptions";
 import type { Subscription } from "@/types";
@@ -90,6 +91,12 @@ export function SubscriptionsPage() {
     enabled: !!userId,
   });
 
+  const { data: paymentAccounts = [] } = useQuery({
+    queryKey: ["payment_accounts", userId],
+    queryFn: () => paymentAccountsService.list(userId),
+    enabled: !!userId && showFilters,
+  });
+
   const { data: household = [] } = useQuery({
     queryKey: queryKeys.household.all(userId),
     queryFn: () => householdService.list(userId),
@@ -99,6 +106,18 @@ export function SubscriptionsPage() {
   });
 
   const mainCurrency = currencies.find((currency) => currency.is_main);
+  const paymentAccountNames = new Set(paymentAccounts.map((account) => account.name));
+  const paymentOptions = [
+    ...paymentAccounts.map(({ id, name }) => ({ id: `account:${id}`, name })),
+    ...paymentMethods.map(({ id, name }) => ({
+      id,
+      name: paymentAccountNames.has(name) ? `${name} · ${t("payment_method")}` : name,
+    })),
+  ];
+  const paymentFilterLabel = [
+    paymentAccounts.length > 0 && t("payment_account"),
+    paymentMethods.length > 0 && t("payment_method"),
+  ].filter(Boolean).join(" / ");
 
   const statusMutation = useMutation({
     mutationFn: ({ id, inactive }: { id: string; inactive: boolean }) =>
@@ -293,6 +312,9 @@ export function SubscriptionsPage() {
       {showFilters ? (
         <SubscriptionsFiltersPanel
           categories={categories}
+          members={household}
+          payments={paymentOptions}
+          paymentLabel={paymentFilterLabel}
           filters={filters}
           onChange={setFilters}
         />
