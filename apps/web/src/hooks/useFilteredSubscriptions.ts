@@ -61,7 +61,8 @@ export function useFilteredSubscriptions({
 
     if (filters.payments.length > 0) {
       result = result.filter((subscription) =>
-        filters.payments.includes(subscription.payment_method ?? ""),
+        filters.payments.includes(subscription.payment_method ?? "") ||
+        (!!subscription.credit_card && filters.payments.includes(`card:${subscription.credit_card}`)),
       );
     }
 

@@ -32,7 +32,7 @@ import { useLocalToday } from "@/hooks/useLocalToday";
 import { usePersistentDisclosure } from "@/hooks/usePersistentDisclosure";
 import { useQuickPayments } from "@/hooks/useQuickPayments";
 import { useSubscriptionSort } from "@/hooks/useSubscriptionSort";
-import { creditCardsKey } from "@/lib/creditCards";
+import { creditCardLabel, creditCardsKey } from "@/lib/creditCards";
 import { installmentSchedule, manualInstallmentSchedule } from "@/lib/installmentSchedule";
 import { queryKeys } from "@/lib/queryKeys";
 import { EMPTY_SPENDING, isBillRecord, spendingKey, subscriptionSection } from "@/lib/spending";
@@ -140,6 +140,14 @@ export function SubscriptionSections({
     queryFn: creditCardsService.list,
     enabled: !!userId && section === "installments",
   }).data?.cards;
+  const paymentOptions = [
+    ...paymentMethods,
+    ...(creditCards ?? []).map((card) => ({ id: `card:${card.id}`, name: creditCardLabel(card) })),
+  ];
+  const paymentFilterLabel = [
+    paymentMethods.length > 0 && t("payment_method"),
+    !!creditCards?.length && t("finance_credit_card"),
+  ].filter(Boolean).join(" / ");
 
   const debts = useQuery({
     queryKey: cardDebtsKey(userId),
@@ -478,6 +486,9 @@ export function SubscriptionSections({
       {showFilters && section !== "loans" ? (
         <SubscriptionsFiltersPanel
           categories={categories}
+          members={household}
+          payments={paymentOptions}
+          paymentLabel={paymentFilterLabel}
           filters={filters}
           onChange={setFilters}
         />
