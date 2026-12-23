@@ -1,4 +1,5 @@
 import { parseLocalDate, toDateStr } from "@/components/calendar/types";
+import { convertCurrencyAmount, mainCurrencyPrecision } from "@/lib/currencyAmounts";
 import {
   type FinanceData,
   type FinanceRow,
@@ -139,14 +140,16 @@ export function buildFinancePaymentStatistics({
     } else month.ledger!.push({ row, amount, count: 1, dates: [date] });
     month.count++;
   }
+  const precision = mainCurrencyPrecision(currencies);
+  const scale = 10 ** precision;
   for (const month of [...upcoming, ...income]) {
-    const storedTotal =
-      (month.ledger ?? []).reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100;
-    if (validRate) month.total = Math.round((month.total + storedTotal * ledgerRate!) * 100) / 100;
+    let minorUnits = Math.round(month.total * scale);
     for (const item of month.ledger ?? []) {
-      item.amount = Math.round(item.amount * ledgerRate! * 100) / 100;
+      item.amount = convertCurrencyAmount(item.amount, 1, ledgerRate!, precision);
+      minorUnits += Math.round(item.amount * scale);
       item.dates.sort();
     }
+    month.total = minorUnits / scale;
   }
   return { paid: payments.paid, upcoming, income };
 }

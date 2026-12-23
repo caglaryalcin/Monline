@@ -1,4 +1,5 @@
 import { toDateOnly } from "@/components/calendar/types";
+import { convertCurrencyAmount, getCurrencyFractionDigits } from "@/lib/currencyAmounts";
 import { isCredit } from "@/lib/recordTypes";
 import { paymentOwnerId, withStandalonePayments } from "@/lib/standalonePayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
@@ -14,7 +15,8 @@ export function recordedPayments(
       .filter((sub) => !isCredit(sub))
       .map((sub) => [sub.id, sub]),
   );
-  const mainRate = currencies.find((currency) => currency.is_main)?.rate || 1;
+  const main = currencies.find((currency) => currency.is_main);
+  const precision = getCurrencyFractionDigits(main?.code);
   const currencyById = new Map(currencies.map((currency) => [currency.id, currency]));
   const unique = new Map<string, { record: PaymentRecord; paidAt: Date }>();
   for (const record of records) {
@@ -27,15 +29,18 @@ export function recordedPayments(
   }
   return [...unique.values()].map(({ record, paidAt }) => {
     const subscription = subscriptionById.get(paymentOwnerId(record))!;
-    const currency = currencyById.get(subscription.currency) ?? subscription.expand?.currency;
+    const currency = record.currency
+      ? currencyById.get(record.currency) ?? record.expand?.currency
+      : currencyById.get(subscription.currency) ?? subscription.expand?.currency;
+    const rate = currency?.rate ?? (record.currency ? 0 : 1);
     const validAmount =
       typeof record.amount === "number" && Number.isFinite(record.amount) && record.amount >= 0;
     return {
       record,
       subscription,
       paidAt,
-      amount: validAmount
-        ? Number(((record.amount! / (currency?.rate || 1)) * mainRate).toFixed(2))
+      amount: validAmount && Number.isFinite(rate) && rate > 0
+        ? convertCurrencyAmount(record.amount!, rate, main?.rate || 1, precision)
         : null,
     };
   });

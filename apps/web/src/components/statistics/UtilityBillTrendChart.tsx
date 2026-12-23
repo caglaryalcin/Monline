@@ -87,7 +87,7 @@ function ChartMarker({
 }
 
 export function UtilityBillTrendChart({
-  series: { id, name, kind, currency, year, years, points, yearComparison },
+  series: { id, name, kind, currency, year, years, points, yearComparison, annualUsageByYear },
   monthName,
   wide,
 }: {
@@ -114,6 +114,9 @@ export function UtilityBillTrendChart({
   const formatRateTick = (value: number) => `${shortNumber.format(value)} ${rateCurrency}`;
   const rateNumber = numberFormatter(rateNumberOptions);
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
+  const annualQuantity = rateUnit === "kWh"
+    ? numberFormatter({ maximumFractionDigits: 0 })
+    : quantity;
   const percent = numberFormatter({
     style: "percent",
     maximumFractionDigits: 1,
@@ -124,12 +127,17 @@ export function UtilityBillTrendChart({
   const rate = (value: number) => `${rateNumber.format(value)}${rateSuffix}`;
   const comparing = years.length > 1;
   const billedYears = years
-    .filter((value) => points.some((point) => point.billsByYear[value]))
-    .map((value) => ({
-      year: value,
-      prefix: `billsByYear.${value}.`,
-      ...chartYearLine(value, year),
-    }));
+    .flatMap((value) => {
+      const annualUsage = annualUsageByYear.get(value);
+      if (!annualUsage) return [];
+      return [{
+        year: value,
+        prefix: `billsByYear.${value}.`,
+        annualUsage,
+        ...chartYearLine(value, year),
+      }];
+    })
+    .sort((a, b) => a.year - b.year);
   const ratedYears = billedYears.filter(({ year }) =>
     points.some((point) => point.billsByYear[year]?.rate != null),
   );
@@ -199,7 +207,7 @@ export function UtilityBillTrendChart({
       </header>
       <div className="p-2 sm:p-4">
         {comparing && (
-          <div className="px-2 sm:px-0">
+          <div className={cn("px-2 sm:px-0", kind !== "electricity" && "mb-[15px]")}>
             <StatisticsYearLegend baseYear={year} years={billedYears.map((item) => item.year)} />
           </div>
         )}
@@ -248,14 +256,21 @@ export function UtilityBillTrendChart({
               <Tooltip<number, string>
                 contentStyle={tooltipStyle}
                 itemStyle={{ color: "hsl(var(--foreground))" }}
+                separator=""
                 wrapperStyle={comparing ? { pointerEvents: "auto" } : undefined}
                 labelFormatter={(month) => tooltipMonth(String(month))}
-                formatter={(value, label, item) => [
-                  String(item.dataKey).endsWith(".usage")
+                formatter={(value, label, item) => {
+                  const formatted = String(item.dataKey).endsWith(".usage")
                     ? `${quantity.format(value)} ${unit}`
-                    : money(value),
-                  label,
-                ]}
+                    : money(value);
+                  return [
+                    <span className="inline-flex items-start gap-2 tabular-nums">
+                      {item.color && <SeriesDot color={item.color} />}
+                      <span>{label}: {formatted}</span>
+                    </span>,
+                    "",
+                  ];
+                }}
                 content={
                   comparing
                     ? (props) => {
@@ -315,10 +330,13 @@ export function UtilityBillTrendChart({
 
         <div
           className={cn(
-            sideBySide && "grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-x-4",
+            sideBySide && "grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-x-4 gap-y-2",
           )}
         >
-          <div className="mt-2 flex min-w-0 flex-col gap-2 border-t pt-3 sm:mt-3">
+          <div className={cn(
+            "mt-2 min-w-0 gap-2 border-t pt-3 sm:mt-3",
+            sideBySide ? "row-span-3 grid grid-rows-subgrid" : "flex flex-col",
+          )}>
             <div className="flex flex-wrap items-baseline justify-between gap-2 px-2 sm:px-0">
               <h5 className="text-sm font-medium">
                 {rateTitle} ({rateCurrency}/{rateUnit})
@@ -338,11 +356,29 @@ export function UtilityBillTrendChart({
                 </p>
               )}
             </div>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2 text-xs text-muted-foreground sm:px-0">
+              <p>{t("utility_bill_annual_usage")}</p>
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {billedYears.map(({ year, color, annualUsage }) => (
+                  <li key={year} className="inline-flex items-start gap-2 tabular-nums">
+                    {comparing && <SeriesDot color={color} />}
+                    <span>
+                      {year} · {annualUsage.total === null
+                        ? t("utility_bill_annual_usage_unavailable")
+                        : `${annualQuantity.format(annualUsage.total)} ${rateUnit}`}
+                      {annualUsage.total !== null && annualUsage.incomplete && (
+                        <> ({t("utility_bill_annual_usage_incomplete")})</>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
             {ratedYears.length > 0 ? (
               <div
                 className={cn(
                   "min-w-0",
-                  sideBySide ? cn("mt-auto", tierChartHeight) : comparing ? "h-48" : "h-44",
+                  sideBySide ? tierChartHeight : comparing ? "h-48" : "h-44",
                 )}
                 role="group"
                 aria-label={`${name} · ${rateTitle}`}
@@ -448,27 +484,27 @@ export function UtilityBillTrendChart({
           {tierSeries.length > 0 && (
             <div
               className={cn(
-                "flex min-w-0 flex-col gap-2 border-t pt-3",
-                sideBySide ? "mt-2 sm:mt-3" : "mt-3",
+                "min-w-0 gap-2 border-t pt-3",
+                sideBySide ? "mt-2 row-span-3 grid grid-rows-subgrid sm:mt-3" : "mt-3 flex flex-col",
               )}
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 px-2 sm:px-0">
-                <h5 className="text-sm font-medium">
-                  {t("utility_bill_tier_prices")} ({rateCurrency}/kWh)
-                </h5>
-                {comparing && (
-                  <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {ELECTRICITY_TIERS.filter((key) => tierSeries.some((item) => item.key === key)).map((key) => (
-                      <li key={key} className="inline-flex items-baseline gap-1.5">
-                        <SeriesDot color={usageBar} diamond={key === "high"} />
-                        {t(`utility_bill_tier_${key}`)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <h5 className="px-2 text-sm font-medium sm:px-0">
+                {t("utility_bill_tier_prices")} ({rateCurrency}/kWh)
+              </h5>
+              <ul className="flex flex-wrap content-start gap-x-3 gap-y-1 px-2 text-xs text-muted-foreground sm:px-0">
+                {ELECTRICITY_TIERS.map((key) => {
+                  const tier = tierSeries.find((item) => item.key === key);
+                  if (!tier) return null;
+                  return (
+                    <li key={key} className="inline-flex items-start gap-1.5">
+                      <SeriesDot color={comparing ? usageBar : tier.color} diamond={key === "high"} />
+                      {t(`utility_bill_tier_${key}`)}
+                    </li>
+                  );
+                })}
+              </ul>
               <div
-                className={cn("mt-auto min-w-0", tierChartHeight)}
+                className={cn("min-w-0", tierChartHeight)}
                 role="group"
                 aria-label={`${name} · ${t("utility_bill_tier_prices")}`}
               >
@@ -543,7 +579,6 @@ export function UtilityBillTrendChart({
                         );
                       }}
                     />
-                    {!comparing && <Legend iconSize={18} wrapperStyle={{ fontSize: 11 }} />}
                     {tierSeries.map(({ key, year, color, dash, dataKey }) => (
                       <Line
                         key={dataKey}
@@ -551,7 +586,6 @@ export function UtilityBillTrendChart({
                         name={seriesLabel(t(`utility_bill_tier_${key}`), year)}
                         stroke={color}
                         strokeDasharray={dash}
-                        legendType="plainline"
                         strokeWidth={2}
                         dot={<ChartMarker color={color} diamond={key === "high"} />}
                         activeDot={

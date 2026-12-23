@@ -3,6 +3,7 @@ import type {
   StatisticsSubscriptionDetail,
 } from "@/components/statistics/statistics.types";
 import { categoryLabel } from "@/lib/categoryLabel";
+import { mainCurrencyPrecision } from "@/lib/currencyAmounts";
 import { financeRowTag } from "@/lib/finance";
 import type { StatisticsPaymentMonth } from "@/lib/financePaymentStatistics";
 import { buildPaymentStatistics } from "@/lib/paymentStatistics";
@@ -134,9 +135,10 @@ export function categoryPeriodCosts(
   const currentMonth = monthKey(now);
   const trendMonths =
     mode === "upcoming" ? periodMonths.filter((month) => month >= currentMonth) : periodMonths;
+  const precision = mainCurrencyPrecision(currencies);
   const sortedCategories = Array.from(totals, ([name, { value, count, monthlyAmounts }]) => ({
     name,
-    value: Number(value.toFixed(2)),
+    value: Number(value.toFixed(precision)),
     count,
     monthlyAmounts,
   })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
@@ -147,7 +149,7 @@ export function categoryPeriodCosts(
       const amount = monthlyAmounts.get(month);
       return {
         month,
-        amount: Number((amount ?? 0).toFixed(2)),
+        amount: Number((amount ?? 0).toFixed(precision)),
         hasRecordedAmount: amount !== undefined,
       };
     }),
@@ -164,7 +166,7 @@ export function categoryPeriodCosts(
       [...details].map(([name, subscriptions]) => [
         name,
         [...subscriptions.values()]
-          .map((detail) => ({ ...detail, value: Number(detail.value.toFixed(2)) }))
+          .map((detail) => ({ ...detail, value: Number(detail.value.toFixed(precision)) }))
           .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name)),
       ]),
     ),

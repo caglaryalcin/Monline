@@ -79,7 +79,7 @@ export function StatisticsAmountTrends({
             const last = recorded.at(-1);
             const change =
               first && last && first !== last
-                ? Number((last.amount - first.amount).toFixed(2))
+                ? last.amount - first.amount
                 : null;
             const chartYears = (trendYears ?? []).filter((year) =>
               points.some((point) => point.hasRecordedAmount && point.month.startsWith(`${year}/`)),

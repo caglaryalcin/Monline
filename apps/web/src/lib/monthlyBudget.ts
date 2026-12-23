@@ -4,6 +4,7 @@ import {
   toDateOnly,
   toDateStr,
 } from "@/components/calendar/types";
+import { convertCurrencyAmount, getCurrencyFractionDigits } from "@/lib/currencyAmounts";
 import { isCredit, isDateInMonth } from "@/lib/recordTypes";
 import { isVisibleSubscriptionPayment, paymentOwnerId, withStandalonePayments } from "@/lib/standalonePayments";
 import { subscriptionAmount } from "@/lib/subscriptionTrial";
@@ -25,7 +26,8 @@ export function buildMonthlyBudget(
   now = new Date(),
 ) {
   const today = toDateStr(now);
-  const mainRate = currencies.find((currency) => currency.is_main)?.rate || 1;
+  const main = currencies.find((currency) => currency.is_main);
+  const precision = getCurrencyFractionDigits(main?.code);
   const currencyById = new Map(currencies.map((currency) => [currency.id, currency]));
   const recordsBySubscription = new Map<string, PaymentRecord[]>();
   for (const record of records) {
@@ -60,7 +62,7 @@ export function buildMonthlyBudget(
         id: `${subscription.id}:${date}`,
         subscription,
         date,
-        amount: Number(((price / rate) * mainRate).toFixed(2)),
+        amount: convertCurrencyAmount(price, rate, main?.rate || 1, precision),
         status: paid
           ? "paid"
           : date < today

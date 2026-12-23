@@ -1,4 +1,6 @@
-import { getCurrencyFractionDigits } from "@/lib/utils";
+import Decimal from "decimal.js-light";
+
+import { getCurrencyFractionDigits } from "@/lib/currencyAmounts";
 import {
   ELECTRICITY_TIERS,
   type ElectricityTier,
@@ -23,24 +25,44 @@ interface MonthlyUtilityBill {
   tiers: ElectricityTiers;
 }
 
+interface AnnualUtilityUsage {
+  total: number | null;
+  incomplete: boolean;
+}
+
 export function utilityBillTrends(bills: UtilityBill[], year: number, comparisonYears: number[] = []) {
   const years = [year, ...comparisonYears];
-  const yearPrefixes = new Set(years.map(String));
+  const selectedYears = new Set(years);
   const groups = new Map<
     string,
-    { bill: UtilityBill; months: Map<string, MonthlyUtilityAmounts> }
+    {
+      bill: UtilityBill;
+      months: Map<string, MonthlyUtilityAmounts>;
+      annualUsageByYear: Map<number, AnnualUtilityUsage>;
+    }
   >();
   for (const bill of bills) {
-    if (!yearPrefixes.has(bill.month.slice(0, 4))) continue;
+    const billYear = Number(bill.month.slice(0, 4));
+    if (!selectedYears.has(billYear)) continue;
     const id = JSON.stringify([bill.kind, bill.name.normalize("NFC").toLowerCase(), bill.currency]);
-    const group = groups.get(id) ?? { bill, months: new Map<string, MonthlyUtilityAmounts>() };
+    const group = groups.get(id) ?? {
+      bill,
+      months: new Map<string, MonthlyUtilityAmounts>(),
+      annualUsageByYear: new Map<number, AnnualUtilityUsage>(),
+    };
+    const annualUsage = group.annualUsageByYear.get(billYear) ?? { total: null, incomplete: false };
+    const usage = bill.kind === "gas" ? bill.gas_energy_kwh : bill.usage;
+    if (usage == null) annualUsage.incomplete = true;
+    else annualUsage.total = (annualUsage.total ?? 0) + usage;
+    group.annualUsageByYear.set(billYear, annualUsage);
+
     const total: MonthlyUtilityAmounts = group.months.get(bill.month) ?? {
       usage: 0,
       amount: 0,
       tiers: {},
     };
     total.usage += bill.usage;
-    total.amount += bill.amount;
+    total.amount = new Decimal(total.amount).plus(bill.amount).toNumber();
     const tariffPrice = bill.kind === "water" ? bill.water_unit_price : bill.gas_unit_price;
     if (tariffPrice != null) {
       if (total.tariffPrice === undefined) total.tariffPrice = tariffPrice;
@@ -56,17 +78,17 @@ export function utilityBillTrends(bills: UtilityBill[], year: number, comparison
     groups.set(id, group);
   }
 
-  return Array.from(groups, ([id, { bill, months }]) => {
+  return Array.from(groups, ([id, { bill, months, annualUsageByYear }]) => {
     const { kind, name, currency } = bill;
     const precision = getCurrencyFractionDigits(currency);
     const compareBills = (baseline: MonthlyUtilityBill, current: MonthlyUtilityBill) => {
       const sameUsage = baseline.usage === current.usage;
       const baselineRate = kind === "gas" ? baseline.rate : baseline.unitCost;
       const currentRate = kind === "gas" ? current.rate : current.unitCost;
-      let baselineAmount: number | null = null;
-      if (sameUsage) baselineAmount = baseline.amount;
+      let baselineAmount: Decimal | null = null;
+      if (sameUsage) baselineAmount = new Decimal(baseline.amount);
       else if (baseline.usage > 0)
-        baselineAmount = (baseline.amount / baseline.usage) * current.usage;
+        baselineAmount = new Decimal(baseline.amount).times(current.usage).div(baseline.usage);
       return {
         month: baseline.month,
         throughMonth: current.month,
@@ -77,15 +99,16 @@ export function utilityBillTrends(bills: UtilityBill[], year: number, comparison
         effect:
           baselineAmount === null
             ? null
-            : Number((current.amount - baselineAmount).toFixed(precision)),
+            : new Decimal(current.amount).minus(baselineAmount)
+                .toDecimalPlaces(precision, Decimal.ROUND_HALF_UP).toNumber(),
         sameUsage,
       };
     };
     const summaries = new Map<string, MonthlyUtilityBill>(
       Array.from(months, ([month, total]) => {
         const usage = Number(total.usage.toFixed(6));
-        const amount = Number(total.amount.toFixed(precision));
-        const unitCost = usage > 0 ? amount / usage : null;
+        const amount = total.amount;
+        const unitCost = usage > 0 ? new Decimal(amount).div(usage).toNumber() : null;
         const rate = kind === "electricity" ? unitCost : (total.tariffPrice ?? null);
         const tiers: ElectricityTiers = {};
         for (const key of ELECTRICITY_TIERS) {
@@ -98,7 +121,7 @@ export function utilityBillTrends(bills: UtilityBill[], year: number, comparison
             : entries[0].rate;
           tiers[key] = {
             usage: Number(tierUsage.toFixed(6)),
-            amount: Number(tierAmount.toFixed(precision)),
+            amount: tierAmount,
             rate: Number(weightedRate.toFixed(8)),
           };
         }
@@ -130,6 +153,6 @@ export function utilityBillTrends(bills: UtilityBill[], year: number, comparison
     const lastBill = currentBills.at(-1);
     const yearComparison =
       firstBill && lastBill && firstBill !== lastBill ? compareBills(firstBill, lastBill) : null;
-    return { id, kind, name, currency, year, years, points, yearComparison };
+    return { id, kind, name, currency, year, years, points, yearComparison, annualUsageByYear };
   });
 }

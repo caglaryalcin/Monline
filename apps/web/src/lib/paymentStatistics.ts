@@ -1,4 +1,5 @@
 import { getPaymentRecord, parseLocalDate, toDateStr } from "@/components/calendar/types";
+import { mainCurrencyPrecision } from "@/lib/currencyAmounts";
 import { buildMonthlyBudget } from "@/lib/monthlyBudget";
 import { recordedPayments } from "@/lib/recordedPayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
@@ -117,10 +118,11 @@ export function buildPaymentStatistics(
       addPaymentToMonth(month, entry.subscription, entry.amount, entry.date, entry.date);
     }
   }
+  const precision = mainCurrencyPrecision(currencies);
   for (const month of [...paid, ...upcoming]) {
-    month.total = Number(month.total.toFixed(2));
+    month.total = Number(month.total.toFixed(precision));
     month.subscriptions.forEach((item) => {
-      item.amount = Number(item.amount.toFixed(2));
+      item.amount = Number(item.amount.toFixed(precision));
       item.dates?.sort();
     });
     month.subscriptions.sort((a, b) =>

@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import i18n from "i18next";
 import { twMerge } from "tailwind-merge";
 
+import { getCurrencyFractionDigits } from "@/lib/currencyAmounts";
 import { resolveNumberLocale } from "@/lib/numberFormat";
 import { automaticLogoUrls } from "@/lib/subscriptionLogo";
 import { subscriptionsService } from "@/services/subscriptions";
@@ -114,20 +115,7 @@ export function formatCurrency(
   return `${value}${getCurrencySymbol(currency, locale)}`;
 }
 
-export function getCurrencyFractionDigits(currencyCode?: string): number {
-  if (!currencyCode) return 2;
-
-  try {
-    return (
-      numberFormatter("en-US", {
-        style: "currency",
-        currency: currencyCode.toUpperCase(),
-      }).resolvedOptions().maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
-}
+export { getCurrencyFractionDigits };
 
 export function formatPrice(
   price: number,
