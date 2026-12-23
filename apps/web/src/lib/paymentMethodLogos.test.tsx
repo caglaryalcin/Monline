@@ -55,6 +55,8 @@ it("keeps uploaded icons and payment network logos, and never guesses arbitrary 
     "/uploaded/my-card.png",
   ]);
   expect(paymentMethodLogoSources(method("Visa"))).toEqual(["/assets/payments/Visa.png"]);
+  expect(paymentMethodLogoSources(method("Nano"))).toEqual(["/assets/payments/Nano.png"]);
+  expect(paymentMethodLogoSources(method("XNO"))).toEqual(["/assets/payments/Nano.png"]);
   expect(paymentMethodLogoSources(method("Billing card"))).toEqual([]);
   expect(paymentMethodLogoSources(method("Private bank account"))).toEqual([]);
 });
