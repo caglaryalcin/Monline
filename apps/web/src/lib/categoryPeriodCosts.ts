@@ -6,7 +6,7 @@ import { categoryLabel } from "@/lib/categoryLabel";
 import { mainCurrencyPrecision } from "@/lib/currencyAmounts";
 import { financeRowTag } from "@/lib/finance";
 import type { StatisticsPaymentMonth } from "@/lib/financePaymentStatistics";
-import { buildPaymentStatistics } from "@/lib/paymentStatistics";
+import { buildPaymentStatistics, type StatisticsPaymentMatcher } from "@/lib/paymentStatistics";
 import { recordedPayments } from "@/lib/recordedPayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
@@ -27,6 +27,7 @@ export function categoryPeriodCosts(
     records?: PaymentRecord[];
     year?: number;
     upcoming?: StatisticsPaymentMonth[];
+    matchesPayment?: StatisticsPaymentMatcher;
   } = {},
 ) {
   const totals = new Map<
@@ -86,6 +87,7 @@ export function categoryPeriodCosts(
     const end = new Date(last.getFullYear(), last.getMonth() + 1, 1);
     for (const payment of recordedPayments(subscriptions, currencies, options.records ?? [], now)) {
       if (payment.paidAt < dates[0] || payment.paidAt >= end) continue;
+      if (options.matchesPayment && !options.matchesPayment(payment.subscription, payment.record)) continue;
       if (payment.amount === null) {
         unpricedCount++;
         continue;
@@ -103,6 +105,8 @@ export function categoryPeriodCosts(
         months,
         months,
         options.year,
+        undefined,
+        options.matchesPayment,
       ).upcoming;
     for (const month of upcoming) {
       unpricedCount += month.unpricedCount;

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { parseLocalDate } from "@/components/calendar/types";
 import { FinancialStatistics } from "@/components/statistics/FinancialStatistics";
 import { StatisticsDistributionCard } from "@/components/statistics/StatisticsDistributionCard";
+import { StatisticsPaymentFilters } from "@/components/statistics/StatisticsPaymentFilters";
 import { StatisticsPaymentsCard } from "@/components/statistics/StatisticsPaymentsCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,11 +13,15 @@ import { useFinanceCurrency } from "@/hooks/useFinanceCurrency";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { type CategoryCostMode, categoryPeriodCosts } from "@/lib/categoryPeriodCosts";
 import { historyMonth } from "@/lib/costHistory";
+import { creditCardLabel, creditCardsKey } from "@/lib/creditCards";
 import { buildFinancePaymentStatistics } from "@/lib/financePaymentStatistics";
 import { resolveLocale } from "@/lib/locale";
+import type { StatisticsPaymentMatcher } from "@/lib/paymentStatistics";
 import { queryKeys } from "@/lib/queryKeys";
 import { formatPrice } from "@/lib/utils";
+import { creditCardsService } from "@/services/creditCards";
 import { financeService } from "@/services/finance";
+import { paymentMethodsService } from "@/services/paymentMethods";
 import { paymentRecordsService } from "@/services/paymentRecords";
 import { subscriptionsService } from "@/services/subscriptions";
 
@@ -27,6 +32,8 @@ export function StatisticsPage() {
   const [categoryYear, setCategoryYear] = useState(year);
   const [paymentYear, setPaymentYear] = useState(year);
   const [categoryMode, setCategoryMode] = useState<CategoryCostMode>("paid");
+  const [selectedMethods, setSelectedMethods] = useState<string[]>([]);
+  const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
   const { user } = useAuth();
   const userId = user?.id ?? "";
   const financeCurrency = useFinanceCurrency();
@@ -34,6 +41,10 @@ export function StatisticsPage() {
     setCategoryYear(year);
     setPaymentYear(year);
   }, [year, month, userId]);
+  useEffect(() => {
+    setSelectedMethods([]);
+    setSelectedAccounts([]);
+  }, [userId]);
 
   const subscriptionsQuery = useQuery({
     queryKey: queryKeys.subscriptions.all(userId),
@@ -53,6 +64,41 @@ export function StatisticsPage() {
     queryFn: () => paymentRecordsService.listForUser(userId),
     enabled: !!userId,
   });
+
+  const methodsQuery = useQuery({
+    queryKey: queryKeys.paymentMethods.all(userId),
+    queryFn: () => paymentMethodsService.listForForm(userId),
+    enabled: !!userId,
+  });
+  const cardsQuery = useQuery({
+    queryKey: creditCardsKey(userId),
+    queryFn: creditCardsService.list,
+    enabled: !!userId,
+  });
+  const ledgerCards = new Map<string, string>();
+  for (const row of ledgerQuery.data?.finance_rows ?? []) {
+    if (row.expense_type === "credit_card" && !row.is_deleted)
+      ledgerCards.set(row.origin_row || row.id, row.name);
+  }
+  const accounts = [
+    ...(cardsQuery.data?.cards ?? []).map((card) => ({
+      id: `card:${card.id}`,
+      name: creditCardLabel(card),
+    })),
+    ...Array.from(ledgerCards, ([id, name]) => ({ id: `ledger:${id}`, name })),
+  ];
+
+  const matchesPayment = useMemo<StatisticsPaymentMatcher | undefined>(() => {
+    if (!selectedMethods.length && !selectedAccounts.length) return undefined;
+    return (subscription, record, ledgerAccount) => {
+      const method = record?.payment_method || subscription?.payment_method || "";
+      const accountMatches =
+        !selectedAccounts.length ||
+        (!!subscription?.credit_card && selectedAccounts.includes(`card:${subscription.credit_card}`)) ||
+        (!!ledgerAccount && selectedAccounts.includes(`ledger:${ledgerAccount}`));
+      return (!selectedMethods.length || selectedMethods.includes(method)) && accountMatches;
+    };
+  }, [selectedMethods, selectedAccounts]);
 
   const years = [
     ...new Set([
@@ -93,6 +139,7 @@ export function StatisticsPage() {
       records: recordsQuery.data ?? [],
       ledger: ledgerQuery.data,
       ledgerRate: financeCurrency.rate,
+      matchesPayment,
       now,
       year: paymentYear,
     });
@@ -100,6 +147,7 @@ export function StatisticsPage() {
     subscriptionsQuery.data,
     currenciesQuery.data,
     recordsQuery.data,
+    matchesPayment,
     ledgerQuery.data,
     financeCurrency.rate,
     year,
@@ -120,6 +168,7 @@ export function StatisticsPage() {
         mode: categoryMode,
         records: recordsQuery.data ?? [],
         year: categoryYear,
+        matchesPayment,
         upcoming:
           categoryMode === "upcoming"
             ? buildFinancePaymentStatistics({
@@ -128,6 +177,7 @@ export function StatisticsPage() {
                 records: recordsQuery.data ?? [],
                 ledger: ledgerQuery.data,
                 ledgerRate: financeCurrency.rate,
+                matchesPayment,
                 now,
                 year: categoryYear,
               }).upcoming
@@ -138,6 +188,7 @@ export function StatisticsPage() {
     subscriptionsQuery.data,
     currenciesQuery.data,
     recordsQuery.data,
+    matchesPayment,
     categoryYear,
     categoryMode,
     ledgerQuery.data,
@@ -166,6 +217,22 @@ export function StatisticsPage() {
         </TabsList>
         <TabsContent value="overview">
           <div className="space-y-6">
+            <StatisticsPaymentFilters
+              groups={[
+                {
+                  label: t("payment_method"),
+                  options: methodsQuery.data ?? [],
+                  selected: selectedMethods,
+                  onChange: setSelectedMethods,
+                },
+                {
+                  label: t("finance_credit_card"),
+                  options: accounts,
+                  selected: selectedAccounts,
+                  onChange: setSelectedAccounts,
+                },
+              ]}
+            />
             <div>
               <StatisticsPaymentsCard
                 data={payments}

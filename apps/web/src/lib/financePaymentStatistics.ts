@@ -7,7 +7,7 @@ import {
   isCardPaid,
   isFinanceDeficitRow,
 } from "@/lib/finance";
-import { buildPaymentStatistics, type MonthlyPaymentTotal } from "@/lib/paymentStatistics";
+import { buildPaymentStatistics, type MonthlyPaymentTotal, type StatisticsPaymentMatcher } from "@/lib/paymentStatistics";
 import { paymentOwnerId } from "@/lib/standalonePayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
@@ -55,6 +55,7 @@ export function buildFinancePaymentStatistics({
   records,
   ledger,
   ledgerRate,
+  matchesPayment,
   now,
   year,
 }: {
@@ -63,6 +64,7 @@ export function buildFinancePaymentStatistics({
   records: PaymentRecord[];
   ledger?: FinanceData;
   ledgerRate: number | null;
+  matchesPayment?: StatisticsPaymentMatcher;
   now: Date;
   year: number;
 }): StatisticsPaymentsData {
@@ -82,6 +84,7 @@ export function buildFinancePaymentStatistics({
     return rows.get(rowId);
   };
   const recordsById = new Map(records.map((record) => [record.id, record]));
+  const subscriptionsById = new Map(subscriptions.map((subscription) => [subscription.id, subscription]));
   const represented = new Set<string>();
   for (const entry of ledger?.finance_entries ?? []) {
     const row = rowForEntry(entry.row_id, entry.date);
@@ -103,6 +106,7 @@ export function buildFinancePaymentStatistics({
     12,
     year,
     (subscription, date) => represented.has(`${subscription.id}:${date}`),
+    matchesPayment,
   );
   const upcoming: StatisticsPaymentMonth[] = payments.upcoming.map((month) => ({
     ...month,
@@ -126,6 +130,12 @@ export function buildFinancePaymentStatistics({
     const row = rowForEntry(entry.row_id, date);
     if (!row || isFinanceDeficitRow(row) || (row.kind === "expense" && isCardPaid(entry, row)))
       continue;
+    if (matchesPayment && row.kind === "expense") {
+      const record = recordsById.get(entry.source_payment ?? "");
+      const subscription = subscriptionsById.get(record?.subscription_id || row.source_subscription || "");
+      const ledgerAccount = row.expense_type === "credit_card" ? row.origin_row || row.id : undefined;
+      if (!matchesPayment(subscription, record, ledgerAccount)) continue;
+    }
     const month = (row.kind === "expense" ? upcoming : income)[parsed.getMonth()];
     if (!validRate) {
       month.unpricedCount++;
