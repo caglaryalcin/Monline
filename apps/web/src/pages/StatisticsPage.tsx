@@ -163,22 +163,6 @@ export function StatisticsPage() {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="space-y-6">
-        <StatisticsPaymentFilters
-          groups={[
-            {
-              label: t("payment_method"),
-              options: methodsQuery.data ?? [],
-              selected: selectedMethods,
-              onChange: setSelectedMethods,
-            },
-            {
-              label: t("payment_account"),
-              options: accountsQuery.data ?? [],
-              selected: selectedAccounts,
-              onChange: setSelectedAccounts,
-            },
-          ]}
-        />
         <div>
           <StatisticsPaymentsCard
             data={payments}
@@ -189,6 +173,24 @@ export function StatisticsPage() {
             formatValue={(value) => formatPrice(value, mainSymbol, { currencyCode: mainCode })}
             isLoading={loading || recordsQuery.isPending}
             hasError={error || recordsQuery.isError}
+            paymentFilters={
+              <StatisticsPaymentFilters
+                groups={[
+                  {
+                    label: t("payment_method"),
+                    options: methodsQuery.data ?? [],
+                    selected: selectedMethods,
+                    onChange: setSelectedMethods,
+                  },
+                  {
+                    label: t("payment_account"),
+                    options: accountsQuery.data ?? [],
+                    selected: selectedAccounts,
+                    onChange: setSelectedAccounts,
+                  },
+                ]}
+              />
+            }
           />
         </div>
         <div>
