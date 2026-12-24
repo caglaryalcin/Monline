@@ -1,5 +1,6 @@
 const { BadRequestError, ForbiddenError } = require("./errors.cjs");
 const config = require("./server-config.cjs");
+const { parseTelegramThreadId } = require("./telegram-topic.cjs");
 function registerServerConfigApi(app, repository, auth) {
   const admin = (req) => {
     auth.requireUser(req);
@@ -80,6 +81,8 @@ function registerServerConfigApi(app, repository, auth) {
           require("./notification-language.cjs").resolveLanguage(
             req.user.getString("language"),
           );
+      } else if (key === "telegram_thread_id") {
+        data.telegram_thread_id = String(parseTelegramThreadId(value) ?? "");
       } else {
         if (
           !config.credentialFields.includes(key) ||

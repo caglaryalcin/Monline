@@ -6,11 +6,12 @@ const {
 } = require("../runtime.cjs");
 const domainPath = __dirname;
 const { smtpTestMessage } = require("../email-templates.cjs");
+const { BadRequestError } = require("../errors.cjs");
 const { ntfyRequest } = require("./lib/ntfy.js");
 const providerFields = {
   email: [],
   discord: ["discord_webhook_url"],
-  telegram: ["telegram_bot_token", "telegram_chat_id"],
+  telegram: ["telegram_bot_token", "telegram_chat_id", "telegram_thread_id"],
   gotify: ["gotify_url", "gotify_token"],
   pushover: ["pushover_user_key", "pushover_api_token"],
   ntfy: [
@@ -144,7 +145,8 @@ routerAdd("POST", "/api/notifications/test", async (e) => {
           return e.json(400, {
             error: "Token or Chat ID not configured",
           });
-        await require(domainPath + "/lib/notifications.js").sendTelegram(token, chatId, message);
+        const threadId = config.getString("telegram_thread_id");
+        await require(domainPath + "/lib/notifications.js").sendTelegram(token, chatId, message, threadId);
         break;
       }
       case "gotify": {
@@ -321,6 +323,8 @@ routerAdd("POST", "/api/notifications/test", async (e) => {
         });
     }
   } catch (err) {
+    if (err instanceof BadRequestError && err.message === "telegram_thread_id_invalid")
+      return e.json(400, { error: err.message });
     if (err.code === "ntfy_invalid_credentials")
       return e.json(400, { error: err.message });
     return e.json(500, {

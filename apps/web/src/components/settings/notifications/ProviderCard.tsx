@@ -152,6 +152,7 @@ export function ProviderCard({
                 <Input
                   id={`${contentId}-${field.key}`}
                   type={field.type}
+                  inputMode={field.inputMode}
                   disabled={isSaving || saveDisabled || !isEnabled}
                   value={(formData[field.key] as string) || ""}
                   onChange={(e) => onChange(field.key, e.target.value)}

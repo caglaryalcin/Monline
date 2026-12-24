@@ -1,4 +1,5 @@
 const { MailerMessage, httpClient } = require("../../runtime.cjs");
+const { parseTelegramThreadId } = require("../../telegram-topic.cjs");
 const { ntfyRequest } = require("./ntfy.js");
 async function sendDiscord(webhookUrl, title, message) {
   await httpClient.send({
@@ -18,7 +19,8 @@ async function sendDiscord(webhookUrl, title, message) {
     }),
   });
 }
-async function sendTelegram(botToken, chatId, message) {
+async function sendTelegram(botToken, chatId, message, threadId) {
+  const messageThreadId = parseTelegramThreadId(threadId);
   await httpClient.send({
     url: "https://api.telegram.org/bot" + botToken + "/sendMessage",
     method: "POST",
@@ -27,6 +29,7 @@ async function sendTelegram(botToken, chatId, message) {
     },
     body: JSON.stringify({
       chat_id: chatId,
+      ...(messageThreadId === undefined ? {} : { message_thread_id: messageThreadId }),
       text: String(message).replace(
         /\\[\s\S]|```[\s\S]*?```|`[^`\n]*`|\*\*([^\n]+?)\*\*/g,
         (match, bold) => bold === undefined ? match : `*${bold}*`,
@@ -207,7 +210,7 @@ async function dispatchToAllProviders(
     const chatId = notifConfig.getString("telegram_chat_id");
     if (token && chatId)
       try {
-        await sendTelegram(token, chatId, content("telegram").message);
+        await sendTelegram(token, chatId, content("telegram").message, notifConfig.getString("telegram_thread_id"));
       } catch (e) {
         console.log("[Monline] telegram err:", e);
       }
