@@ -78,6 +78,7 @@ export function CostHistoryCard({
   ].sort((left, right) => right - left);
   const chartData = yearMonths(data, selectedYear, forecasts);
   const hasForecast = chartData.some((point) => point.isForecast);
+  const missingExchangeRate = chartData.some((point) => paymentDetails?.[point.name]?.missingExchangeRate);
   const recordedCount = chartData.filter((point) => point.cost !== null).length;
   const classic = variant === "classic";
   const lineColor = classic ? "hsl(var(--primary))" : "var(--history-line)";
@@ -353,6 +354,9 @@ export function CostHistoryCard({
           >
             {t("history_year_empty", { year: selectedYear })}
           </div>
+        )}
+        {!isLoading && !hasError && missingExchangeRate && (
+          <p role="status" className="pt-2 text-xs text-muted-foreground">{t("history_fx_missing")}</p>
         )}
       </CardContent>
     </Card>

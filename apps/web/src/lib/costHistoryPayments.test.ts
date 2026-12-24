@@ -153,3 +153,44 @@ it("forecasts all of next year using dated prices and recorded pending amounts",
   expect(result.forecasts[6]).toEqual({ name: "2027/07", cost: 50 });
   expect(result.forecasts[11]).toEqual({ name: "2027/12", cost: 50 });
 });
+
+const tryCurrency: Currency = {
+  id: "try", code: "TRY", symbol: "₺", name: "Lira", rate: 40.25, is_main: true, user: "user",
+};
+
+it("forecasts foreign payments in the main currency and retains the recorded source amount and currency", () => {
+  const yearly: Subscription = {
+    ...subscription,
+    name: "SimpleLogin",
+    price: 36,
+    next_payment: "2027-03-31",
+    cycle: "yearly",
+    price_changes: [],
+    expand: { ...subscription.expand, cycle: { id: "yearly", name: "Yearly" } },
+  };
+  const euro: Currency = { ...currencies[0], id: "eur", code: "EUR", rate: 0.8, is_main: false };
+  const rates = [{ ...currencies[0], is_main: false }, tryCurrency, euro];
+  const forecast = costHistoryPayments([yearly], rates, [], 2027, now);
+  expect(forecast.details["2027/03"].pending).toEqual([
+    expect.objectContaining({ name: "SimpleLogin", amount: 1449, sourceAmount: { amount: 36, currency: "USD" } }),
+  ]);
+  const result = costHistoryPayments(
+    [yearly],
+    rates,
+    [payment({ due_date: "2027-03-31", amount: 32, currency: euro.id })],
+    2027,
+    now,
+  );
+  expect(result.details["2027/03"].pending).toEqual([
+    expect.objectContaining({ name: "SimpleLogin", amount: 1610, sourceAmount: { amount: 32, currency: "EUR" } }),
+  ]);
+  expect(result.forecasts).toContainEqual({ name: "2027/03", cost: 1610 });
+});
+
+it("omits payments with no usable exchange rate from the main currency forecast", () => {
+  const result = costHistoryPayments(
+    [subscription], [tryCurrency, { ...currencies[0], rate: 0, is_main: false }], [], 2027, now,
+  );
+  expect(result.details["2027/03"]).toMatchObject({ pending: [], missingExchangeRate: true });
+  expect(result.forecasts.find((point) => point.name === "2027/03")).toBeUndefined();
+});

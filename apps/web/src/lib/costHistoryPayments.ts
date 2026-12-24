@@ -1,6 +1,6 @@
 import { toDateOnly, toDateStr } from "@/components/calendar/types";
 import { buildBudgetPeriod } from "@/lib/budgetPeriod";
-import { buildMonthlyBudget } from "@/lib/monthlyBudget";
+import { buildMonthlyBudget, type MonthlyBudgetEntry } from "@/lib/monthlyBudget";
 import { recordedPayments } from "@/lib/recordedPayments";
 import { isCredit } from "@/lib/recordTypes";
 import { paymentOwnerId } from "@/lib/standalonePayments";
@@ -12,10 +12,12 @@ export interface CostHistoryPayment {
   date: string;
   amount: number;
   overdue?: boolean;
+  sourceAmount?: MonthlyBudgetEntry["sourceAmount"];
 }
 export interface CostHistoryPaymentMonth {
   paid: CostHistoryPayment[];
   pending: CostHistoryPayment[];
+  missingExchangeRate?: boolean;
 }
 export type CostHistoryPaymentDetails = Record<string, CostHistoryPaymentMonth>;
 
@@ -52,7 +54,7 @@ export function costHistoryPayments(
         ? buildBudgetPeriod(subscriptions, currencies, records, true, now, 1).entries
         : buildMonthlyBudget(upcoming ? renewing : subscriptions, currencies, records, true, date);
     for (const entry of entries) {
-      if (entry.status === "paid" || !Number.isFinite(entry.amount) || entry.amount < 0) continue;
+      if (entry.status === "paid") continue;
       if (month < currentMonth && !savedPending.has(entry.id)) continue;
       if (
         upcoming &&
@@ -60,12 +62,18 @@ export function costHistoryPayments(
           entry.date < toDateOnly(entry.subscription.next_payment))
       )
         continue;
+      if (month >= currentMonth && entry.missingExchangeRate) {
+        group.missingExchangeRate = true;
+        continue;
+      }
+      if (!Number.isFinite(entry.amount) || entry.amount < 0) continue;
       group.pending.push({
         id: entry.id,
         name: entry.subscription.name,
         date: entry.date,
         amount: entry.amount,
         overdue: entry.date < today,
+        ...(entry.sourceAmount && { sourceAmount: entry.sourceAmount }),
       });
     }
   }
@@ -89,7 +97,7 @@ export function costHistoryPayments(
     .filter(
       ([month, group]) =>
         month >= currentMonth &&
-        (month !== currentMonth || group.pending.length > 0),
+        (group.pending.length > 0 || (month !== currentMonth && !group.missingExchangeRate)),
     )
     .map(([name, group]) => ({
       name,

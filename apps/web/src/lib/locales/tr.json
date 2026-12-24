@@ -964,6 +964,8 @@
   "budget_month_note": "Liste, ödeme günü bu aya denk gelen abonelikleri gösterir. Günü geçmiş ve ödendi işaretlenmemiş kayıtlar listede ve Bekleyen toplamında kalır. Kayıtlı tutarlar, kayıt yoksa planlanan ücretler ana para birimine çevrilir.",
   "history_select_year": "Yıl seç",
   "history_upcoming_payment": "Yapılacak ödeme",
+  "history_fx_estimate": "Kayıtlı kurla yaklaşık tutar.",
+  "history_fx_missing": "Kayıtlı kuru olmayan ödemeler tahmine dahil edilmedi.",
   "history_year_chart_label": "{{year}} yılına ait aylık abonelik maliyetleri",
   "history_year_empty": "{{year}} yılı için aylık maliyet verisi yok.",
   "payments_by_month": "Aylara göre ödemeler",
