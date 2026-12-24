@@ -968,6 +968,8 @@
   "budget_month_note": "A díjak esedékességük hónapja szerint vannak csoportosítva. A kifizetettként meg nem jelölt múltbeli díjak a listán és a függőben lévő összegen maradnak. A rögzített összegeket, vagy ha nincs rekord, az ütemezett árakat a rendszer átváltja a fő pénznemre.",
   "history_select_year": "Válassza ki az évet",
   "history_upcoming_payment": "Közelgő fizetés",
+  "history_fx_estimate": "Becsült összeg a mentett árfolyam alapján.",
+  "history_fx_missing": "A mentett árfolyam nélküli fizetések nem szerepelnek az előrejelzésben.",
   "history_year_chart_label": "A {{year}} havi előfizetési költségei",
   "history_year_empty": "Nincsenek havi költségadatok a {{year}} esetében.",
   "payments_by_month": "Fizetés havi bontásban",

@@ -15,6 +15,8 @@ export interface MonthlyBudgetEntry {
   date: string;
   amount: number;
   status: "paid" | "overdue" | "pending" | "scheduled";
+  sourceAmount?: { amount: number; currency: string };
+  missingExchangeRate?: boolean;
 }
 
 export function buildMonthlyBudget(
@@ -25,7 +27,8 @@ export function buildMonthlyBudget(
   now = new Date(),
 ) {
   const today = toDateStr(now);
-  const mainRate = currencies.find((currency) => currency.is_main)?.rate || 1;
+  const mainCurrency = currencies.find((currency) => currency.is_main);
+  const mainRate = mainCurrency?.rate || 1;
   const currencyById = new Map(currencies.map((currency) => [currency.id, currency]));
   const recordsBySubscription = new Map<string, PaymentRecord[]>();
   for (const record of records) {
@@ -51,12 +54,13 @@ export function buildMonthlyBudget(
       if (!isVisibleSubscriptionPayment(subscription, record)) continue;
       const paid = !!record?.paid_at;
       const price = record?.amount ?? subscriptionAmount(subscription, date);
-      const currency =
-        currencyById.get(record?.currency || subscription.currency) ??
-        record?.expand?.currency ??
-        subscription.expand?.currency;
-      const rate = currency?.rate || 1;
-      entries.push({
+      const currencyId = record?.currency || subscription.currency;
+      const source =
+        currencyById.get(currencyId) ??
+        [record?.expand?.currency, subscription.expand?.currency]
+          .find((currency) => currency?.id === currencyId);
+      const rate = (source ?? record?.expand?.currency ?? subscription.expand?.currency)?.rate || 1;
+      const entry: MonthlyBudgetEntry = {
         id: `${subscription.id}:${date}`,
         subscription,
         date,
@@ -68,7 +72,16 @@ export function buildMonthlyBudget(
             : !paymentTracking
               ? "scheduled"
               : "pending",
-      });
+      };
+      if (!paid && mainCurrency && currencyId !== mainCurrency.id && source?.code !== mainCurrency.code) {
+        if (source && /^[A-Z]{3}$/.test(source.code) && Number.isFinite(source.rate) && source.rate > 0 &&
+            Number.isFinite(mainCurrency.rate) && mainCurrency.rate > 0) {
+          entry.sourceAmount = { amount: price, currency: source.code };
+        } else {
+          entry.missingExchangeRate = true;
+        }
+      }
+      entries.push(entry);
     }
   }
   entries.sort(

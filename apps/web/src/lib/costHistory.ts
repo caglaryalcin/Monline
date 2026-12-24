@@ -73,8 +73,8 @@ export function yearMonths(
     const name = `${year}/${String(index + 1).padStart(2, "0")}`;
     return { name, cost: null as number | null, ...byMonth.get(name) };
   });
-  if (year !== now.getFullYear()) return points;
-  const currentName = `${year}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+  if (year < now.getFullYear()) return points;
+  const currentName = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
   const upcomingByMonth = new Map(
     forecasts
       .filter((point) => Number.isFinite(point.cost) && point.cost >= 0)

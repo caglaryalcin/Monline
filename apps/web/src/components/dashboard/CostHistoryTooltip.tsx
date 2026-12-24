@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { historyMonth } from "@/lib/costHistory";
 import type { CostHistoryPaymentMonth } from "@/lib/costHistoryPayments";
+import { numberFormatter } from "@/lib/numberFormat";
 
 export function CostHistoryTooltip({
   month,
@@ -54,6 +55,7 @@ export function CostHistoryTooltip({
               {label}
             </span>
             <span className="whitespace-nowrap tabular-nums">
+              {items.some((item) => item.sourceAmount) && "≈ "}
               {formatValue(
                 items.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100,
               )}
@@ -70,9 +72,20 @@ export function CostHistoryTooltip({
                       {payment.overdue ? ` · ${t("budget_status_overdue")}` : ""}
                     </p>
                   </div>
-                  <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">
-                    {formatValue(payment.amount)}
-                  </span>
+                  <div className="shrink-0 whitespace-nowrap text-right tabular-nums">
+                    <p className="font-semibold">
+                      {payment.sourceAmount && "≈ "}{formatValue(payment.amount)}
+                    </p>
+                    {payment.sourceAmount && (
+                      <p className="text-muted-foreground">
+                        {numberFormatter({
+                          style: "currency",
+                          currency: payment.sourceAmount.currency,
+                          currencyDisplay: "code",
+                        }).format(payment.sourceAmount.amount)}
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -81,6 +94,9 @@ export function CostHistoryTooltip({
           )}
         </section>
       ))}
+      {details.pending.some((payment) => payment.sourceAmount) && (
+        <p className="text-muted-foreground">{t("history_fx_estimate")}</p>
+      )}
     </div>
   );
 }

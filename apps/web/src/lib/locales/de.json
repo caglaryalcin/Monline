@@ -946,6 +946,8 @@
   "budget_month_note": "Zahlungen werden ihrem Fälligkeitsmonat zugeordnet. Vergangene, nicht als bezahlt markierte Zahlungen bleiben in der Liste und im ausstehenden Gesamtbetrag. Gespeicherte Beträge oder geplante Preise ohne Eintrag werden in deine Hauptwährung umgerechnet.",
   "history_select_year": "Jahr auswählen",
   "history_upcoming_payment": "Anstehende Zahlung",
+  "history_fx_estimate": "Näherungswert zum hinterlegten Wechselkurs.",
+  "history_fx_missing": "Zahlungen ohne hinterlegten Wechselkurs sind in der Prognose nicht enthalten.",
   "history_year_chart_label": "Monatliche Abonnementkosten für {{year}}",
   "history_year_empty": "Keine monatlichen Kostendaten für {{year}}.",
   "payments_by_month": "Zahlungen nach Monat",

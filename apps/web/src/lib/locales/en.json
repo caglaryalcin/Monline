@@ -968,6 +968,8 @@
   "budget_month_note": "Charges are grouped by their due month. Past charges not marked as paid stay in the list and the pending total. Recorded amounts, or scheduled prices when no record exists, are converted to your main currency.",
   "history_select_year": "Select year",
   "history_upcoming_payment": "Upcoming payment",
+  "history_fx_estimate": "Approximate at the stored exchange rate.",
+  "history_fx_missing": "Payments without a stored exchange rate are excluded from the forecast.",
   "history_year_chart_label": "Monthly subscription costs for {{year}}",
   "history_year_empty": "No monthly cost data for {{year}}.",
   "payments_by_month": "Payments by month",
