@@ -27,6 +27,7 @@ interface YearHistoryPayment {
   labelKey?: string;
   amount: number;
   estimatedAmount?: number;
+  convertedFrom?: { amount: number; currency: string };
 }
 
 export interface DashboardYearPoint {
@@ -109,7 +110,7 @@ export function YearHistoryCard({
   if (data.some((point) => point.isForecast && point.forecast != null))
     chartSeries.push({
       key: "forecast",
-      name: t("history_upcoming_payment"),
+      name: comparing ? `${year} · ${t("history_upcoming_payment")}` : t("history_upcoming_payment"),
       color: forecastColor ?? "hsl(var(--muted-foreground))",
       dash: "6 5",
     });
@@ -311,6 +312,7 @@ export function YearHistoryCard({
                         : point.upcomingTotal != null
                           ? [{ labelKey: "history_upcoming_payment", amount: point.upcomingTotal }]
                           : [];
+                    const upcomingTotalEstimated = upcomingPayments.some((payment) => payment.convertedFrom);
                     const paymentGroups = [
                       {
                         key: "paid",
@@ -318,6 +320,7 @@ export function YearHistoryCard({
                         color,
                         items: payments,
                         total: point?.completedTotal,
+                        totalEstimated: false,
                       },
                       {
                         key: "upcoming",
@@ -326,7 +329,8 @@ export function YearHistoryCard({
                           : t("history_upcoming_payment"),
                         color: forecastColor ?? "hsl(var(--muted-foreground))",
                         items: upcomingPayments,
-                        total: null,
+                        total: upcomingTotalEstimated ? point?.upcomingTotal : null,
+                        totalEstimated: upcomingTotalEstimated,
                       },
                       ...comparisonSeries.map((item) => ({
                         key: item.key,
@@ -334,6 +338,7 @@ export function YearHistoryCard({
                         color: item.color,
                         items: point?.comparisons?.[item.comparisonYear]?.payments ?? [],
                         total: point?.comparisons?.[item.comparisonYear]?.completedTotal,
+                        totalEstimated: false,
                       })),
                     ].filter((group) => group.items.length > 0);
                     return (
@@ -381,8 +386,17 @@ export function YearHistoryCard({
                                           className="font-semibold tabular-nums"
                                           style={{ color: group.color }}
                                         >
-                                          {formatValue(payment.amount)}
+                                          {payment.convertedFrom ? "≈ " : ""}{formatValue(payment.amount)}
                                         </span>
+                                        {payment.convertedFrom && (
+                                          <span className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground">
+                                            {numberFormatter({
+                                              style: "currency",
+                                              currency: payment.convertedFrom.currency,
+                                              currencyDisplay: "code",
+                                            }).format(payment.convertedFrom.amount)}
+                                          </span>
+                                        )}
                                         {payment.estimatedAmount != null && (
                                           <span className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground">
                                             {formatValue(payment.estimatedAmount)}
@@ -395,7 +409,9 @@ export function YearHistoryCard({
                                 {group.total != null && (
                                   <div className="flex items-center justify-between gap-6 border-t pt-2 font-semibold">
                                     <span>{t("total")}</span>
-                                    <span className="shrink-0 tabular-nums">{formatValue(group.total)}</span>
+                                    <span className="shrink-0 tabular-nums">
+                                      {group.totalEstimated ? "≈ " : ""}{formatValue(group.total)}
+                                    </span>
                                   </div>
                                 )}
                               </div>

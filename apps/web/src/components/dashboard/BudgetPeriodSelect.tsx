@@ -10,7 +10,7 @@ export function BudgetPeriodSelect({ value, onChange }: { value: BudgetPeriod; o
       const months = Number(selection) as BudgetPeriod;
       if (BUDGET_PERIODS.includes(months)) onChange(months);
     }}>
-      <SelectTrigger aria-label={t("budget_period")} className="h-8 w-[135px] shrink-0 rounded-lg bg-background text-xs">
+      <SelectTrigger aria-label={t("budget_period")} className="h-8 w-auto min-w-max max-w-[135px] grow basis-0 gap-1.5 rounded-lg bg-background px-2 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

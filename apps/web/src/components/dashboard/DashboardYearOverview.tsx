@@ -18,6 +18,7 @@ import {
   dashboardPaymentHistory,
   type DashboardPaymentSection,
   type DashboardStatement,
+  dashboardSubscriptionForecastInTry,
   dashboardYearPayments,
   dashboardYearSalary,
 } from "@/lib/dashboardYear";
@@ -164,13 +165,14 @@ export function DashboardYearOverview({
   const historyYears = [
     ...new Set([
       year,
+      year + 1,
       ...selectedHistoryYears,
       ...(finance.data?.finance_entries ?? []).map((entry) => Number(entry.date.slice(0, 4))),
       ...(spending.data?.events ?? []).map((event) => Number(event.date.slice(0, 4))),
       ...(records.data ?? []).map((record) => Number(record.due_date.slice(0, 4))),
     ]),
   ]
-    .filter((value) => Number.isInteger(value) && value >= 1900 && value <= year)
+    .filter((value) => Number.isInteger(value) && value >= 1900 && value <= year + 1)
     .sort((a, b) => b - a);
   const salary = useMemo(
     () => dashboardYearSalary(finance.data ?? EMPTY_FINANCE, today),
@@ -241,9 +243,11 @@ export function DashboardYearOverview({
         (section === "bills" && spending.isPending) ||
         (section === "cards" && statements.isPending);
   const historyGroups = historyPayments.map(({ year, payments }) => {
-    const group = payments[section];
-    const currencies = [...new Set([...group.items, ...group.upcoming].map((item) => item.currency))];
-    return { year, group, currencies };
+    const { group, missingRate } = section === "online"
+      ? dashboardSubscriptionForecastInTry(payments.online, currencies.data ?? [])
+      : { group: payments[section], missingRate: false };
+    const codes = [...new Set([...group.items, ...group.upcoming].map((item) => item.currency))];
+    return { year, group, currencies: codes, missingRate };
   });
   const [baseHistory, ...otherHistories] = historyGroups;
   const selectedYearCurrencies = baseHistory.currencies.sort();
@@ -447,6 +451,11 @@ export function DashboardYearOverview({
               )}
             </div>
           </YearHistoryCard>
+          {currency === "TRY" && historyGroups.some((item) => item.missingRate) && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t("dashboard_year_fx_missing")}
+            </p>
+          )}
           {comparisonEnabled && missingHistoryYears.length > 0 && historyCurrencies.length > 0 && (
             <p role="status" className="text-xs text-muted-foreground">
               {t("dashboard_year_comparison_currency_empty", {

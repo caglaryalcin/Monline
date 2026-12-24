@@ -5,7 +5,8 @@ import {
   toDateStr,
 } from "@/components/calendar/types";
 import { type BudgetPeriod, budgetPeriodBounds } from "@/lib/budgetPeriod";
-import { type FinanceData, percentChange, salaryAnalysis } from "@/lib/finance";
+import { convertCurrencyAmount } from "@/lib/currencyAmounts";
+import { type FinanceData, financeRowsForYear, percentChange, salaryAnalysis } from "@/lib/finance";
 import { recordedPayments } from "@/lib/recordedPayments";
 import { isCredit } from "@/lib/recordTypes";
 import {
@@ -31,6 +32,7 @@ type PaymentItem = {
   labelKey?: string;
   providerRowId?: string;
   bill?: SpendingEvent;
+  convertedFrom?: { amount: number; currency: string };
 };
 export interface DashboardPaymentGroup {
   items: PaymentItem[];
@@ -168,25 +170,20 @@ export function dashboardYearPayments({
   year: selectedYear,
   periodMonths,
 }: DashboardYearInput) {
-  const year = String(selectedYear ?? Number(today.slice(0, 4))),
-    currentMonth = today.slice(0, 7);
+  const currentMonth = today.slice(0, 7);
+  const currentYear = currentMonth.slice(0, 4);
+  const year = String(selectedYear ?? Number(currentYear));
   const bounds = periodMonths ? budgetPeriodBounds(today, periodMonths) : null;
+  const futureYear = !bounds && year > currentYear;
   const inYear = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     (bounds ? date >= bounds.from && date < bounds.until : date.startsWith(`${year}-`));
   const inPeriod = (date: string) => inYear(date) && (!!bounds || date.slice(0, 7) <= currentMonth);
-  const inFuture = (date: string) =>
-    inYear(date) && date.slice(0, 7) >= currentMonth && (!!bounds || year === today.slice(0, 4));
-  const futureMonths = periodMonths
-    ? Array.from({ length: periodMonths }, (_, offset) => {
-        const month = new Date(Number(year), Number(today.slice(5, 7)) - 1 + offset, 1);
-        return month.getFullYear() + "-" + String(month.getMonth() + 1).padStart(2, "0");
-      })
-    : year === today.slice(0, 4)
-      ? Array.from(
-          { length: 13 - Number(today.slice(5, 7)) },
-          (_, index) => `${year}-${String(Number(today.slice(5, 7)) + index).padStart(2, "0")}`,
-        )
-      : [];
+  const inFuture = (date: string) => inYear(date) && date.slice(0, 7) >= currentMonth;
+  const firstForecastMonth = futureYear ? 1 : Number(currentMonth.slice(5));
+  const forecastMonthCount = periodMonths ?? (year < currentYear ? 0 : 13 - firstForecastMonth);
+  const futureMonths = Array.from({ length: forecastMonthCount }, (_, offset) =>
+    toDateStr(new Date(Number(year), firstForecastMonth - 1 + offset, 1)).slice(0, 7),
+  );
   const groups: Record<DashboardPaymentSection, PaymentItem[]> = {
     cards: [],
     online: [],
@@ -225,9 +222,22 @@ export function dashboardYearPayments({
       .filter((row) => !row.is_deleted && row.kind === "expense")
       .map((row) => [row.id, row]),
   );
+  const futureRows = futureYear ? financeRowsForYear(finance.finance_rows, Number(year), finance) : [];
+  if (futureYear) {
+    const scopedRoots = new Set([
+      ...futureRows.map((row) => row.origin_row || row.id),
+      ...finance.finance_rows.filter((row) => row.year === Number(year)).map((row) => row.origin_row || row.id),
+    ]);
+    futureRows.push(...financeRowsForYear(finance.finance_rows, Number(currentYear), finance)
+      .filter((row) => !row.year && !scopedRoots.has(row.id)));
+  }
+  const futureCardRoots = new Set(futureRows
+    .filter((row) => row.kind === "expense" && row.expense_type === "credit_card")
+    .map((row) => row.origin_row || row.id));
   const billRecords = new Map(
     [...spending.events, ...(spending.pending_bills ?? [])].map((event) => [event.id, event]),
   );
+  const cardAveragePayments: PaymentItem[] = [];
   for (const entry of finance.finance_entries) {
     const row = rows.get(entry.row_id);
     if (!row || entry.bill_skip) continue;
@@ -249,8 +259,12 @@ export function dashboardYearPayments({
         providerRowId: row.origin_row || row.id,
         ...(section === "bills" ? { bill: billRecords.get(`ledger:${entry.id}`) } : {}),
       };
-    if (entry.status === "settled" && inPeriod(date)) add(section, item);
-    else if (entry.status === "planned") addPlanned(section, item);
+    if (entry.status === "settled") {
+      if (inPeriod(date)) add(section, item);
+      if (section === "cards" && futureCardRoots.has(item.providerRowId) && date.startsWith(`${currentYear}-`) &&
+          date.slice(0, 7) <= currentMonth && Number.isFinite(item.amount) && item.amount >= 0)
+        cardAveragePayments.push(item);
+    } else if (entry.status === "planned") addPlanned(section, item);
   }
   const billCandidates = spending.events.filter(
     (event) => event.source === "manual_bill" && isBillRecord(event) && !event.undated,
@@ -270,11 +284,14 @@ export function dashboardYearPayments({
     if (event.status === "settled" && inPeriod(date)) add("bills", item);
     else if (event.status === "planned") addPlanned("bills", item);
   }
+  const cardForecastMonths = futureYear
+    ? futureMonths.filter((month) => !upcoming.cards.some((item) => item.date.startsWith(month)))
+    : futureMonths;
   const cardForecast = forecastCardPayments(
     statements,
-    groups.cards,
+    futureYear ? cardAveragePayments : groups.cards,
     upcoming.cards,
-    futureMonths,
+    cardForecastMonths,
     currentMonth,
   );
 
@@ -302,17 +319,23 @@ export function dashboardYearPayments({
       add("bills", { ...item, name: displayName, providerRowId, labelKey: "dashboard_month_estimated" }, true);
     }
   };
-  for (const row of rows.values()) {
+  for (const row of futureYear ? futureRows : rows.values()) {
     if (
       row.expense_type === "credit_card" ||
       row.is_loan ||
       !["internet", "mobile"].includes(row.bill_type ?? "")
     )
       continue;
-    const entries = finance.finance_entries.filter((entry) => entry.row_id === row.id);
-    if (row.year !== Number(year) && !entries.some((entry) => entry.date.startsWith(`${year}-`)))
+    const providerRowId = row.origin_row || row.id;
+    const entries = finance.finance_entries.filter((entry) => {
+      if (!futureYear) return entry.row_id === row.id;
+      const source = rows.get(entry.row_id);
+      return source && (source.origin_row || source.id) === providerRowId &&
+        !source.is_loan && source.expense_type !== "credit_card" && source.bill_type === row.bill_type;
+    });
+    if (!futureYear && row.year !== Number(year) && !entries.some((entry) => entry.date.startsWith(`${year}-`)))
       continue;
-    projectFixedBill(entries, "TRY", row.name, row.origin_row || row.id);
+    projectFixedBill(entries, "TRY", row.name, providerRowId);
   }
   const manualSeries = new Map<string, typeof billCandidates>();
   for (const event of billCandidates) {
@@ -331,7 +354,7 @@ export function dashboardYearPayments({
     manualSeries.set(key, entries);
   }
   for (const entries of manualSeries.values())
-    if (entries.some((entry) => entry.date.startsWith(`${year}-`)))
+    if (futureYear || entries.some((entry) => entry.date.startsWith(`${year}-`)))
       projectFixedBill(entries, entries[0].currency, entries[0].name, entries[0].provider_row_id);
   const now = parseLocalDate(today)!;
   now.setHours(23, 59, 59, 999);
@@ -430,6 +453,36 @@ export function dashboardYearPayments({
   ) as Record<DashboardPaymentSection, DashboardPaymentGroup>;
 }
 
+export function dashboardSubscriptionForecastInTry(group: DashboardPaymentGroup, currencies: Currency[]) {
+  const rates = new Map(currencies
+    .filter(({ rate }) => Number.isFinite(rate) && rate > 0)
+    .map(({ code, rate }) => [code, rate]));
+  const tryRate = rates.get("TRY");
+  let missingRate = false;
+  const estimates: PaymentItem[] = [];
+  for (const item of group.upcoming) {
+    if (item.currency === "TRY") continue;
+    const sourceRate = rates.get(item.currency);
+    if (sourceRate === undefined || tryRate === undefined) {
+      missingRate = true;
+      continue;
+    }
+    const amount = convertCurrencyAmount(item.amount, sourceRate, tryRate, 2);
+    if (!Number.isFinite(amount)) {
+      missingRate = true;
+      continue;
+    }
+    estimates.push({
+      ...item,
+      amount,
+      currency: "TRY",
+      labelKey: "dashboard_year_fx_estimate",
+      convertedFrom: { amount: item.amount, currency: item.currency },
+    });
+  }
+  return { group: { ...group, upcoming: [...group.upcoming, ...estimates] }, missingRate };
+}
+
 export function dashboardPaymentHistory(
   group: DashboardPaymentGroup,
   year: number,
@@ -479,6 +532,7 @@ export function dashboardPaymentHistory(
         amount: item.labelKey === "dashboard_month_estimated" ? 0 : item.amount,
         estimatedAmount:
           item.labelKey === "dashboard_month_estimated" ? item.amount : undefined,
+        convertedFrom: item.convertedFrom,
       }));
     return {
       month,
