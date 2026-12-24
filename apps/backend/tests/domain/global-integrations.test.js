@@ -118,10 +118,12 @@ it("migrates the administrator's configuration once and serves it to existing an
     telegram_enabled: true,
   });
   expect(config.channels(repository).telegram_bot_token).toBe("admin-token");
+  expect(config.channels(repository).telegram_thread_id).toBe("");
   expect(
     (
       await request("/api/admin/channels", admin, "PATCH", {
         telegram_bot_token: "new-token",
+        telegram_thread_id: " 42 ",
       })
     ).status,
   ).toBe(200);
@@ -145,12 +147,27 @@ it("migrates the administrator's configuration once and serves it to existing an
     );
     expect(effective.getString("telegram_bot_token")).toBe("new-token");
     expect(effective.getString("telegram_chat_id")).toBe("shared-chat");
+    expect(effective.getString("telegram_thread_id")).toBe("42");
     expect(effective.getString("email_to")).toBe(
       repository.findRecordById("users", user).getString("email"),
     );
     expect(effective.getBool("telegram_enabled")).toBe(user === first);
     expect(effective.get("reminders")).toEqual(user === first ? [{ days: 2, hour: 9 }] : [{ days: 7, hour: 10 }]);
   }
+});
+
+it("accepts an empty Telegram topic and keeps configured chats available", async () => {
+  const patch = (value) => request("/api/admin/channels", admin, "PATCH", { telegram_thread_id: value });
+  expect((await request("/api/admin/channels", admin, "PATCH", {
+    telegram_bot_token: "token",
+    telegram_chat_id: "-100123",
+    telegram_thread_id: "42",
+  })).status).toBe(200);
+  expect((await patch("1.5")).status).toBe(400);
+  expect(config.channels(repository).telegram_thread_id).toBe("42");
+  expect((await patch("")).status).toBe(200);
+  expect(config.channels(repository).telegram_thread_id).toBe("");
+  expect(config.availability(repository).telegram).toBe(true);
 });
 
 it("shares channel availability while isolating each user's switches and keeping secrets admin-only", async () => {

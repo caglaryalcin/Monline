@@ -6,6 +6,7 @@ let dispatchToAllProviders;
 const saved = {
   telegram_bot_token: "saved-token",
   telegram_chat_id: "saved-chat",
+  telegram_thread_id: "17",
 };
 
 beforeAll(() => {
@@ -78,6 +79,7 @@ it("sends draft Telegram credentials without loading or saving a config", async 
     }),
   );
   expect(findRecordsByFilter).not.toHaveBeenCalled();
+  expect(JSON.parse(send.mock.lastCall[0].body)).not.toHaveProperty("message_thread_id");
 });
 it.each([
   {},
@@ -99,7 +101,46 @@ it("uses shared credentials and the current account when no draft is supplied", 
   expect(send.mock.lastCall[0].url).toBe(
     "https://api.telegram.org/botsaved-token/sendMessage",
   );
+  expect(JSON.parse(send.mock.lastCall[0].body).message_thread_id).toBe(17);
 });
+it.each([
+  [" 42 ", 42],
+  ["", undefined],
+])("uses Telegram topic %j consistently for a draft test and a reminder", async (threadId, expected) => {
+  const config = {
+    telegram_bot_token: "draft-token",
+    telegram_chat_id: "-100123",
+    telegram_thread_id: threadId,
+  };
+  expect((await testNotification({ provider: "telegram", config }))[0]).toBe(200);
+  await dispatchToAllProviders(
+    {},
+    {
+      getBool: (key) => key === "telegram_enabled",
+      getString: (key) => config[key] ?? "",
+    },
+    "Upcoming payment",
+    "Reminder",
+    [],
+  );
+  expect(send).toHaveBeenCalledTimes(2);
+  for (const [request] of send.mock.calls) {
+    const body = JSON.parse(request.body);
+    expect(body.chat_id).toBe("-100123");
+    if (expected === undefined) expect(body).not.toHaveProperty("message_thread_id");
+    else expect(body.message_thread_id).toBe(expected);
+  }
+});
+it.each(["abc", "-1", "0", "1.5", "1e3", "9007199254740992"])(
+  "rejects an invalid Telegram topic without sending a notification: %j",
+  async (threadId) => {
+    expect(await testNotification({
+      provider: "telegram",
+      config: { ...saved, telegram_thread_id: threadId },
+    })).toEqual([400, { error: "telegram_thread_id_invalid" }]);
+    expect(send).not.toHaveBeenCalled();
+  },
+);
 it.each([
   null,
   [],

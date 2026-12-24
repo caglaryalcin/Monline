@@ -48,7 +48,7 @@ function channels(repository) {
     "server_notification_channels",
     "notifications_config",
     [...credentialFields, "reminders"],
-    { reminders: [{ days: 3, hour: 8 }] },
+    { reminders: [{ days: 3, hour: 8 }], telegram_thread_id: "" },
   );
   if (
     value.templates &&

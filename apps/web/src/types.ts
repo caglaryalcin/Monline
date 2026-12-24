@@ -257,6 +257,7 @@ export interface NotificationsConfig {
   telegram_enabled?: boolean;
   telegram_bot_token?: string;
   telegram_chat_id?: string;
+  telegram_thread_id?: string;
   gotify_enabled?: boolean;
   gotify_url?: string;
   gotify_token?: string;
