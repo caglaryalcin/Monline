@@ -88,7 +88,6 @@ export function costHistoryPayments(
   const forecasts = Object.entries(details)
     .filter(
       ([month, group]) =>
-        year === now.getFullYear() &&
         month >= currentMonth &&
         (month !== currentMonth || group.pending.length > 0),
     )

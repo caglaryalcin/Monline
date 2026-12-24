@@ -67,6 +67,7 @@ export function CostHistoryCard({
   const years = [
     ...new Set([
       currentYear,
+      currentYear + 1,
       selectedYear,
       ...data.flatMap((point) => {
         const match = /^(\d{4})\/(0[1-9]|1[0-2])$/.exec(point.name);

@@ -138,3 +138,18 @@ it("keeps historical years free of forecasts and limits details to the selected 
   expect(january.details["2027/01"].pending[0].amount).toBe(20);
   expect(january.forecasts).toContainEqual({ name: "2027/01", cost: 20 });
 });
+
+it("forecasts all of next year using dated prices and recorded pending amounts", () => {
+  const result = costHistoryPayments(
+    [{ ...subscription, price_changes: [{ effective_date: "2027-07-01", price: 50 }] }],
+    currencies,
+    [payment({ due_date: "2027-01-20", amount: 32 })],
+    2027,
+    now,
+  );
+  expect(result.forecasts).toHaveLength(12);
+  expect(result.forecasts[0]).toEqual({ name: "2027/01", cost: 32 });
+  expect(result.forecasts[5]).toEqual({ name: "2027/06", cost: 40 });
+  expect(result.forecasts[6]).toEqual({ name: "2027/07", cost: 50 });
+  expect(result.forecasts[11]).toEqual({ name: "2027/12", cost: 50 });
+});

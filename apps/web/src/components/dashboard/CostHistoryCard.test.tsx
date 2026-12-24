@@ -130,6 +130,7 @@ describe("CostHistoryCard", () => {
     );
     await user.click(screen.getByRole("combobox", { name: "history_select_year" }));
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "2027",
       "2026",
       "2025",
     ]);
@@ -139,6 +140,26 @@ describe("CostHistoryCard", () => {
     expect(data[0]).toEqual({ name: "2025/01", cost: 100 });
     expect(data[11]).toEqual({ name: "2025/12", cost: 200 });
     expect(data.every((point: { name: string }) => point.name.startsWith("2025/"))).toBe(true);
+  });
+
+  it("shows January through December forecasts when selecting next year", async () => {
+    const user = userEvent.setup();
+    render(
+      <CostHistoryCard
+        data={[{ name: "2026/10", cost: 100 }]}
+        forecasts={[
+          { name: "2027/01", cost: 25 },
+          { name: "2027/12", cost: 50 },
+        ]}
+        formatValue={String}
+      />,
+    );
+    await user.click(screen.getByRole("combobox", { name: "history_select_year" }));
+    await user.click(screen.getByRole("option", { name: "2027" }));
+    const points = JSON.parse(screen.getByTestId("area-chart").getAttribute("data-values")!);
+    expect(points).toHaveLength(12);
+    expect(points[0]).toMatchObject({ name: "2027/01", cost: null, forecast: 25, isForecast: true });
+    expect(points[11]).toMatchObject({ name: "2027/12", cost: null, forecast: 50, isForecast: true });
   });
 
   it("automatically opens the new calendar year when the year changes", async () => {
