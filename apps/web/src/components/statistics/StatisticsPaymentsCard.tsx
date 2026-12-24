@@ -1,5 +1,5 @@
 import { Portal as TooltipPortal } from "@radix-ui/react-tooltip";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { STATISTICS_COLORS } from "@/components/statistics/constants";
@@ -23,6 +23,7 @@ interface StatisticsPaymentsCardProps {
   years?: number[];
   upcomingYears?: number[];
   onYearChange?: (year: number) => void;
+  paymentFilters?: ReactNode;
 }
 
 export function StatisticsPaymentsCard({
@@ -34,6 +35,7 @@ export function StatisticsPaymentsCard({
   years,
   upcomingYears,
   onYearChange,
+  paymentFilters,
 }: StatisticsPaymentsCardProps) {
   const { t, i18n } = useTranslation();
   const currentPeriod = useLocalToday().slice(0, 7);
@@ -90,7 +92,7 @@ export function StatisticsPaymentsCard({
             </ThemedSelect>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div
             className="inline-flex rounded-xl border bg-background p-1"
             role="group"
@@ -114,6 +116,7 @@ export function StatisticsPaymentsCard({
               </button>
             ))}
           </div>
+          {paymentFilters}
         </div>
       </CardHeader>
       <CardContent className="space-y-5 pt-5">

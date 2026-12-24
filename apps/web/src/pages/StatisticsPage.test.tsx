@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 
 import { createQueryClientWrapper } from "@/test/query-client";
 
@@ -71,14 +72,17 @@ vi.mock("@/components/statistics/StatisticsPaymentsCard", () => ({
     year,
     onYearChange,
     upcomingYears,
+    paymentFilters,
   }: {
     data: { paid: { total: number }[]; upcoming: { total: number }[] };
     year: number;
     onYearChange: (year: number) => void;
     upcomingYears: number[];
+    paymentFilters?: ReactNode;
   }) => (
     <div>
       monthly-payments
+      {paymentFilters}
       <span>monthly-year:{year}</span>
       <span>monthly-planned-years:{upcomingYears.join(",")}</span>
       <span>monthly-paid-total:{data.paid.reduce((sum, month) => sum + month.total, 0)}</span>
@@ -269,17 +273,33 @@ describe("StatisticsPage", () => {
 
     const { Wrapper } = createQueryClientWrapper();
     render(<StatisticsPage />, { wrapper: Wrapper });
-    const methods = within(await screen.findByRole("group", { name: "payment_method" }));
-    const accounts = within(await screen.findByRole("group", { name: "payment_account" }));
+    const filterButton = await screen.findByRole("button", { name: "filter" });
+    expect(filterButton).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "payment_method" })).not.toBeInTheDocument();
+    fireEvent.click(filterButton);
+    expect(filterButton).toHaveAttribute("aria-expanded", "true");
+    const card = within(await screen.findByRole("group", { name: "payment_method" })).getByRole(
+      "button",
+      { name: "Card" },
+    );
     await screen.findByText("monthly-paid-total:25");
     expect(screen.getByText("monthly-upcoming-total:40")).toBeInTheDocument();
 
-    const card = methods.getByRole("button", { name: "Card" });
     fireEvent.click(card);
     expect(card).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("monthly-paid-total:0")).toBeInTheDocument();
     expect(screen.getByText("category-total:0")).toBeInTheDocument();
     expect(screen.getByText("monthly-upcoming-total:28")).toBeInTheDocument();
+
+    fireEvent.click(filterButton);
+    expect(filterButton).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "payment_method" })).not.toBeInTheDocument();
+    expect(screen.getByText("monthly-upcoming-total:28")).toBeInTheDocument();
+
+    fireEvent.click(filterButton);
+    const methods = within(await screen.findByRole("group", { name: "payment_method" }));
+    const accounts = within(await screen.findByRole("group", { name: "payment_account" }));
+    expect(methods.getByRole("button", { name: "Card" })).toHaveAttribute("aria-pressed", "true");
 
     const cash = methods.getByRole("button", { name: "Cash" });
     fireEvent.click(cash);
