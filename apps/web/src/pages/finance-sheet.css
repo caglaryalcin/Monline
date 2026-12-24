@@ -111,7 +111,7 @@
 }
 .finance-sheet {
   width: 100%;
-  min-width: calc(1602px + var(--finance-extra-width, 0px) * 14);
+  min-width: calc(1570px + var(--finance-extra-width, 0px) * 14);
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -290,10 +290,10 @@
   width: calc(96px + var(--finance-extra-width, 0px));
 }
 .finance-sheet__total-column {
-  width: calc(134px + var(--finance-extra-width, 0px));
+  width: calc(118px + var(--finance-extra-width, 0px));
 }
 .finance-sheet__average-column {
-  width: calc(140px + var(--finance-extra-width, 0px));
+  width: calc(124px + var(--finance-extra-width, 0px));
 }
 .finance-sheet th,
 .finance-sheet td {
@@ -323,6 +323,10 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border-bottom-color: hsl(var(--border));
+}
+.finance-sheet .finance-sheet__header > .finance-sheet__annual-heading {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .finance-sheet__month-button {
   width: 100%;
@@ -1031,7 +1035,7 @@
   }
   .finance-sheet__total-column,
   .finance-sheet__average-column {
-    width: calc(128px + var(--finance-extra-width, 0px));
+    width: calc(112px + var(--finance-extra-width, 0px));
   }
   .finance-sheet tr > th:first-child {
     padding-left: 4px;
