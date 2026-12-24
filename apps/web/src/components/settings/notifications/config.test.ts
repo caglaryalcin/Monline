@@ -18,6 +18,7 @@ describe("notifications config", () => {
     expect(telegram?.fields.map((field) => field.key)).toEqual([
       "telegram_bot_token",
       "telegram_chat_id",
+      "telegram_thread_id",
     ]);
 
     for (const provider of PROVIDERS) {

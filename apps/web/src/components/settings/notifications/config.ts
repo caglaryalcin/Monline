@@ -26,6 +26,7 @@ export type ProviderConfig = {
     key: keyof NotificationsConfig;
     labelKey: string;
     type: "text" | "number" | "password" | "email";
+    inputMode?: "numeric";
     placeholder?: string;
   }[];
   enabledKey: Extract<keyof NotificationsConfig, `${string}_enabled`>;
@@ -55,6 +56,7 @@ export const PROVIDERS: ProviderConfig[] = [
     logo: "/notification-icons/telegram.svg",
     label: "Telegram",
     descriptionKey: "provider_telegram_desc",
+    hintKey: "telegram_thread_id_hint",
     icon: Send,
     colorClass: "text-[#0088cc]",
     bgClass: "bg-[#0088cc]/10",
@@ -72,6 +74,12 @@ export const PROVIDERS: ProviderConfig[] = [
         labelKey: "chat_id",
         type: "text",
         placeholder: "123456789",
+      },
+      {
+        key: "telegram_thread_id",
+        labelKey: "telegram_thread_id",
+        type: "text",
+        inputMode: "numeric",
       },
     ],
   },
