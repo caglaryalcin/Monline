@@ -29,6 +29,7 @@ export function StatisticsPage() {
   const { t, i18n } = useTranslation();
   const language = resolveLocale(i18n);
   const [year, month, day] = useLocalToday().split("-").map(Number);
+  const [activeTab, setActiveTab] = useState("overview");
   const [categoryYear, setCategoryYear] = useState(year);
   const [paymentYear, setPaymentYear] = useState(year);
   const [categoryMode, setCategoryMode] = useState<CategoryCostMode>("paid");
@@ -208,31 +209,37 @@ export function StatisticsPage() {
 
   return (
     <div className="space-y-8">
-      <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="h-auto flex-wrap justify-start gap-1">
-          <TabsTrigger value="overview">{t("statistics_overview")}</TabsTrigger>
-          <TabsTrigger value="loans">{t("spending_section_loans")}</TabsTrigger>
-          <TabsTrigger value="installments">{t("spending_section_installments")}</TabsTrigger>
-          <TabsTrigger value="bills">{t("spending_section_bills")}</TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <div className="flex items-start gap-2">
+          <TabsList className="h-auto min-w-0 flex-wrap justify-start gap-1">
+            <TabsTrigger value="overview">{t("statistics_overview")}</TabsTrigger>
+            <TabsTrigger value="loans">{t("spending_section_loans")}</TabsTrigger>
+            <TabsTrigger value="installments">{t("spending_section_installments")}</TabsTrigger>
+            <TabsTrigger value="bills">{t("spending_section_bills")}</TabsTrigger>
+          </TabsList>
+          <div className="w-10 shrink-0">
+            {activeTab === "overview" && (
+              <StatisticsPaymentFilters
+                groups={[
+                  {
+                    label: t("payment_method"),
+                    options: methodsQuery.data ?? [],
+                    selected: selectedMethods,
+                    onChange: setSelectedMethods,
+                  },
+                  {
+                    label: t("finance_credit_card"),
+                    options: accounts,
+                    selected: selectedAccounts,
+                    onChange: setSelectedAccounts,
+                  },
+                ]}
+              />
+            )}
+          </div>
+        </div>
         <TabsContent value="overview">
           <div className="space-y-6">
-            <StatisticsPaymentFilters
-              groups={[
-                {
-                  label: t("payment_method"),
-                  options: methodsQuery.data ?? [],
-                  selected: selectedMethods,
-                  onChange: setSelectedMethods,
-                },
-                {
-                  label: t("finance_credit_card"),
-                  options: accounts,
-                  selected: selectedAccounts,
-                  onChange: setSelectedAccounts,
-                },
-              ]}
-            />
             <div>
               <StatisticsPaymentsCard
                 data={payments}
