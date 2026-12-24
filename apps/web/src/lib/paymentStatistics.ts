@@ -3,6 +3,11 @@ import { buildMonthlyBudget } from "@/lib/monthlyBudget";
 import { recordedPayments } from "@/lib/recordedPayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
+export type StatisticsPaymentMatcher = (
+  subscription: Subscription | undefined,
+  record?: PaymentRecord,
+) => boolean;
+
 export interface SubscriptionPaymentTotal {
   subscription: Subscription;
   amount: number;
@@ -26,6 +31,7 @@ export function buildPaymentStatistics(
   upcomingMonths = 6,
   paidMonths = 6,
   selectedYear?: number,
+  matchesPayment?: StatisticsPaymentMatcher,
 ) {
   const makeMonths = (offset: number, count = 6): MonthlyPaymentTotal[] =>
     Array.from({ length: count }, (_, index) => {
@@ -77,6 +83,7 @@ export function buildPaymentStatistics(
     month.count++;
   };
   for (const payment of recordedPayments(subscriptions, currencies, records, now)) {
+    if (matchesPayment && !matchesPayment(payment.subscription, payment.record)) continue;
     const date = payment.paidAt;
     const name = `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}`;
     const month = paid.find((item) => item.name === name);
@@ -107,7 +114,8 @@ export function buildPaymentStatistics(
         entry.date < today ||
         !Number.isFinite(entry.amount) ||
         entry.amount < 0 ||
-        entry.status === "paid"
+        entry.status === "paid" ||
+        (matchesPayment && !matchesPayment(entry.subscription, savedPayment))
       )
         continue;
       add(month, entry.subscription, entry.amount, entry.date, entry.date);

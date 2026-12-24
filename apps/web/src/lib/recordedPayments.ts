@@ -31,6 +31,7 @@ export function recordedPayments(
     const validAmount =
       typeof record.amount === "number" && Number.isFinite(record.amount) && record.amount >= 0;
     return {
+      record,
       subscription,
       paidAt: record.auto_paid ? (parseLocalDate(record.due_date) ?? paidAt) : paidAt,
       amount: validAmount

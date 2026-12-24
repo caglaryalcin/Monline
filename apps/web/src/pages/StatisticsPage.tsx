@@ -4,15 +4,18 @@ import { useTranslation } from "react-i18next";
 
 import { parseLocalDate } from "@/components/calendar/types";
 import { StatisticsDistributionCard } from "@/components/statistics/StatisticsDistributionCard";
+import { StatisticsPaymentFilters } from "@/components/statistics/StatisticsPaymentFilters";
 import { StatisticsPaymentsCard } from "@/components/statistics/StatisticsPaymentsCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePriceFormatter } from "@/contexts/CurrencyDisplayContext";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { type CategoryCostMode, categoryPeriodCosts } from "@/lib/categoryPeriodCosts";
 import { historyMonth } from "@/lib/costHistory";
-import { buildPaymentStatistics } from "@/lib/paymentStatistics";
+import { buildPaymentStatistics, type StatisticsPaymentMatcher } from "@/lib/paymentStatistics";
 import { queryKeys } from "@/lib/queryKeys";
 import { currenciesService } from "@/services/currencies";
+import { paymentAccountsService } from "@/services/paymentAccounts";
+import { paymentMethodsService } from "@/services/paymentMethods";
 import { paymentRecordsService } from "@/services/paymentRecords";
 import { subscriptionsService } from "@/services/subscriptions";
 
@@ -24,12 +27,18 @@ export function StatisticsPage() {
   const [categoryYear, setCategoryYear] = useState(year);
   const [paymentYear, setPaymentYear] = useState(year);
   const [categoryMode, setCategoryMode] = useState<CategoryCostMode>("paid");
+  const [selectedMethods, setSelectedMethods] = useState<string[]>([]);
+  const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
   const { user } = useAuth();
   const userId = user?.id ?? "";
   useEffect(() => {
     setCategoryYear(year);
     setPaymentYear(year);
   }, [year, month, userId]);
+  useEffect(() => {
+    setSelectedMethods([]);
+    setSelectedAccounts([]);
+  }, [userId]);
 
   const subscriptionsQuery = useQuery({
     queryKey: queryKeys.subscriptions.all(userId),
@@ -50,6 +59,26 @@ export function StatisticsPage() {
   });
 
   const currencies = currenciesQuery.data ?? [];
+  const methodsQuery = useQuery({
+    queryKey: queryKeys.paymentMethods.all(userId),
+    queryFn: () => paymentMethodsService.listForForm(userId),
+    enabled: !!userId,
+  });
+  const accountsQuery = useQuery({
+    queryKey: ["payment_accounts", userId],
+    queryFn: () => paymentAccountsService.list(userId),
+    enabled: !!userId,
+  });
+
+  const matchesPayment = useMemo<StatisticsPaymentMatcher | undefined>(() => {
+    if (!selectedMethods.length && !selectedAccounts.length) return undefined;
+    return (subscription, record) =>
+      (!selectedMethods.length ||
+        selectedMethods.includes(record?.payment_method || subscription?.payment_method || "")) &&
+      (!selectedAccounts.length ||
+        selectedAccounts.includes(record?.payment_account || subscription?.payment_account || ""));
+  }, [selectedMethods, selectedAccounts]);
+
   const years = [
     ...new Set([
       year,
@@ -80,11 +109,13 @@ export function StatisticsPage() {
       12,
       12,
       paymentYear,
+      matchesPayment,
     );
   }, [
     subscriptionsQuery.data,
     currenciesQuery.data,
     recordsQuery.data,
+    matchesPayment,
     year,
     month,
     day,
@@ -99,12 +130,18 @@ export function StatisticsPage() {
       12,
       t,
       now,
-      { mode: categoryMode, records: recordsQuery.data ?? [], year: categoryYear },
+      {
+        mode: categoryMode,
+        records: recordsQuery.data ?? [],
+        year: categoryYear,
+        matchesPayment,
+      },
     );
   }, [
     subscriptionsQuery.data,
     currenciesQuery.data,
     recordsQuery.data,
+    matchesPayment,
     categoryYear,
     categoryMode,
     t,
@@ -126,6 +163,22 @@ export function StatisticsPage() {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="space-y-6">
+        <StatisticsPaymentFilters
+          groups={[
+            {
+              label: t("payment_method"),
+              options: methodsQuery.data ?? [],
+              selected: selectedMethods,
+              onChange: setSelectedMethods,
+            },
+            {
+              label: t("payment_account"),
+              options: accountsQuery.data ?? [],
+              selected: selectedAccounts,
+              onChange: setSelectedAccounts,
+            },
+          ]}
+        />
         <div>
           <StatisticsPaymentsCard
             data={payments}

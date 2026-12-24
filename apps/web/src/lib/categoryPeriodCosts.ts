@@ -1,6 +1,6 @@
 import type { StatisticsSubscriptionDetail } from "@/components/statistics/statistics.types";
 import { categoryLabel } from "@/lib/categoryLabel";
-import { buildPaymentStatistics } from "@/lib/paymentStatistics";
+import { buildPaymentStatistics, type StatisticsPaymentMatcher } from "@/lib/paymentStatistics";
 import { recordedPayments } from "@/lib/recordedPayments";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
@@ -13,7 +13,12 @@ export function categoryPeriodCosts(
   months: CategoryPeriod,
   t: (key: string, options?: { defaultValue: string }) => string,
   now = new Date(),
-  options: { mode?: CategoryCostMode; records?: PaymentRecord[]; year?: number } = {},
+  options: {
+    mode?: CategoryCostMode;
+    records?: PaymentRecord[];
+    year?: number;
+    matchesPayment?: StatisticsPaymentMatcher;
+  } = {},
 ) {
   const totals = new Map<string, { value: number; count: number }>();
   const details = new Map<string, Map<string, StatisticsSubscriptionDetail>>();
@@ -51,6 +56,7 @@ export function categoryPeriodCosts(
     const end = new Date(last.getFullYear(), last.getMonth() + 1, 1);
     for (const payment of recordedPayments(subscriptions, currencies, options.records ?? [], now)) {
       if (payment.paidAt < dates[0] || payment.paidAt >= end) continue;
+      if (options.matchesPayment && !options.matchesPayment(payment.subscription, payment.record)) continue;
       if (payment.amount === null) {
         unpricedCount++;
         continue;
@@ -66,6 +72,7 @@ export function categoryPeriodCosts(
       months,
       months,
       options.year,
+      options.matchesPayment,
     );
     for (const month of payments.upcoming) {
       for (const entry of month.subscriptions) add(entry.subscription, entry.amount, entry.count);

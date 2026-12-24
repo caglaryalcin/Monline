@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { createQueryClientWrapper } from "@/test/query-client";
 
@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   subscriptions: vi.fn(),
   currencies: vi.fn(),
   payments: vi.fn(),
+  methods: vi.fn(),
+  accounts: vi.fn(),
   user: { id: "user" } as { id: string } | null,
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -14,6 +16,8 @@ vi.mock("@/services/subscriptions", () => ({
   subscriptionsService: { list: mocks.subscriptions },
 }));
 vi.mock("@/services/currencies", () => ({ currenciesService: { list: mocks.currencies } }));
+vi.mock("@/services/paymentMethods", () => ({ paymentMethodsService: { listForForm: mocks.methods } }));
+vi.mock("@/services/paymentAccounts", () => ({ paymentAccountsService: { list: mocks.accounts } }));
 vi.mock("@/services/paymentRecords", () => ({
   paymentRecordsService: { listForUser: mocks.payments },
 }));
@@ -68,7 +72,7 @@ vi.mock("@/components/statistics/StatisticsPaymentsCard", () => ({
     onYearChange,
     upcomingYears,
   }: {
-    data: { paid: unknown[]; upcoming: { total: number }[] };
+    data: { paid: { total: number }[]; upcoming: { total: number }[] };
     year: number;
     onYearChange: (year: number) => void;
     upcomingYears: number[];
@@ -77,6 +81,7 @@ vi.mock("@/components/statistics/StatisticsPaymentsCard", () => ({
       monthly-payments
       <span>monthly-year:{year}</span>
       <span>monthly-planned-years:{upcomingYears.join(",")}</span>
+      <span>monthly-paid-total:{data.paid.reduce((sum, month) => sum + month.total, 0)}</span>
       <span>monthly-upcoming-total:{data.upcoming.reduce((sum, month) => sum + month.total, 0)}</span>
       <span>
         monthly-count:{data.paid.length}:{data.upcoming.length}
@@ -186,6 +191,8 @@ describe("StatisticsPage", () => {
     ]);
     mocks.currencies.mockResolvedValue([]);
     mocks.payments.mockResolvedValue([]);
+    mocks.methods.mockResolvedValue([]);
+    mocks.accounts.mockResolvedValue([]);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -214,6 +221,84 @@ describe("StatisticsPage", () => {
     expect(screen.queryByText("history_last_six_months")).not.toBeInTheDocument();
   });
 
+  it("combines methods and accounts across recorded and upcoming statistics", async () => {
+    mocks.methods.mockResolvedValue([{ id: "card", name: "Card" }, { id: "cash", name: "Cash" }]);
+    mocks.accounts.mockResolvedValue([{ id: "bank", name: "Bank" }, { id: "shared", name: "Shared" }]);
+    mocks.subscriptions.mockResolvedValue([
+      {
+        id: "music",
+        name: "Music",
+        price: 10,
+        frequency: 1,
+        next_payment: "2026-10-25",
+        start_date: "2026-01-25",
+        auto_renew: true,
+        payment_method: "card",
+        payment_account: "bank",
+        expand: { cycle: { name: "Monthly" } },
+      },
+    ]);
+    mocks.payments.mockResolvedValue([
+      {
+        id: "paid",
+        subscription_id: "music",
+        due_date: "2026-09-25",
+        paid_at: "2026-09-25T12:00:00",
+        amount: 25,
+        payment_method: "cash",
+        payment_account: "shared",
+      },
+      {
+        id: "planned",
+        subscription_id: "music",
+        due_date: "2026-11-25",
+        amount: 12,
+        payment_method: "cash",
+        payment_account: "shared",
+      },
+      {
+        id: "manual",
+        subscription_id: "",
+        name: "Repair",
+        due_date: "2026-12-01",
+        amount: 8,
+        payment_method: "card",
+        payment_account: "shared",
+      },
+    ]);
+
+    const { Wrapper } = createQueryClientWrapper();
+    render(<StatisticsPage />, { wrapper: Wrapper });
+    const methods = within(await screen.findByRole("group", { name: "payment_method" }));
+    const accounts = within(await screen.findByRole("group", { name: "payment_account" }));
+    await screen.findByText("monthly-paid-total:25");
+    expect(screen.getByText("monthly-upcoming-total:40")).toBeInTheDocument();
+
+    const card = methods.getByRole("button", { name: "Card" });
+    fireEvent.click(card);
+    expect(card).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("monthly-paid-total:0")).toBeInTheDocument();
+    expect(screen.getByText("category-total:0")).toBeInTheDocument();
+    expect(screen.getByText("monthly-upcoming-total:28")).toBeInTheDocument();
+
+    const cash = methods.getByRole("button", { name: "Cash" });
+    fireEvent.click(cash);
+    fireEvent.click(accounts.getByRole("button", { name: "Shared" }));
+    expect(screen.getByText("monthly-paid-total:25")).toBeInTheDocument();
+    expect(screen.getByText("category-total:25")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "upcoming-categories" }));
+    expect(screen.getByText("monthly-upcoming-total:20")).toBeInTheDocument();
+    expect(screen.getByText("category-total:20")).toBeInTheDocument();
+    fireEvent.click(cash);
+    expect(screen.getByText("monthly-upcoming-total:8")).toBeInTheDocument();
+    expect(screen.getByText("category-total:8")).toBeInTheDocument();
+
+    fireEvent.click(methods.getByRole("button", { name: "all" }));
+    fireEvent.click(accounts.getByRole("button", { name: "all" }));
+    expect(screen.getByText("category-total:40")).toBeInTheDocument();
+  });
+
   it("does not request account data without an authenticated user", () => {
     mocks.user = null;
     const { Wrapper } = createQueryClientWrapper();
@@ -221,5 +306,7 @@ describe("StatisticsPage", () => {
     expect(screen.queryByRole("heading", { name: "statistics" })).not.toBeInTheDocument();
     expect(mocks.subscriptions).not.toHaveBeenCalled();
     expect(mocks.payments).not.toHaveBeenCalled();
+    expect(mocks.methods).not.toHaveBeenCalled();
+    expect(mocks.accounts).not.toHaveBeenCalled();
   });
 });
