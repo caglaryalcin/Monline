@@ -74,6 +74,7 @@ export interface LoanSummary {
   name: string;
   principal_amount?: number | null;
   payment_day?: number | null;
+  schedule_revision?: string;
   start_month?: string | null;
   end_month?: string | null;
   currency: string;

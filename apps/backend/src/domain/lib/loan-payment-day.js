@@ -1,5 +1,11 @@
 const { validDate } = require("./pure/backfill-schedule.js");
 
+function loanPaymentDate(month, day) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return `${month}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+}
+
 function updateLoanPaymentDay(repository, owner, rows, day) {
   const ids = new Set(rows.map((row) => row.id));
   for (const row of rows)
@@ -12,10 +18,9 @@ function updateLoanPaymentDay(repository, owner, rows, day) {
   let updated = 0;
   for (const entry of entries) {
     const previous = entry.getString("date");
-    const year = Number(previous.slice(0, 4)), month = Number(previous.slice(5, 7));
     if (!ids.has(entry.getString("row_id")) || !validDate(previous) ||
         !["planned", "settled"].includes(entry.getString("status"))) continue;
-    const date = previous.slice(0, 7) + "-" + String(Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate())).padStart(2, "0");
+    const date = loanPaymentDate(previous.slice(0, 7), day);
     if (date === previous) continue;
     if (entry.getString("status") === "settled" && !entry.getString("settled_date"))
       entry.set("settled_date", previous);
@@ -28,4 +33,4 @@ function updateLoanPaymentDay(repository, owner, rows, day) {
   }
   return updated;
 }
-module.exports = { updateLoanPaymentDay };
+module.exports = { loanPaymentDate, updateLoanPaymentDay };

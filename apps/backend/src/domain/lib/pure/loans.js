@@ -1,3 +1,4 @@
+const { createHash } = require("node:crypto");
 const { validDate } = require("./backfill-schedule.js");
 const { amount } = require("./finance.js");
 
@@ -17,6 +18,11 @@ function isLoanRow(row, includeDeleted = false) {
     row.expense_type !== "credit_card" &&
     row.is_loan,
   );
+}
+
+function loanScheduleRevision(entries) {
+  const sorted = [...entries].sort((a, b) => a.id.localeCompare(b.id));
+  return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 
 function loanSummaries(data) {
@@ -48,9 +54,9 @@ function loanSummaries(data) {
     .sort((a, b) => (a.row.row_order || 0) - (b.row.row_order || 0))
     .map(({ row, rowIds, principalRow }) => {
       const byMonth = new Map();
-      for (const entry of data.finance_entries || []) {
+      const entries = (data.finance_entries || []).filter((entry) => rowIds.has(entry.row_id));
+      for (const entry of entries) {
         if (
-          !rowIds.has(entry.row_id) ||
           !validDate(entry.date) ||
           !["planned", "settled"].includes(entry.status) ||
           typeof entry.amount !== "number" ||
@@ -100,6 +106,7 @@ function loanSummaries(data) {
         name: row.name,
         principal_amount: principalRow?.loan_principal ?? null,
         payment_day: row.loan_payment_day || Number((row.loan_start_date || "").slice(8, 10)) || null,
+        schedule_revision: loanScheduleRevision(entries),
         currency: "TRY",
         start_month: months[0]?.month || null,
         end_month: months.at(-1)?.month || null,
@@ -113,4 +120,4 @@ function loanSummaries(data) {
       };
     });
 }
-module.exports = { loanSummaries, loanKey, isLoanRow };
+module.exports = { loanSummaries, loanKey, isLoanRow, loanScheduleRevision };

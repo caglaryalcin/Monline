@@ -6,6 +6,7 @@ const {
   UnauthorizedError,
   ForbiddenError,
   BadRequestError,
+  HttpError,
   NotFoundError,
   onRecordCreate,
   onRecordUpdate,
@@ -13,9 +14,11 @@ const {
 } = require("../runtime.cjs");
 const finance = require("./lib/pure/finance.js");
 const financeYears = require("./lib/pure/finance-years.js");
+const { validDate } = require("./lib/pure/backfill-schedule.js");
+const { isLoanRow, loanKey, loanScheduleRevision } = require("./lib/pure/loans.js");
 const { compareCardPayment } = require("./lib/pure/finance-card-payments.js");
 const references = require("./lib/finance-references.js");
-const { updateLoanPaymentDay } = require("./lib/loan-payment-day.js");
+const { loanPaymentDate, updateLoanPaymentDay } = require("./lib/loan-payment-day.js");
 const fields = {
   finance_rows: [
     "name",
@@ -244,6 +247,9 @@ function check(record) {
   )
     throw new BadRequestError("finance_duplicate_date");
 }
+const loanMetadataFields = [
+  "loan_principal", "loan_payment_day", "loan_start_date", "loan_end_date", "loan_installment_amount",
+];
 function isLoanMetadataUpdate(record) {
   const previous = record.original();
   return (
@@ -251,9 +257,9 @@ function isLoanMetadataUpdate(record) {
     record.getBool("is_loan") &&
     record.getString("kind") === "expense" &&
     record.getString("expense_type") !== "credit_card" &&
-    ["loan_principal", "loan_payment_day"].some((field) => record.getFloat(field) !== previous.getFloat(field)) &&
+    loanMetadataFields.some((field) => record.get(field) !== previous.get(field)) &&
     record.collection().fields.every(
-      ({ name }) => ["loan_principal", "loan_payment_day"].includes(name) || record.get(name) === previous.get(name),
+      ({ name }) => loanMetadataFields.includes(name) || isDeepStrictEqual(record.get(name), previous.get(name)),
     )
   );
 }
@@ -411,8 +417,7 @@ function fillMonthlySchedule(owner, row, type) {
   const start = row.getString(type + "_start_date"), end = row.getString(type + "_end_date");
   const amount = row.getFloat(type === "loan" ? "loan_installment_amount" : "rent_amount");
   const error = type === "loan" ? "finance_loan_period_invalid" : "finance_rent_period_invalid";
-  if (!require("./lib/pure/backfill-schedule.js").validDate(start) ||
-      !require("./lib/pure/backfill-schedule.js").validDate(end) || start > end ||
+  if (!validDate(start) || !validDate(end) || start > end ||
       !finance.amount(amount, false))
     throw new BadRequestError(error);
   const [startYear, startMonth, startDay] = start.split("-").map(Number);
@@ -1337,6 +1342,100 @@ routerAdd("POST", "/api/finance/cells", (e) => {
     }
   });
   return e.json(200, { updated: cells.length + rows.length, history });
+});
+routerAdd("PUT", "/api/loans/{id}/restructure", (e) => {
+  const owner = user(e);
+  const { first_month: firstMonth, day, count, amount, schedule_revision: revision } = e.requestInfo().body || {};
+  if (typeof firstMonth !== "string" || !validDate(`${firstMonth}-01`) ||
+      firstMonth < "1970-01" || firstMonth > "2200-12" ||
+      !Number.isInteger(day) || day < 1 || day > 31 ||
+      !Number.isInteger(count) || count < 1 || count > 1200 ||
+      !finance.amount(amount, false) || !Number.isSafeInteger(Math.round(amount * 100) * count) ||
+      typeof revision !== "string")
+    throw new BadRequestError("loans_restructure_invalid");
+  const [firstYear, firstMonthNumber] = firstMonth.split("-").map(Number);
+  const dates = Array.from({ length: count }, (_, index) => {
+    const month = new Date(Date.UTC(firstYear, firstMonthNumber - 1 + index, 1)).toISOString().slice(0, 7);
+    return loanPaymentDate(month, day);
+  });
+  const lastDate = dates.at(-1);
+  if (lastDate > "2200-12-31") throw new BadRequestError("loans_restructure_invalid");
+
+  const updated = repository.runInTransaction(() => {
+    const allRows = own("finance_rows", owner);
+    const loan = allRows.find((row) => row.id === e.request.pathValue("id"));
+    if (!loan || !isLoanRow(loan.publicExport())) throw new NotFoundError();
+    const key = loanKey(loan.getString("name"));
+    const rows = allRows.filter((row) =>
+      isLoanRow(row.publicExport()) && loanKey(row.getString("name")) === key);
+    const rowIds = new Set(rows.map((row) => row.id));
+    const entries = own("finance_entries", owner).filter((entry) => rowIds.has(entry.getString("row_id")));
+    if (revision !== loanScheduleRevision(entries.map((entry) => entry.publicExport())))
+      throw new HttpError(409, "loans_restructure_conflict");
+
+    const installments = entries.filter((entry) =>
+      validDate(entry.getString("date")) && finance.amount(entry.getFloat("amount"), false));
+    const pending = installments.filter((entry) => entry.getString("status") === "planned");
+    const paid = installments.filter((entry) => entry.getString("status") === "settled");
+    const paidDates = paid.map((entry) => entry.getString("date")).sort();
+    if (!pending.length) throw new BadRequestError("loans_restructure_invalid");
+    const pendingIds = new Set(pending.map((entry) => entry.id));
+    if (pending.some((entry) => entry.getString("source_payment") || entry.getString("settled_date")) ||
+        own("budget_matches", owner).some((match) => match.getString("target_type") === "finance_entries" &&
+          pendingIds.has(match.getString("target_id"))))
+      throw new BadRequestError("loans_restructure_linked");
+
+    for (const move of own("calendar_moves", owner)) {
+      const sourceId = move.getString("source_id");
+      if (move.getString("source") === "ledger" && sourceId.startsWith("ledger:") && pendingIds.has(sourceId.slice(7)))
+        repository.delete(move);
+    }
+    for (const entry of pending) repository.delete(entry);
+
+    const startDate = paidDates.length && paidDates[0] < dates[0] ? paidDates[0] : dates[0];
+    const endDate = paidDates.length && paidDates.at(-1) > lastDate ? paidDates.at(-1) : lastDate;
+    for (const row of rows) {
+      const previousStart = row.getString("loan_start_date");
+      const settings = {
+        loan_payment_day: day,
+        loan_start_date: previousStart && previousStart < startDate ? previousStart : startDate,
+        loan_end_date: endDate,
+        loan_installment_amount: amount,
+      };
+      const changes = Object.entries(settings).filter(([field, value]) => row.get(field) !== value);
+      for (const [field, value] of changes) row.set(field, value);
+      if (changes.length) repository.save(row);
+    }
+
+    const scopedRows = new Map();
+    const loanRoot = financeYears.rootId(loan.publicExport());
+    const familyByYear = new Map(allRows.filter((row) => financeYears.rootId(row.publicExport()) === loanRoot)
+      .map((row) => [row.getFloat("year"), row]));
+    const legacy = familyByYear.get(0);
+    const entryCollection = repository.findCollectionByNameOrId("finance_entries");
+    for (const date of dates) {
+      const year = Number(date.slice(0, 4));
+      let target = scopedRows.get(year);
+      if (!target) {
+        target = familyByYear.get(year) || rows.find((row) => row.getFloat("year") === year);
+        if (!target && legacy && paid.some((entry) => entry.getString("row_id") === legacy.id &&
+            entry.getString("date").startsWith(`${year}-`))) target = legacy;
+        if (!target) target = scopedRow(owner, loan, year);
+        if (!isLoanRow(target.publicExport()) || loanKey(target.getString("name")) !== key)
+          throw new BadRequestError("loans_restructure_year_unavailable");
+        scopedRows.set(year, target);
+      }
+      const entry = new Record(entryCollection);
+      entry.set("user", owner);
+      entry.set("row_id", target.id);
+      entry.set("date", date);
+      entry.set("amount", amount);
+      entry.set("status", "planned");
+      repository.save(entry);
+    }
+    return { removed: pending.length, created: dates.length };
+  });
+  return e.json(200, updated);
 });
 routerAdd("POST", "/api/finance/plan", (e) => {
   const owner = user(e),

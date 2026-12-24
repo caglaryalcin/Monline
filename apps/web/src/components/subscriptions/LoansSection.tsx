@@ -12,7 +12,7 @@ import { type MerchantProviderTarget, resolveMerchantLogo } from "@/lib/merchant
 import type { LoanSummary } from "@/lib/spending";
 import { cn, formatCurrency } from "@/lib/utils";
 
-import { LoanPaymentDayDialog } from "./LoanPaymentDayDialog";
+import { LoanEditDialog } from "./LoanEditDialog";
 import { LoanPrincipalDialog } from "./LoanPrincipalDialog";
 import { MerchantProviderDialog } from "./MerchantProviderDialog";
 import { SubscriptionSourceBadge } from "./SubscriptionSourceBadge";
@@ -40,7 +40,7 @@ export function LoansSection({
   const { choices } = useContext(MerchantLogosContext);
   const [providerFor, setProviderFor] = useState<MerchantProviderTarget | null>(null);
   const [principalFor, setPrincipalFor] = useState<LoanSummary | null>(null);
-  const [paymentDayFor, setPaymentDayFor] = useState<LoanSummary | null>(null);
+  const [editLoan, setEditLoan] = useState<LoanSummary | null>(null);
   const [expandedCompleted, toggleCompleted] = usePersistentExpandedItems(
     userId,
     "loans.completed",
@@ -211,29 +211,34 @@ export function LoansSection({
                       : "loans_unplanned",
                 )}
               </span>
-              {!finished && <Button type="button" variant="ghost" size="sm"
-                className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
-                aria-label={`${t("loans_payment_day_edit")} · ${loan.name}`}
-                onClick={() => setPaymentDayFor(loan)}>
-                <Pencil className="h-3 w-3" aria-hidden="true" />
-                <span>
-                  {loan.payment_day ? (
-                    <Trans
-                      i18nKey="loans_payment_day_value"
-                      values={{ day: loan.payment_day }}
-                      components={{ strong: <strong className="font-bold" /> }}
-                    />
-                  ) : t("loans_payment_day_set")}
-                </span>
-              </Button>}
+              {!finished && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
+                  aria-label={`${t("edit")} · ${loan.name}`}
+                  onClick={() => setEditLoan(loan)}
+                >
+                  <Pencil className="h-3 w-3" aria-hidden="true" />
+                  {t("edit")}
+                </Button>
+              )}
             </div>
           </div>
 
-          <p className="text-left text-xs font-medium">
-            <span aria-label={t("loans_start")}>{start ? monthName(start) : "-"}</span>
-            {" / "}
-            <span aria-label={t("loans_end")}>{end ? monthName(end) : "-"}</span>
-          </p>
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
+            <p className="font-medium">
+              <span aria-label={t("loans_start")}>{start ? monthName(start) : "-"}</span>
+              {" / "}
+              <span aria-label={t("loans_end")}>{end ? monthName(end) : "-"}</span>
+            </p>
+            {loan.payment_day && (
+              <p className="text-muted-foreground">
+                {t("loans_payment_day_value", { day: loan.payment_day })}
+              </p>
+            )}
+          </div>
         </div>
 
         {finished && (
@@ -441,8 +446,7 @@ export function LoansSection({
 
   return (
     <section className="space-y-6" aria-label={t("spending_section_loans")}>
-      {paymentDayFor && <LoanPaymentDayDialog loan={paymentDayFor}
-        onClose={() => setPaymentDayFor(null)} />}
+      {editLoan && <LoanEditDialog loan={editLoan} onClose={() => setEditLoan(null)} />}
       {visible.length === 0 ? (
         <p className="rounded-2xl border bg-muted/10 p-6 text-sm text-muted-foreground">
           {t(loans.length ? "loans_no_results" : "loans_empty")}
