@@ -1,4 +1,4 @@
-name: Test Coverage
+name: Tests
 
 on:
   pull_request:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  coverage:
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -27,7 +27,7 @@ jobs:
           bun install --frozen-lockfile
           cd apps/web && bun install --frozen-lockfile
           cd ../backend && bun install --frozen-lockfile --ignore-scripts
-      - name: Frontend coverage
-        run: bun run test:front:coverage
-      - name: Backend domain coverage
-        run: bun run test:back:coverage
+      - name: Frontend tests
+        run: bun run test:front
+      - name: Backend domain tests
+        run: bun run test:back
