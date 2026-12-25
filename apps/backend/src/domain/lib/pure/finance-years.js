@@ -10,6 +10,7 @@ function loanStartingRow(rows, row) {
   return rows.find((item) => item.is_loan && rootId(item) === rootId(row) && Number(item.year) === startYear);
 }
 function continuesAcrossYears(row, year) {
+  if (row.is_meal_card) return true;
   return row.kind === "expense" && !row.is_auto_carryover &&
     (row.expense_type === "credit_card" || !!row.bill_type ||
       (row.is_rent && row.rent_start_date && row.rent_end_date &&
@@ -53,6 +54,7 @@ function rowsForYear(rows, year, data = {}, forNewPayment = false) {
       visible.push(row);
     }
   }
+  const mealExpenses = new Set(visible.filter((row) => row.is_meal_card && row.kind === "expense").map((row) => row.id));
   const cards = new Map(visible.map((row) => [rootId(row), row.id]));
   const all = new Map(rows.map((row) => [row.id, row]));
   const positions = new Map(rows.map((row, index) => [row.id, index]));
@@ -61,6 +63,7 @@ function rowsForYear(rows, year, data = {}, forNewPayment = false) {
   return visible.map((row) => ({
     ...row,
     row_order: loanStartingRow(rows, row)?.row_order ?? row.row_order,
+    meal_card_expense: row.meal_card_expense && mealExpenses.has(row.meal_card_expense) ? row.meal_card_expense : "",
     payment_card: !row.is_loan && row.payment_card ? cards.get(rootId(all.get(row.payment_card) || { id: row.payment_card })) || row.payment_card : "",
   })).sort((a, b) => Number(!!a.is_auto_carryover) - Number(!!b.is_auto_carryover) ||
     (a.row_order || 0) - (b.row_order || 0) || loanPriority(b) - loanPriority(a) ||

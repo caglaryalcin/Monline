@@ -14,6 +14,7 @@ const {
 } = require("../runtime.cjs");
 const finance = require("./lib/pure/finance.js");
 const { validMealCardLinks, mealCardPayments } = require("./lib/pure/meal-cards.js");
+const { createMealCardYear } = require("./lib/meal-card-year.js");
 const financeYears = require("./lib/pure/finance-years.js");
 const { validDate } = require("./lib/pure/backfill-schedule.js");
 const { isLoanRow, loanKey, loanScheduleRevision } = require("./lib/pure/loans.js");
@@ -388,8 +389,16 @@ function save(name, owner, body, id) {
   let record = id
     ? owned(name, id, owner)
     : new Record(repository.findCollectionByNameOrId(name));
-  if (name === "finance_rows" && id && body.year != null)
-    record = scopedRow(owner, record, body.year);
+  if (name === "finance_rows" && id && body.year != null) {
+    const ids = new Map();
+    record = scopedRow(owner, record, body.year, ids);
+    // The form still refers to the rows shown before this year's first edit.
+    if (ids.has(body.meal_card_expense))
+      body = { ...body, meal_card_expense: ids.get(body.meal_card_expense) };
+    const link = body.meal_card_income_link;
+    if (link && ids.has(link.expected))
+      body = { ...body, meal_card_income_link: { ...link, expected: ids.get(link.expected), id: ids.get(link.id) ?? link.id } };
+  }
   if (["finance_entries", "finance_card_transactions", "finance_statement_links"].includes(name)) {
     const rowId = body.row_id || record.getString("row_id");
     const period = body.date || body.month || record.getString("date") || record.getString("month");
@@ -437,7 +446,7 @@ function save(name, owner, body, id) {
   const previousPaymentDay = wasLoan ? record.getFloat("loan_payment_day") : 0;
   for (const key of fields[name])
     if (Object.hasOwn(body, key)) record.set(key, body[key]);
-  if (name === "finance_rows" && (body.new_meal_card_expense !== undefined || body.tag_meal_card_expense === true))
+  if (name === "finance_rows" && (body.meal_card_expense || body.new_meal_card_expense !== undefined || body.tag_meal_card_expense === true))
     record.set("meal_card_expense", mealCardPartner(owner, record, "expense", {
       id: body.meal_card_expense, create: body.new_meal_card_expense, tag: body.tag_meal_card_expense,
     }).id);
@@ -496,11 +505,17 @@ function requestedYear(value) {
     throw new BadRequestError("finance_invalid_year");
   return value;
 }
-function scopedRow(owner, original, year) {
+function scopedRow(owner, original, year, ids) {
   requestedYear(year);
   if (original.getFloat("year") === year) return original;
   const root = original.getString("origin_row") || original.id;
   let scoped = own("finance_rows", owner).find((row) => row.getFloat("year") === year && row.getString("origin_row") === root);
+  if (!scoped && original.getBool("is_meal_card") && original.getFloat("year") && original.getFloat("year") < year) {
+    const visible = yearRows(owner, year);
+    const source = visible.find((row) => financeYears.rootId(row) === root);
+    if (!source?.is_meal_card) throw new BadRequestError("finance_invalid_year");
+    scoped = createMealCardYear(repository, owner, year, visible, source, ids);
+  }
   if (!scoped) {
     if (original.getFloat("year")) {
       const rootRow = owned("finance_rows", root, owner);

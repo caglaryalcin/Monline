@@ -7,7 +7,8 @@ const {
 const { validDate } = require("./pure/backfill-schedule.js");
 const { spendingData } = require("./pure/spending.js");
 const { loadSpendingData } = require("./spending-data.js");
-const { rowForYear, rootId } = require("./pure/finance-years.js");
+const { rowForYear, rowsForYear, rootId } = require("./pure/finance-years.js");
+const { createMealCardYear } = require("./meal-card-year.js");
 const {
   CALENDAR_MOVE_SCOPES,
   ledgerCalendarTargets,
@@ -94,6 +95,10 @@ function moveSourceCalendar(app, owner, input) {
         year,
         data,
       );
+      if (row?.is_meal_card && row.year && row.year < year) {
+        const visible = rowsForYear(data.finance_rows, year, data);
+        row = createMealCardYear(tx, owner, year, visible, row).publicExport();
+      }
       if (!row) {
         const original = data.finance_rows.find(
           (item) => item.id === entry.getString("row_id"),
