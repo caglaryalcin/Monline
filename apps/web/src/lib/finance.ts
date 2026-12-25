@@ -47,7 +47,7 @@ export function loanStartingRow(rows: FinanceRow[], row: FinanceRow) {
   return rows.find((item) => item.is_loan && (item.origin_row || item.id) === rootId && item.year === startYear);
 }
 function continuesAcrossYears(row: FinanceRow, year: number) {
-  if (row.is_meal_card) return true;
+  if (row.kind === "salary" || row.is_meal_card) return true;
   return row.kind === "expense" && !row.is_auto_carryover &&
     (row.expense_type === "credit_card" || !!row.bill_type ||
       (row.is_rent && row.rent_start_date && row.rent_end_date &&
@@ -57,8 +57,14 @@ function continuesAcrossYears(row: FinanceRow, year: number) {
 }
 export function financeRowsForYear(rows: FinanceRow[], year: number, data: Partial<FinanceData> = {}) {
   const active = new Set(rows.filter((row) => !row.is_deleted && row.year === year).map((row) => row.id));
-  for (const record of data.finance_entries || [])
-    if (Number(record.date.slice(0, 4)) === year) active.add(record.row_id);
+  // Legacy salary rows have no year. Use their last recorded year for continuation.
+  const salaryYears = new Map(rows.filter((row) => !row.year && row.kind === "salary").map((row) => [row.id, 0]));
+  for (const record of data.finance_entries || []) {
+    const recordYear = Number(record.date.slice(0, 4));
+    if (recordYear === year) active.add(record.row_id);
+    if (recordYear < year && recordYear >= CONTINUATION_START_YEAR && salaryYears.has(record.row_id))
+      salaryYears.set(record.row_id, Math.max(recordYear, salaryYears.get(record.row_id)!));
+  }
   for (const records of [data.finance_statement_links, data.finance_card_transactions])
     for (const record of records || [])
       if (Number(record.month.slice(0, 4)) === year) active.add(record.row_id);
@@ -69,13 +75,14 @@ export function financeRowsForYear(rows: FinanceRow[], year: number, data: Parti
     (row.year === year || (!row.year && !forks.has(row.id) && (row.is_auto_carryover || active.has(row.id)))));
   const rootId = (row: FinanceRow) => row.origin_row || row.id;
   const continuations = new Map<string, FinanceRow>();
+  const sourceYear = (row: FinanceRow) => row.year || salaryYears.get(row.id) || 0;
   for (const row of rows) {
-    const rowYear = row.year ?? 0;
+    const rowYear = sourceYear(row);
     const root = rootId(row);
     if (!rowYear || rowYear >= year || forks.has(root)) continue;
     if (rowYear < CONTINUATION_START_YEAR) continue;
     const previous = continuations.get(root);
-    if (!previous || (previous.year ?? 0) < rowYear) continuations.set(root, row);
+    if (!previous || sourceYear(previous) < rowYear) continuations.set(root, row);
   }
   for (const row of continuations.values()) {
     if (!row.is_deleted && (continuesAcrossYears(row, year) || active.has(row.id)) &&

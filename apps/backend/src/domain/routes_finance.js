@@ -1018,6 +1018,7 @@ routerAdd("POST", "/api/finance/rows/action", (e) => {
     const index = rows.findIndex((row) => row.id === anchor.id);
     if (index < 0) throw new BadRequestError("finance_history_conflict");
     rows = rows.map((row) => scopedRow(owner, row, year));
+    const previousOrder = rows.map((row) => row.id);
     let created;
     if (body.action.startsWith("insert_")) {
       if (
@@ -1047,16 +1048,23 @@ routerAdd("POST", "/api/finance/rows/action", (e) => {
     });
     const allRows = own("finance_rows", owner);
     const values = allRows.map((row) => row.publicExport());
-    for (const row of rows) {
-      if (financeYears.loanStartingRow(values, row.publicExport())?.id !== row.id) continue;
-      const root = financeYears.rootId(row.publicExport());
-      for (const counterpart of allRows)
-        if (counterpart.getBool("is_loan") && !counterpart.getBool("is_deleted") &&
-            counterpart.getFloat("year") > year && financeYears.rootId(counterpart.publicExport()) === root &&
-            counterpart.getFloat("row_order") !== row.getFloat("row_order")) {
-          counterpart.set("row_order", row.getFloat("row_order"));
-          repository.save(counterpart);
-        }
+    for (const [position, row] of rows.entries()) {
+      const source = row.publicExport();
+      const loan = financeYears.loanStartingRow(values, source)?.id === row.id;
+      const moved = previousOrder[position] !== row.id;
+      if (!loan && !(moved && (source.kind === "salary" || source.is_meal_card))) continue;
+      // Future rows with entries already have their own IDs and stored order.
+      const root = financeYears.rootId(source);
+      for (const counterpart of allRows) {
+        if (counterpart.getBool("is_deleted") || counterpart.getFloat("year") <= year ||
+            (counterpart.getString("origin_row") || counterpart.id) !== root ||
+            counterpart.getFloat("row_order") === source.row_order) continue;
+        const matches = loan ? counterpart.getBool("is_loan") :
+          counterpart.getString("kind") === source.kind && counterpart.getBool("is_meal_card") === !!source.is_meal_card;
+        if (!matches) continue;
+        counterpart.set("row_order", source.row_order);
+        repository.save(counterpart);
+      }
     }
     return {
       changed: true,
