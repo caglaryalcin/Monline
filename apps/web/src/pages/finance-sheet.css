@@ -111,7 +111,7 @@
 }
 .finance-sheet {
   width: 100%;
-  min-width: calc(1570px + var(--finance-extra-width, 0px) * 14);
+  min-width: calc(1558px + var(--finance-extra-width, 0px) * 14);
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -293,7 +293,7 @@
   width: calc(118px + var(--finance-extra-width, 0px));
 }
 .finance-sheet__average-column {
-  width: calc(124px + var(--finance-extra-width, 0px));
+  width: calc(112px + var(--finance-extra-width, 0px));
 }
 .finance-sheet th,
 .finance-sheet td {
@@ -305,12 +305,15 @@
   vertical-align: middle;
   background: hsl(var(--card));
 }
+.finance-sheet tr > th:first-child,
+.finance-sheet tr > :nth-last-child(3) {
+  border-right: 1px solid hsl(var(--border) / 0.45);
+}
 .finance-sheet tr > th:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
   padding-left: 14px;
-  border-right: 1px solid hsl(var(--border) / 0.45);
   text-align: left;
   font-weight: 500;
 }

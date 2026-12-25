@@ -1,9 +1,9 @@
 export type FinanceKind = "salary" | "income" | "expense";
 export const BILL_TYPES = ["electricity", "water", "internet", "gas", "mobile"] as const;
 export type BillType = (typeof BILL_TYPES)[number];
-export const ROW_TAGS = ["", "credit_card", "loan", "rent", ...BILL_TYPES] as const;
+export const ROW_TAGS = ["", "credit_card", "loan", "rent", "meal_card", ...BILL_TYPES] as const;
 export type ExpenseRowTag = (typeof ROW_TAGS)[number];
-export const INCOME_ROW_TAGS = ["", "salary", "salary_gross"] as const;
+export const INCOME_ROW_TAGS = ["", "salary", "salary_gross", "meal_card"] as const;
 export type FinanceRowTagValue = ExpenseRowTag | "salary" | "salary_gross";
 export type SalaryBasis = "net" | "gross";
 export interface FinanceRow {
@@ -16,6 +16,8 @@ export interface FinanceRow {
   bill_type?: "" | BillType;
   is_loan?: boolean;
   is_rent?: boolean;
+  is_meal_card?: boolean;
+  meal_card_expense?: string;
   is_auto_carryover?: boolean;
   loan_id?: string;
   loan_principal?: number;
@@ -34,6 +36,7 @@ export interface FinanceRow {
   origin_row?: string;
   is_deleted?: boolean;
 }
+export type FinanceRowSnapshot = FinanceRow & Required<Pick<FinanceRow, "expense_type" | "source_subscription">>;
 const CONTINUATION_START_YEAR = 2026;
 export function loanStartingRow(rows: FinanceRow[], row: FinanceRow) {
   if (!row.is_loan) return undefined;
@@ -119,6 +122,7 @@ export function isFinanceDeficitRow(row: Pick<FinanceRow, "kind" | "name" | "is_
   return isFinanceCarryoverRow(row) || (row.kind === "expense" && name === "onceki ay eksi");
 }
 export function financeRowTag(row?: FinanceRow): FinanceRowTagValue {
+  if (row?.is_meal_card) return "meal_card";
   if (row?.kind === "salary") return row.salary_basis === "gross" ? "salary_gross" : "salary";
   if (row?.kind !== "expense") return "";
   return row.expense_type === "credit_card"
@@ -129,11 +133,35 @@ export function financeRowTag(row?: FinanceRow): FinanceRowTagValue {
         ? "rent"
         : row.bill_type || "";
 }
-export function financeRowTagValues(tag: ExpenseRowTag) {
+export function readMealCardLink(form: FormData) {
+  if (form.has("expected_meal_card_income"))
+    return {
+      meal_card_expense: "",
+      meal_card_income_link: {
+        expected: String(form.get("expected_meal_card_income") || ""),
+        id: String(form.get("meal_card_income") || ""),
+        ...(form.has("new_meal_card_income") ? { create: String(form.get("new_meal_card_income")).trim() } : {}),
+        tag: form.has("tag_meal_card_income"),
+      },
+    };
+  return {
+    meal_card_expense: String(form.get("meal_card_expense") || ""),
+    ...(form.has("new_meal_card_expense") ? { new_meal_card_expense: String(form.get("new_meal_card_expense")).trim() } : {}),
+    ...(form.has("tag_meal_card_expense") ? { tag_meal_card_expense: true } : {}),
+  };
+}
+export function financeRowTagLabel(tag: FinanceRowTagValue) {
+  if (!tag) return "bill_none";
+  if (tag === "salary") return "salary_net";
+  return BILL_TYPES.includes(tag as BillType) ? `bill_${tag}` : tag;
+}
+export function financeRowTagValues(tag: FinanceRowTagValue) {
   return {
     expense_type: tag === "credit_card" ? ("credit_card" as const) : ("" as const),
     is_loan: tag === "loan",
     is_rent: tag === "rent",
+    is_meal_card: tag === "meal_card",
+    meal_card_expense: "",
     bill_type: BILL_TYPES.includes(tag as BillType) ? (tag as BillType) : ("" as const),
   };
 }

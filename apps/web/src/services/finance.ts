@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { CardPaymentCheck, FinanceBenchmark, FinanceCardTransaction, FinanceData, FinanceEntry, FinanceRow, FinanceRowTagValue, FinanceStatementLink, SalaryTag } from "@/lib/finance";
+import type { CardPaymentCheck, FinanceBenchmark, FinanceCardTransaction, FinanceData, FinanceEntry, FinanceRow, FinanceRowSnapshot, FinanceRowTagValue, FinanceStatementLink, readMealCardLink, SalaryTag } from "@/lib/finance";
 import type { PastedCell, PastedRow } from "@/lib/financeClipboard";
 import type { LoanPeriod, RentPeriod } from "@/lib/loanPeriod";
 
@@ -13,13 +13,11 @@ type FinanceProof = { id: string; target_type: string; target_id: string; statem
 type FinanceCalendarMove = { id: string; source: string; source_id: string; source_date: string; date: string };
 
 export type FinanceHistory = {
-  before: (Required<Omit<FinanceEntry, "payment_tag" | "bill_skip">> & Pick<FinanceEntry, "payment_tag" | "bill_skip">)[];
-  after: (Required<Omit<FinanceEntry, "payment_tag" | "bill_skip">> & Pick<FinanceEntry, "payment_tag" | "bill_skip">)[];
+  before: (FinanceEntry & { source_payment: string })[];
+  after: (FinanceEntry & { source_payment: string })[];
   rows?: {
-    before: (Required<Omit<FinanceRow, "salary_basis_months" | "salary_basis" | "payment_card" | "bill_type" | "row_order" | "is_loan" | "is_rent" | "is_auto_carryover" | "loan_id" | "loan_principal" | "rent_amount" | "rent_start_date" | "rent_end_date" | "loan_installment_amount" | "loan_payment_day" | "loan_start_date" | "loan_end_date" | "year" | "origin_row" | "is_deleted">> &
-      Pick<FinanceRow, "salary_basis_months" | "salary_basis" | "payment_card" | "bill_type" | "row_order" | "is_loan" | "is_rent" | "is_auto_carryover" | "loan_id" | "loan_principal" | "rent_amount" | "rent_start_date" | "rent_end_date" | "loan_installment_amount" | "loan_payment_day" | "loan_start_date" | "loan_end_date" | "year" | "origin_row" | "is_deleted">)[];
-    after: (Required<Omit<FinanceRow, "salary_basis_months" | "salary_basis" | "payment_card" | "bill_type" | "row_order" | "is_loan" | "is_rent" | "is_auto_carryover" | "loan_id" | "loan_principal" | "rent_amount" | "rent_start_date" | "rent_end_date" | "loan_installment_amount" | "loan_payment_day" | "loan_start_date" | "loan_end_date" | "year" | "origin_row" | "is_deleted">> &
-      Pick<FinanceRow, "salary_basis_months" | "salary_basis" | "payment_card" | "bill_type" | "row_order" | "is_loan" | "is_rent" | "is_auto_carryover" | "loan_id" | "loan_principal" | "rent_amount" | "rent_start_date" | "rent_end_date" | "loan_installment_amount" | "loan_payment_day" | "loan_start_date" | "loan_end_date" | "year" | "origin_row" | "is_deleted">)[];
+    before: FinanceRowSnapshot[];
+    after: FinanceRowSnapshot[];
   };
   transactions?: { before: FinanceCardTransaction[]; after: FinanceCardTransaction[] };
   links?: { before: FinanceStatementLink[]; after: FinanceStatementLink[] };
@@ -40,7 +38,7 @@ export const financeService = {
   removeRows: (year: number, row_ids: string[]) =>
     api.post<{ deleted_rows: number; history: FinanceHistory }>("/api/finance/rows/delete", { year, row_ids }),
   tagRows: (year: number, rows: { id: string; tag: FinanceRowTagValue }[], tag: FinanceRowTagValue,
-    period?: LoanPeriod | RentPeriod) =>
+    period?: LoanPeriod | RentPeriod | ReturnType<typeof readMealCardLink>) =>
     api.post<{ tagged_rows: number; history: FinanceHistory }>("/api/finance/rows/tag", { year, rows, tag, ...period }),
   cellAction: (action: "clear" | "move", cells: FinanceCellSnapshot[], targets?: FinanceCellSnapshot[]) =>
     api.post<{ updated: number; history: FinanceHistory }>("/api/finance/cells/action", { action, cells, ...(targets ? { targets } : {}) }),
@@ -62,8 +60,8 @@ export const financeService = {
       cells,
       ...(rows ? { rows } : {}),
     }),
-  restore: (history: FinanceHistory) =>
-    api.post<{ history: FinanceHistory }>("/api/finance/restore", history),
+  restore: (history: FinanceHistory, syncMealCards = false) =>
+    api.post<{ history: FinanceHistory }>("/api/finance/restore", { ...history, sync_meal_cards: syncMealCards }),
   save: (collection: keyof FinanceData, body: unknown, id?: string, year?: number) => {
     const values = collection === "finance_rows" && year !== undefined ? { ...(body as Partial<FinanceRow>), year } : body;
     return id ? api.put(`/api/finance/${collection}/${id}`, values) : api.post(`/api/finance/${collection}`, values);

@@ -28,6 +28,7 @@ import {
   type FinanceRow,
   financeRowsForYear,
   financeRowTag,
+  financeRowTagLabel,
   financeRowTagValues,
   ROW_TAGS,
 } from "@/lib/finance";
@@ -73,7 +74,7 @@ export function BudgetWorkspace({ compact = false }: { compact?: boolean }) {
     mutationFn: (action: () => Promise<unknown>) => action(),
     onSuccess: refresh,
     onError: (error) =>
-      toast.error(t(error.message.startsWith("budget_") || ["finance_loan_period_invalid", "finance_rent_period_invalid"].includes(error.message)
+      toast.error(t(error.message.startsWith("budget_") || ["finance_meal_card_link_invalid", "finance_loan_period_invalid", "finance_rent_period_invalid"].includes(error.message)
         ? error.message : "budget_save_failed")),
   });
   const money = (value: number, currency = "TRY") => formatCurrency(value, currency, {});
@@ -524,7 +525,7 @@ export function BudgetWorkspace({ compact = false }: { compact?: boolean }) {
                         {ROW_TAGS.map((value) => (
                           <option key={value} value={value}>
                             {t(
-                              `finance_${value === "loan" || value === "credit_card" ? value : value ? `bill_${value}` : "bill_none"}`,
+                              `finance_${financeRowTagLabel(value)}`,
                             )}
                           </option>
                         ))}
@@ -571,7 +572,7 @@ export function BudgetWorkspace({ compact = false }: { compact?: boolean }) {
                             {ROW_TAGS.map((value) => (
                               <option key={value} value={value}>
                                 {t(
-                                  `finance_${value === "loan" || value === "credit_card" ? value : value ? `bill_${value}` : "bill_none"}`,
+                                  `finance_${financeRowTagLabel(value)}`,
                                 )}
                               </option>
                             ))}

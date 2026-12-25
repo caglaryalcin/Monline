@@ -13,6 +13,7 @@ const {
   onRecordDelete,
 } = require("../runtime.cjs");
 const finance = require("./lib/pure/finance.js");
+const { validMealCardLinks, mealCardPayments } = require("./lib/pure/meal-cards.js");
 const financeYears = require("./lib/pure/finance-years.js");
 const { validDate } = require("./lib/pure/backfill-schedule.js");
 const { isLoanRow, loanKey, loanScheduleRevision } = require("./lib/pure/loans.js");
@@ -32,6 +33,8 @@ const fields = {
     "row_order",
     "is_loan",
     "is_rent",
+    "is_meal_card",
+    "meal_card_expense",
     "is_auto_carryover",
     "loan_id",
     "loan_principal",
@@ -341,6 +344,46 @@ onRecordDelete((e) => {
     repository.delete(link);
   return e.next();
 }, "users");
+// Store the link on the income even when the user edits the expense.
+function mealCardPartner(owner, row, kind, { id, create, tag }) {
+  const year = requestedYear(row.getFloat("year"));
+  const invalid = () => new BadRequestError("finance_meal_card_link_invalid");
+  if (row.getString("kind") !== (kind === "income" ? "expense" : "income") ||
+      !row.getBool("is_meal_card") || row.getBool("is_deleted")) throw invalid();
+  if (create !== undefined) {
+    if (typeof create !== "string" || !create.trim() || create.trim().length > 160 || id || tag)
+      throw invalid();
+    return save("finance_rows", owner, { name: create.trim(), kind, year, is_meal_card: true });
+  }
+  if (typeof id !== "string" || !/^[a-z0-9]{15}$/.test(id) || id === row.id) throw invalid();
+  const partner = yearRow(owner, id, year);
+  if (!partner || partner.id !== id || partner.kind !== kind || partner.meal_card_expense) throw invalid();
+  if (tag === true) {
+    if (finance.rowTag(partner) || partner.is_auto_carryover || partner.source_subscription || partner.payment_card)
+      throw invalid();
+    return save("finance_rows", owner, { year, is_meal_card: true }, id);
+  }
+  if (!partner.is_meal_card) throw invalid();
+  return scopedRow(owner, owned("finance_rows", id, owner), year);
+}
+function setMealCardIncome(owner, expense, link) {
+  if (!link || expense.getString("kind") !== "expense" || !expense.getBool("is_meal_card") ||
+      expense.getBool("is_deleted") || typeof link.id !== "string")
+    throw new BadRequestError("finance_meal_card_link_invalid");
+  const current = own("finance_rows", owner).find((row) =>
+    !row.getBool("is_deleted") && row.getString("meal_card_expense") === expense.id);
+  if (link.expected !== (current?.id || "")) throw new BadRequestError("finance_history_conflict");
+  if (link.id === link.expected && link.create === undefined && !link.tag) return;
+  if (current) {
+    current.set("meal_card_expense", "");
+    repository.save(current);
+  }
+  if (link.id || link.create !== undefined || link.tag) {
+    const income = mealCardPartner(owner, expense, "income", link);
+    income.set("meal_card_expense", expense.id);
+    repository.save(income);
+  }
+}
 function save(name, owner, body, id) {
   let record = id
     ? owned(name, id, owner)
@@ -394,12 +437,18 @@ function save(name, owner, body, id) {
   const previousPaymentDay = wasLoan ? record.getFloat("loan_payment_day") : 0;
   for (const key of fields[name])
     if (Object.hasOwn(body, key)) record.set(key, body[key]);
+  if (name === "finance_rows" && (body.new_meal_card_expense !== undefined || body.tag_meal_card_expense === true))
+    record.set("meal_card_expense", mealCardPartner(owner, record, "expense", {
+      id: body.meal_card_expense, create: body.new_meal_card_expense, tag: body.tag_meal_card_expense,
+    }).id);
   if (name === "finance_rows" && (body.is_loan === false ||
       (id && body.name != null && body.name !== previousName)))
     record.set("loan_id", "");
   if (derivePaymentDay && record.getBool("is_loan"))
     record.set("loan_payment_day", Number(body.loan_start_date.slice(8, 10)));
   repository.save(record);
+  if (name === "finance_rows" && body.meal_card_income_link !== undefined)
+    setMealCardIncome(owner, record, body.meal_card_income_link);
   if (name === "finance_rows" && record.getBool("is_loan")) {
     const day = record.getFloat("loan_payment_day") || Number(record.getString("loan_start_date").slice(8, 10));
     if (day && (hasPaymentDay || (derivePaymentDay && day !== previousPaymentDay))) {
@@ -460,6 +509,7 @@ function scopedRow(owner, original, year) {
     scoped = new Record(repository.findCollectionByNameOrId("finance_rows"));
     scoped.set("user", owner);
     for (const field of fields.finance_rows) scoped.set(field, original.get(field));
+    scoped.set("meal_card_expense", "");
     scoped.set("source_subscription", original.getString("source_subscription"));
     scoped.set("year", year);
     scoped.set("origin_row", root);
@@ -526,7 +576,7 @@ function ensureDefaultCarryoverRow(owner) {
     if (exists) return;
     const legacy = rows.find((row) => !row.getFloat("year") && !row.getString("origin_row") && !row.getBool("is_deleted") &&
       row.getString("kind") === "expense" && !row.getString("expense_type") && !row.getString("bill_type") &&
-      !row.getBool("is_loan") && !row.getBool("is_rent") && !row.getString("payment_card") &&
+      !row.getBool("is_loan") && !row.getBool("is_rent") && !row.getBool("is_meal_card") && !row.getString("payment_card") &&
       row.getString("name").normalize("NFD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ").trim() === "onceki ay eksi");
     if (legacy) {
       for (const row of rows.filter((row) => row.id === legacy.id || row.getString("origin_row") === legacy.id)) {
@@ -558,11 +608,24 @@ function snapshot(spec, owner) {
     Object.fromEntries(spec.fields.map((key) => [key, record.get(key)])),
   );
 }
-function entryChange(owner, action) {
-  let result, history;
+function entryChange(owner, action, syncMealCards = false) {
+  let result, history, meal_card;
   repository.runInTransaction(() => {
     const before = historySpecs.map((spec) => snapshot(spec, owner));
     result = action();
+    // Status edits use the restore endpoint too. Undo/redo must replay only the stored changes.
+    if (syncMealCards && before[1].some((row) => row.meal_card_expense)) {
+      const rows = snapshot(historySpecs[1], owner);
+      if (!validMealCardLinks(rows)) throw new BadRequestError("finance_meal_card_link_invalid");
+      const { payments, summary } = mealCardPayments(rows, before[0], snapshot(historySpecs[0], owner));
+      for (const payment of payments) {
+        const target = owned("finance_entries", payment.id, owner);
+        target.set("status", payment.status);
+        target.set("settled_date", payment.settled_date);
+        repository.save(target);
+      }
+      if (payments.length || summary.skipped) meal_card = summary;
+    }
     history = { before: [], after: [] };
     for (const [index, spec] of historySpecs.entries()) {
       const after = snapshot(spec, owner);
@@ -575,6 +638,8 @@ function entryChange(owner, action) {
           (id) => previous.get(id) !== next.get(id),
         ),
       );
+      if (spec.key === "rows" && changed.size && !validMealCardLinks(after))
+        throw new BadRequestError("finance_meal_card_link_invalid");
       const change = {
         before: before[index].filter((row) => changed.has(row.id)),
         after: after.filter((row) => changed.has(row.id)),
@@ -585,7 +650,7 @@ function entryChange(owner, action) {
       else if (!spec.key) Object.assign(history, change);
     }
   });
-  return { result, history };
+  return { result, history, meal_card };
 }
 routerAdd("POST", "/api/finance/restore", (e) => {
   const owner = user(e),
@@ -626,6 +691,8 @@ routerAdd("POST", "/api/finance/restore", (e) => {
         if (row.bill_type === undefined) row.bill_type = "";
         if (row.row_order === undefined) row.row_order = 0;
         if (row.is_loan === undefined) row.is_loan = false;
+        if (row.is_meal_card === undefined) row.is_meal_card = false;
+        if (row.meal_card_expense === undefined) row.meal_card_expense = "";
         if (row.is_rent === undefined) row.is_rent = false;
         if (row.is_auto_carryover === undefined) row.is_auto_carryover = false;
         if (row.loan_id === undefined) row.loan_id = "";
@@ -649,7 +716,7 @@ routerAdd("POST", "/api/finance/restore", (e) => {
           !record ||
           spec.fields.some(
             (key) =>
-              !["salary_basis_months", "amount", "row_order", "loan_principal", "loan_installment_amount", "loan_payment_day", "rent_amount", "is_loan", "is_rent", "is_auto_carryover", "year", "is_deleted"].includes(key) &&
+              !["salary_basis_months", "amount", "row_order", "loan_principal", "loan_installment_amount", "loan_payment_day", "rent_amount", "is_loan", "is_rent", "is_meal_card", "is_auto_carryover", "year", "is_deleted"].includes(key) &&
               typeof record[key] !== "string",
           ) ||
           !/^[a-z0-9]{15}$/.test(record.id) ||
@@ -683,7 +750,7 @@ routerAdd("POST", "/api/finance/restore", (e) => {
       }
     }
   }
-  const { history } = entryChange(owner, () => {
+  const { history, meal_card } = entryChange(owner, () => {
     const current = historySpecs.map(
       (spec) =>
         new Map(own(spec.name, owner).map((record) => [record.id, record])),
@@ -759,8 +826,8 @@ routerAdd("POST", "/api/finance/restore", (e) => {
       }
     }
     for (const id of removedRows) repository.delete(current[1].get(id));
-  });
-  return e.json(200, { history });
+  }, body.sync_meal_cards === true || body.mark_received === true);
+  return e.json(200, { history, meal_card });
 });
 routerAdd("POST", "/api/finance/cells/action", (e) => {
   const owner = user(e), body = e.requestInfo().body;
@@ -871,18 +938,27 @@ routerAdd("POST", "/api/finance/rows/tag", (e) => {
       const original = owned("finance_rows", expected.id, owner);
       const row = yearRow(owner, original.id, year);
       if (!row || finance.isCarryoverRow(row) ||
-          (row.kind === "expense" ? ["salary", "salary_gross"].includes(body.tag) : !["", "salary", "salary_gross"].includes(body.tag)))
+          (row.kind === "expense" ? ["salary", "salary_gross"].includes(body.tag) : !["", "salary", "salary_gross", "meal_card"].includes(body.tag)))
         throw new BadRequestError("finance_invalid_row");
       if (finance.rowTag(row) !== expected.tag) throw new BadRequestError("finance_history_conflict");
       return row;
     });
     if (new Set(targets.map((row) => row.id)).size !== targets.length)
       throw new BadRequestError("finance_invalid_row");
+    if (body.tag === "meal_card" && targets.length > 1 &&
+        (body.meal_card_income_link !== undefined || targets.some((row) => row.kind !== "expense")))
+      throw new BadRequestError("finance_meal_card_link_invalid");
     let tagged_rows = 0;
     for (const row of targets) {
-      if (finance.rowTag(row) === body.tag && !["loan", "rent"].includes(body.tag) && !(body.tag === "credit_card" && row.payment_card)) continue;
+      if (finance.rowTag(row) === body.tag && !["loan", "rent", "meal_card"].includes(body.tag) && !(body.tag === "credit_card" && row.payment_card)) continue;
       save("finance_rows", owner, {
         ...finance.rowTagValues(body.tag),
+        ...(body.tag === "meal_card" ? {
+          meal_card_expense: body.meal_card_expense || "",
+          meal_card_income_link: body.meal_card_income_link,
+          new_meal_card_expense: body.new_meal_card_expense,
+          tag_meal_card_expense: body.tag_meal_card_expense,
+        } : {}),
         ...(body.tag === "rent" ? { rent_start_date: body.rent_start_date || row.rent_start_date || "",
           rent_end_date: body.rent_end_date || row.rent_end_date || "",
           rent_amount: body.rent_amount ?? row.rent_amount ?? 0 } : {}),
@@ -1143,10 +1219,9 @@ for (const name of finance.COLLECTIONS) {
       name === "finance_rows" ||
       name === "finance_card_transactions"
     ) {
-      const { result, history } = entryChange(owner, () =>
-        save(name, owner, body),
-      );
-      return e.json(201, { ...result.publicExport(), history });
+      const { result, history, meal_card } = entryChange(owner, () => save(name, owner, body),
+        name === "finance_entries" && body.status === "settled");
+      return e.json(201, { ...result.publicExport(), history, meal_card });
     }
     return e.json(201, save(name, owner, body));
   });
@@ -1160,8 +1235,9 @@ for (const name of finance.COLLECTIONS) {
       name === "finance_rows" ||
       name === "finance_card_transactions"
     ) {
-      const { result, history } = entryChange(owner, action);
-      return e.json(200, { ...result.publicExport(), history });
+      const { result, history, meal_card } = entryChange(owner, action,
+        name === "finance_entries" && Object.hasOwn(e.requestInfo().body, "status"));
+      return e.json(200, { ...result.publicExport(), history, meal_card });
     }
     return e.json(200, action());
   });
@@ -1231,7 +1307,7 @@ routerAdd("POST", "/api/finance/cells", (e) => {
           ? JSON.stringify(Object.entries(value[key] || {}).sort())
           : ["row_order", "year", "loan_principal", "loan_installment_amount", "loan_payment_day", "rent_amount"].includes(key)
           ? value[key] ?? 0
-          : ["is_loan", "is_rent", "is_auto_carryover", "is_deleted"].includes(key) ? value[key] ?? false : value[key] || "";
+          : ["is_loan", "is_rent", "is_meal_card", "is_auto_carryover", "is_deleted"].includes(key) ? value[key] ?? false : value[key] || "";
         if (
           !view || view.id !== existing.id || !row.expected ||
           rowHistoryFields.some(

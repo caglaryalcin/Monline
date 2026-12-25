@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { FinanceCardPaymentComparison } from "@/components/FinanceCardPaymentComparison";
 import { FinanceRowProvider } from "@/components/FinanceRowProvider";
 import { LoanPeriodFields } from "@/components/LoanPeriodFields";
+import { MealCardFields } from "@/components/MealCardFields";
 import { RentPeriodFields } from "@/components/RentPeriodFields";
 import { StatementLink } from "@/components/StatementLink";
 import { Button } from "@/components/ui/button";
@@ -17,13 +18,15 @@ import { displayDateInput, formatDisplayDate } from "@/lib/dateInput";
 import { INCOME_ROW_TAGS, ROW_TAGS } from "@/lib/finance";
 import {
   canTagPayment,
-  type ExpenseRowTag,
   type FinanceData,
   type FinanceEntry,
   type FinanceRow,
   financeRowTag,
+  financeRowTagLabel,
+  type FinanceRowTagValue,
   financeRowTagValues,
   isCardPaid,
+  readMealCardLink,
 } from "@/lib/finance";
 import { parseClipboardAmount } from "@/lib/financeClipboard";
 import { readLoanPeriod, readRentPeriod } from "@/lib/loanPeriod";
@@ -106,23 +109,22 @@ export function FinanceEditor({
   const [paymentTag, setPaymentTag] = useState<FinanceEntry["payment_tag"]>(
     initialEntry?.payment_tag || "",
   );
-  const [rowKind, setRowKind] = useState(
-    editor.type === "row" ? editor.row?.kind || editor.position?.kind || editor.kind || "expense" : "expense",
+  const initialKind = editor.type === "row"
+    ? editor.row?.kind || editor.position?.kind || editor.kind || "expense"
+    : "expense";
+  const [rowTag, setRowTag] = useState<FinanceRowTagValue>(() =>
+    editor.type === "row" && editor.row ? financeRowTag(editor.row) : initialKind === "salary" ? "salary" : "",
   );
-  const [salaryBasis, setSalaryBasis] = useState<"net" | "gross">(
-    editor.type === "row" && editor.row?.salary_basis === "gross" ? "gross" : "net",
-  );
-  const [rowTag, setRowTag] = useState<ExpenseRowTag>(
-    editor.type === "row" && editor.row?.kind === "expense"
-      ? (financeRowTag(editor.row) as ExpenseRowTag)
-      : "",
-  );
+  const rowKind = initialKind === "expense" ? "expense"
+    : rowTag === "salary" || rowTag === "salary_gross" ? "salary" : "income";
+  const salaryBasis = rowTag === "salary_gross" ? "gross" : "net";
   const {
     expense_type: expenseType,
     bill_type: billType,
     is_loan: isLoan,
     is_rent: isRent,
-  } = financeRowTagValues(rowKind === "expense" ? rowTag : "");
+    is_meal_card: isMealCard,
+  } = financeRowTagValues(rowTag);
   const acceptsPaymentCard = rowKind === "expense" && expenseType !== "credit_card" && !isLoan;
   const isIncome = editor.type === "cell" && editor.row.kind !== "expense";
   const editorMonth = "month" in editor ? `${year}-${String(editor.month).padStart(2, "0")}` : "";
@@ -264,6 +266,10 @@ export function FinanceEditor({
     const number = (key: string) => (key === "amount" ? currency.toStored(amount!, entry?.amount) : Number(value(key)));
     if (editor.type === "row") {
       const row = editor.row;
+      const mealCard = {
+        is_meal_card: isMealCard,
+        ...readMealCardLink(form),
+      };
       const saveRow = (values: Partial<FinanceRow>) =>
         editor.position
           ? financeService.rowAction(
@@ -277,6 +283,7 @@ export function FinanceEditor({
       void run(() =>
         saveRow({
           name: value("name").trim(),
+          ...mealCard,
           kind: rowKind,
           salary_basis: rowKind === "salary" ? salaryBasis : "",
           ...(rowKind !== "salary" && row?.salary_basis_months ? { salary_basis_months: null } : {}),
@@ -304,6 +311,7 @@ export function FinanceEditor({
           onRowSaved?.({
             ...row,
             name: value("name").trim(),
+            ...mealCard,
             kind: rowKind,
             salary_basis: rowKind === "salary" ? salaryBasis : "",
             expense_type: expenseType,
@@ -441,6 +449,7 @@ export function FinanceEditor({
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="border-emerald-500/50 text-emerald-700 dark:text-emerald-400"
                       disabled={pending}
                       onClick={() =>
                         void run(() =>
@@ -482,84 +491,58 @@ export function FinanceEditor({
           {editor.type === "row" && (
             <>
               {input("name", "text", editor.row?.name, { required: true, maxLength: 160 })}
-              {rowKind !== "expense" && (
-                <div className="space-y-1.5">
-                  {field(
-                    "bill_type",
-                    <select
-                      id="finance-bill_type"
-                      value={rowKind === "salary" ? salaryBasis === "gross" ? "salary_gross" : "salary" : ""}
-                      onChange={(event) => {
-                        setRowKind(event.target.value ? "salary" : "income");
-                        setSalaryBasis(event.target.value === "salary_gross" ? "gross" : "net");
-                      }}
-                      className={financeSelectClass}
-                    >
-                      {INCOME_ROW_TAGS.map((tag) => (
-                        <option key={tag} value={tag}>
-                          {label(tag === "salary" ? "salary_net" : tag || "bill_none")}
-                        </option>
-                      ))}
-                    </select>,
-                  )}
-                  <p className="text-xs text-muted-foreground">{label("salary_row_tag_help")}</p>
-                </div>
-              )}
-              {rowKind === "expense" && (
-                <div className="space-y-1.5">
-                  {field(
-                    "bill_type",
-                    <select
-                      id="finance-bill_type"
-                      name="bill_type"
-                      value={rowTag}
-                      onChange={(event) => setRowTag(event.target.value as ExpenseRowTag)}
-                      className={financeSelectClass}
-                    >
-                      {ROW_TAGS.map((tag) => (
-                        <option key={tag} value={tag}>
-                          {label(
-                            tag === "loan" || tag === "credit_card" || tag === "rent"
-                              ? tag
-                              : tag
-                                ? `bill_${tag}`
-                                : "bill_none",
-                          )}
-                        </option>
-                      ))}
-                    </select>,
-                  )}
+              <div className="space-y-1.5">
+                {field(
+                  "bill_type",
+                  <select
+                    id="finance-bill_type"
+                    name="bill_type"
+                    value={rowTag}
+                    onChange={(event) => setRowTag(event.target.value as FinanceRowTagValue)}
+                    className={financeSelectClass}
+                  >
+                    {(rowKind === "expense" ? ROW_TAGS : INCOME_ROW_TAGS).map((tag) => (
+                      <option key={tag} value={tag}>
+                        {label(financeRowTagLabel(tag))}
+                      </option>
+                    ))}
+                  </select>,
+                )}
+                {isMealCard ? (
+                  <MealCardFields row={editor.row} rows={data.finance_rows} fromExpense={rowKind === "expense"} />
+                ) : (
                   <p className="text-xs text-muted-foreground">
-                    {label(expenseType === "credit_card" ? "card_row_tag_help" : "bill_type_help")}
+                    {label(rowKind !== "expense" ? "salary_row_tag_help" :
+                      expenseType === "credit_card" ? "card_row_tag_help" : "bill_type_help")}
                   </p>
-                  {acceptsPaymentCard && (
-                    <>
-                      {field(
-                        "payment_card",
-                        <select
-                          id="finance-payment_card"
-                          name="payment_card"
-                          defaultValue={editor.row?.payment_card || ""}
-                          className={financeSelectClass}
-                        >
-                          <option value="">{label("direct_payment")}</option>
-                          {data.finance_rows
-                            .filter(
-                              (row) =>
-                                row.expense_type === "credit_card" && row.id !== editor.row?.id,
-                            )
-                            .map((row) => (
-                              <option key={row.id} value={row.id}>
-                                {row.name}
-                              </option>
-                            ))}
-                        </select>,
-                      )}
-                      <p className="text-xs text-muted-foreground">{label("payment_card_help")}</p>
-                    </>
-                  )}
-                </div>
-              )}
+                )}
+                {acceptsPaymentCard && (
+                  <>
+                    {field(
+                      "payment_card",
+                      <select
+                        id="finance-payment_card"
+                        name="payment_card"
+                        defaultValue={editor.row?.payment_card || ""}
+                        className={financeSelectClass}
+                      >
+                        <option value="">{label("direct_payment")}</option>
+                        {data.finance_rows
+                          .filter(
+                            (row) =>
+                              row.expense_type === "credit_card" && row.id !== editor.row?.id,
+                          )
+                          .map((row) => (
+                            <option key={row.id} value={row.id}>
+                              {row.name}
+                            </option>
+                          ))}
+                      </select>,
+                    )}
+                    <p className="text-xs text-muted-foreground">{label("payment_card_help")}</p>
+                  </>
+                )}
+              </div>
               {rowKind === "expense" && billType && editor.row?.id && (
                 <FinanceRowProvider row={editor.row} year={year} monthName={monthName} />
               )}

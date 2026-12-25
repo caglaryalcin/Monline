@@ -1,7 +1,7 @@
 import { formatNumber } from "@/lib/numberFormat";
 import { getCurrencyFractionDigits, getCurrencySymbol } from "@/lib/utils";
 
-import { type FinanceEntry, type FinanceRow, sumEntries } from "./finance";
+import { type FinanceEntry, type FinanceRow, type FinanceRowSnapshot, sumEntries } from "./finance";
 
 export interface GridPoint {
   row: number;
@@ -39,8 +39,7 @@ export interface PastedRow {
   row_id: string;
   name: string;
   kind: FinanceRow["kind"];
-  expected?: Required<Omit<FinanceRow, "salary_basis" | "salary_basis_months" | "payment_card" | "bill_type" | "row_order" | "is_loan" | "is_rent" | "is_auto_carryover" | "loan_id" | "loan_principal" | "rent_amount" | "rent_start_date" | "rent_end_date" | "loan_installment_amount" | "loan_payment_day" | "loan_start_date" | "loan_end_date" | "year" | "origin_row" | "is_deleted">> &
-    Pick<FinanceRow, "salary_basis" | "salary_basis_months" | "payment_card" | "bill_type" | "row_order" | "is_loan" | "is_rent" | "is_auto_carryover" | "loan_id" | "loan_principal" | "rent_amount" | "rent_start_date" | "rent_end_date" | "loan_installment_amount" | "loan_payment_day" | "loan_start_date" | "loan_end_date" | "year" | "origin_row" | "is_deleted">;
+  expected?: FinanceRowSnapshot;
 }
 export function selectionBounds(selection: GridSelection) {
   if (selection.cells?.length) return {

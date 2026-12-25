@@ -119,6 +119,7 @@ function moveSourceCalendar(app, owner, input) {
           "bill_type",
           "row_order",
           "is_loan",
+          "is_meal_card",
           "is_rent",
           "is_auto_carryover",
           "loan_id",

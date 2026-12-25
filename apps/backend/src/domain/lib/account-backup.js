@@ -57,6 +57,8 @@ const FIELDS = {
     "contract_renewal_date",
     "row_order",
     "is_loan",
+    "is_meal_card",
+    "meal_card_expense",
     "is_rent",
     "is_auto_carryover",
     "loan_id",
@@ -250,7 +252,7 @@ const CALENDAR_PROJECTION_FIELDS = new Set([
 ]);
 const DEFERRED_RELATIONS = {
   subscriptions: { replacement_subscription: "subscriptions" },
-  finance_rows: { origin_row: "finance_rows", payment_card: "finance_rows" },
+  finance_rows: { meal_card_expense: "finance_rows", origin_row: "finance_rows", payment_card: "finance_rows" },
   payment_methods: { finance_card: "finance_rows" },
 };
 const RELATIONS = {
@@ -909,6 +911,8 @@ function importAccount(
         }
       }
     }
+    if (!require("./pure/meal-cards.js").validMealCardLinks(own(tx, "finance_rows", userId).map((row) => row.publicExport())))
+      throw new Error("transfer_invalid_backup");
     tx.repairStatementImportMarkers();
     tx.repairMainPaymentMethods();
     tx.repairMainHousehold();

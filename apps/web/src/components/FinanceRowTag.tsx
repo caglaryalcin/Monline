@@ -1,9 +1,9 @@
 import { Portal as TooltipPortal } from "@radix-ui/react-tooltip";
-import { CreditCard, Droplets, Flame, House, Landmark, Smartphone, Wallet, Wifi, Zap } from "lucide-react";
+import { CreditCard, Droplets, Flame, House, Landmark, Smartphone, Utensils, Wallet, Wifi, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { type BillType, type FinanceRow, type SalaryBasis, salaryBasisForYear } from "@/lib/finance";
+import { type FinanceRow, type SalaryBasis, salaryBasisForYear } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 
 const icons = {
@@ -14,6 +14,7 @@ const icons = {
   mobile: Smartphone,
   loan: Landmark,
   rent: House,
+  meal_card: Utensils,
   credit_card: CreditCard,
   salary: Wallet,
   salary_gross: Wallet,
@@ -24,7 +25,7 @@ export function FinanceRowTag({
   label,
   salaryBasis,
 }: {
-  type: BillType | "loan" | "credit_card" | "rent" | "salary" | "salary_gross";
+  type: keyof typeof icons;
   label: string;
   salaryBasis?: SalaryBasis | "mixed";
 }) {
@@ -45,7 +46,7 @@ export function FinanceRowTag({
                 ? "ml-auto text-violet-600 dark:text-violet-400"
                 : type === "loan"
                   ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                  : type === "rent"
+                  : type === "rent" || type === "meal_card"
                     ? "bg-orange-500/10 text-orange-700 dark:text-orange-300"
                     : type === "salary" || type === "salary_gross"
                       ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"

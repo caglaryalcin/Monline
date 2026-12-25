@@ -9,6 +9,7 @@ import {
   type FinanceEntry,
   type FinanceRow,
   financeRowTag,
+  financeRowTagLabel,
   isFinanceCarryoverRow,
   sumEntries,
 } from "@/lib/finance";
@@ -195,17 +196,7 @@ export function FinanceMobileLedger({
                             ) : tag && (
                               <FinanceRowTag
                                 type={tag}
-                                label={label(
-                                  tag === "credit_card"
-                                    ? "credit_card"
-                                    : tag === "salary" || tag === "salary_gross"
-                                      ? tag === "salary" ? "salary_net" : "salary_gross"
-                                      : tag === "loan"
-                                        ? "loan"
-                                        : tag === "rent"
-                                          ? "rent"
-                                          : `bill_${tag}`,
-                                )}
+                                label={label(financeRowTagLabel(tag))}
                               />
                             )}
                             {automatic && (

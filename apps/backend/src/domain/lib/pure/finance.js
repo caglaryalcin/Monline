@@ -1,8 +1,9 @@
 const { validDate } = require("./backfill-schedule.js");
 const { BILL_TYPES, validBillType, validContractRenewalDate } = require("./bill-types.js");
-const ROW_TAGS = ["", "salary", "salary_gross", "credit_card", "loan", "rent", ...BILL_TYPES];
+const ROW_TAGS = ["", "meal_card", "salary", "salary_gross", "credit_card", "loan", "rent", ...BILL_TYPES];
 const SALARY_TAGS = ["", "job_change", "raise", "seniority_raise", "seniority_inflation_raise"];
 function rowTag(row) {
+  if (row.is_meal_card) return "meal_card";
   if (row.kind === "salary") return row.salary_basis === "gross" ? "salary_gross" : "salary";
   if (row.kind !== "expense") return "";
   return row.expense_type === "credit_card" ? "credit_card" : row.is_loan ? "loan" : row.is_rent ? "rent" : row.bill_type || "";
@@ -14,6 +15,8 @@ function rowTagValues(tag) {
     expense_type: tag === "credit_card" ? "credit_card" : "",
     is_loan: tag === "loan",
     is_rent: tag === "rent",
+    is_meal_card: tag === "meal_card",
+    meal_card_expense: "",
     bill_type: BILL_TYPES.includes(tag) ? tag : "",
     ...(["credit_card", "loan"].includes(tag) ? { payment_card: "" } : {}),
   };
@@ -77,6 +80,11 @@ function validate(name, value) {
       (value.is_deleted != null && typeof value.is_deleted !== "boolean") ||
       !KINDS.includes(value.kind) ||
       (value.is_loan != null && typeof value.is_loan !== "boolean") ||
+      (value.is_meal_card != null && typeof value.is_meal_card !== "boolean") ||
+      (value.is_meal_card && (value.kind === "salary" || value.expense_type || value.is_loan ||
+        value.is_rent || value.bill_type || value.is_auto_carryover)) ||
+      (value.meal_card_expense && (!value.is_meal_card || value.kind !== "income" ||
+        !/^[a-z0-9]{15}$/.test(value.meal_card_expense))) ||
       (value.is_rent != null && typeof value.is_rent !== "boolean") ||
       (value.is_auto_carryover != null && typeof value.is_auto_carryover !== "boolean") ||
       (value.is_auto_carryover && (value.kind !== "expense" || value.expense_type === "credit_card" || value.is_loan || value.is_rent || value.bill_type || value.payment_card)) ||

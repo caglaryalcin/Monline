@@ -38,6 +38,7 @@ import { FinanceSalaryComparison } from "@/components/FinanceSalaryComparison";
 import { FinanceStatementLinkDialog } from "@/components/FinanceStatementLinkDialog";
 import { FinanceVerificationDialog } from "@/components/FinanceVerificationDialog";
 import { LoanPeriodDialog } from "@/components/LoanPeriodFields";
+import { MealCardFields } from "@/components/MealCardFields";
 import { RentPeriodDialog } from "@/components/RentPeriodFields";
 import { StatementLink } from "@/components/StatementLink";
 import { MerchantProviderDialog } from "@/components/subscriptions/MerchantProviderDialog";
@@ -72,7 +73,7 @@ import { useHiddenFinanceRows } from "@/hooks/useHiddenFinanceRows";
 import { useLocalToday } from "@/hooks/useLocalToday";
 import { LS_KEYS } from "@/lib/constants";
 import { dialogDismissHandler } from "@/lib/dialogDismiss";
-import { INCOME_ROW_TAGS, ROW_TAGS } from "@/lib/finance";
+import { BILL_TYPES, INCOME_ROW_TAGS, ROW_TAGS } from "@/lib/finance";
 import {
   canTagPayment,
   type FinanceData,
@@ -81,10 +82,12 @@ import {
   type FinanceRow,
   financeRowsForYear,
   financeRowTag,
+  financeRowTagLabel,
   financeStartYear,
   type FinanceStatementLink,
   isCardPaid,
   isFinanceCarryoverRow,
+  readMealCardLink,
   sumEntries,
 } from "@/lib/finance";
 import { resolveLocale } from "@/lib/locale";
@@ -179,6 +182,7 @@ export function FinancePage() {
   }, [summaryTrace]);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [loanTagRows, setLoanTagRows] = useState<FinanceRow[] | null>(null);
+  const [mealCardRow, setMealCardRow] = useState<FinanceRow | null>(null);
   const [rentTagRows, setRentTagRows] = useState<FinanceRow[] | null>(null);
   const [deletingRows, setDeletingRows] = useState<{ year: number; rows: FinanceRow[] } | null>(
     null,
@@ -331,9 +335,19 @@ export function FinancePage() {
   });
   const canTagSelection =
     taggableEntries.length > 0 && taggableEntries.length === grid.selectedEntries.length;
+  const showMealCardResult = (result: unknown) => {
+    const summary = (result as { meal_card?: { paid: number; received: number; reopened: number; skipped: number } } | null)?.meal_card;
+    if (!summary) return false;
+    if (summary.paid) toast.success(t("finance_meal_card_paid", { count: summary.paid }));
+    if (summary.received) toast.success(t("finance_meal_card_received", { count: summary.received }));
+    if (summary.reopened) toast.success(t("finance_meal_card_reopened", { count: summary.reopened }));
+    if (summary.skipped) toast.warning(t("finance_meal_card_skipped", { count: summary.skipped }));
+    return true;
+  };
   const mutate = useMutation({
     mutationFn: async (action: () => Promise<unknown>) => history.execute(action),
     onSuccess: (result) => {
+      if (showMealCardResult(result)) return;
       const deletedRows = (result as { deleted_rows?: number } | null)?.deleted_rows;
       if (typeof deletedRows === "number") {
         toast.success(t("finance_rows_deleted", { count: deletedRows }));
@@ -362,6 +376,7 @@ export function FinancePage() {
               "finance_opening_deficit_locked",
               "finance_loan_period_invalid",
               "finance_rent_period_invalid",
+              "finance_meal_card_link_invalid",
             ].includes(error.message)
             ? error.message.replace("finance_", "")
             : "error",
@@ -382,9 +397,9 @@ export function FinancePage() {
     patch: Partial<Pick<FinanceEntry, "notes" | "status" | "settled_date" | "payment_tag">>,
   ) => {
     try {
-      await history.update(entries, patch);
+      const result = await history.update(entries, patch);
       setNoteEntries(null);
-      toast.success(label("success"));
+      if (!showMealCardResult(result)) toast.success(label("success"));
     } catch (error) {
       toast.error(
         label(
@@ -395,6 +410,20 @@ export function FinancePage() {
       );
     }
   };
+  const pendingEntries = context
+    ? grid.selectedEntries.filter((entry) => entry.status === "planned" && !entry.bill_skip)
+    : [];
+  const settledEntries = context
+    ? grid.selectedEntries.filter((entry) => entry.status === "settled")
+    : [];
+  const incomeSelection = context && grid.selectedEntries.length > 0 &&
+    grid.selectedEntries.every((entry) =>
+      data.finance_rows.some((row) => row.id === entry.row_id && row.kind !== "expense"),
+    );
+  const mealCardIncomeSelection = incomeSelection && grid.selectedEntries.every((entry) =>
+    data.finance_rows.some((row) => row.id === entry.row_id && row.is_meal_card),
+  );
+  const markSettled = () => void updateEntries(pendingEntries, { status: "settled", settled_date: today });
   const { saveQuickAmounts, saveQuickName } = createFinanceQuickSavers(grid, { year, today, run });
   const yearRates = useMutation({
     mutationFn: async (requestedYears: number[] = [year]) => {
@@ -857,7 +886,7 @@ export function FinancePage() {
               <p className="px-3 pb-3 leading-relaxed">{label("card_totals_help")}</p>
               <div className="grid gap-3 px-3 pb-3 md:grid-cols-2">
                 {[
-                  { title: "bill_type", items: ["salary", "bills", "loans", "card_repayment"] },
+                  { title: "bill_type", items: ["salary", "meal_card", "bills", "loans", "card_repayment"] },
                   { title: "payment_tag", items: ["calendar", "card_paid"] },
                 ].map((group) => (
                   <section key={group.title} className="rounded-lg bg-muted/20 p-3">
@@ -886,6 +915,7 @@ export function FinancePage() {
                           {item === "salary" && (
                             <FinanceRowTag type="salary" label={label("salary")} />
                           )}
+                          {item === "meal_card" && <FinanceRowTag type="meal_card" label={label("meal_card")} />}
                           {item === "loans" && <FinanceRowTag type="loan" label={label("loan")} />}
                           {item === "card_repayment" && (
                             <span className="inline-flex">
@@ -894,13 +924,7 @@ export function FinancePage() {
                           )}
                           {item === "bills" && (
                             <span className="inline-flex items-center gap-1">
-                              {ROW_TAGS.filter(
-                                (tag) =>
-                                  tag !== "" &&
-                                  tag !== "loan" &&
-                                  tag !== "credit_card" &&
-                                  tag !== "rent",
-                              ).map((tag) => (
+                              {BILL_TYPES.map((tag) => (
                                 <FinanceRowTag key={tag} type={tag} label={label(`bill_${tag}`)} />
                               ))}
                             </span>
@@ -1097,8 +1121,12 @@ export function FinancePage() {
                           (tag) => (
                             <DropdownMenuItem
                               key={tag}
-                              disabled={grid.busy}
+                              disabled={grid.busy || (tag === "meal_card" && context.row?.kind !== "expense" && contextTagRows.length !== 1)}
                               onSelect={() => {
+                                if (tag === "meal_card" && contextTagRows.length === 1) {
+                                  setMealCardRow(contextTagRows[0]);
+                                  return;
+                                }
                                 if (tag === "loan") { setLoanTagRows([...contextTagRows]); return; }
                                 if (tag === "rent") { setRentTagRows([...contextTagRows]); return; }
                                 void run(
@@ -1115,18 +1143,7 @@ export function FinancePage() {
                                 );
                               }}
                             >
-                              {label(
-                                tag === "salary"
-                                  ? "salary_net"
-                                  : tag === "salary_gross" ||
-                                  tag === "loan" ||
-                                  tag === "credit_card" ||
-                                  tag === "rent"
-                                  ? tag
-                                  : tag
-                                    ? `bill_${tag}`
-                                    : "bill_none",
-                              )}
+                              {label(financeRowTagLabel(tag))}
                               {contextTagRows.length > 0 &&
                                 contextTagRows.every((row) => financeRowTag(row) === tag) && (
                                   <Check className="ml-auto h-4 w-4" />
@@ -1172,6 +1189,11 @@ export function FinancePage() {
                     }}
                   >
                     {label("edit")}
+                  </DropdownMenuItem>
+                )}
+                {contextCell?.row.is_meal_card && (
+                  <DropdownMenuItem disabled={grid.busy} onSelect={() => setMealCardRow(contextCell.row)}>
+                    {label("meal_card")} · {label("meal_card_auto")}
                   </DropdownMenuItem>
                 )}
                 {contextCell?.row.kind === "salary" && (
@@ -1311,39 +1333,31 @@ export function FinancePage() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="border border-emerald-500/50 bg-transparent data-[highlighted]:border-emerald-500 data-[highlighted]:bg-transparent data-[highlighted]:text-foreground"
-                  disabled={
-                    !grid.selectedEntries.some((entry) => entry.status === "planned" && !entry.bill_skip) || grid.busy
-                  }
-                  onSelect={() =>
-                    void updateEntries(
-                      grid.selectedEntries.filter((entry) => entry.status === "planned" && !entry.bill_skip),
-                      { status: "settled", settled_date: today },
-                    )
-                  }
+                  className="border border-neutral-600 data-[highlighted]:bg-neutral-600 data-[highlighted]:text-white dark:border-neutral-400 dark:data-[highlighted]:bg-neutral-400 dark:data-[highlighted]:text-neutral-950"
+                  disabled={!pendingEntries.length || grid.busy}
+                  onSelect={markSettled}
                 >
-                  {label(
-                    grid.selectedEntries.every(
-                      (entry) =>
-                        data.finance_rows.find((row) => row.id === entry.row_id)?.kind !==
-                        "expense",
-                    )
-                      ? "mark_received"
-                      : "mark_paid",
+                  {label(incomeSelection ? "mark_received" : "mark_paid")}
+                  {pendingEntries.length > 1 && (
+                    <span className="ml-auto tabular-nums">({pendingEntries.length})</span>
                   )}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  disabled={
-                    !grid.selectedEntries.some((entry) => entry.status === "settled") || grid.busy
-                  }
+                  className={cn(
+                    "mt-1 border data-[highlighted]:text-white",
+                    mealCardIncomeSelection
+                      ? "border-blue-700 data-[highlighted]:bg-blue-700 dark:border-blue-400 dark:data-[highlighted]:bg-blue-400 dark:data-[highlighted]:text-blue-950"
+                      : "border-orange-700 data-[highlighted]:bg-orange-700 dark:border-orange-400 dark:data-[highlighted]:bg-orange-400 dark:data-[highlighted]:text-orange-950",
+                  )}
+                  disabled={!settledEntries.length || grid.busy}
                   onSelect={() =>
-                    void updateEntries(
-                      grid.selectedEntries.filter((entry) => entry.status === "settled"),
-                      { status: "planned", settled_date: "" },
-                    )
+                    void updateEntries(settledEntries, { status: "planned", settled_date: "" })
                   }
                 >
                   {label("mark_pending")}
+                  {settledEntries.length > 1 && (
+                    <span className="ml-auto tabular-nums">({settledEntries.length})</span>
+                  )}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void grid.copy()} disabled={grid.busy}>
@@ -1383,6 +1397,32 @@ export function FinancePage() {
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+      )}
+      {mealCardRow && (
+        <Dialog open onOpenChange={(open) => { if (!open) setMealCardRow(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{label("meal_card")}</DialogTitle>
+              <DialogDescription>{mealCardRow.name}</DialogDescription>
+            </DialogHeader>
+            <form className="space-y-4" onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              void run(() => financeService.tagRows(year,
+                [{ id: mealCardRow.id, tag: financeRowTag(mealCardRow) }], "meal_card",
+                readMealCardLink(form)),
+              false).then((saved) => { if (saved) setMealCardRow(null); });
+            }}>
+              <fieldset disabled={mutate.isPending || history.busy}>
+                <MealCardFields row={mealCardRow} rows={data.finance_rows} />
+              </fieldset>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setMealCardRow(null)}>{t("cancel")}</Button>
+                <Button type="submit" disabled={mutate.isPending || history.busy}>{t("save")}</Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
       )}
       {loanTagRows && <LoanPeriodDialog year={year} initial={loanTagRows.length === 1 ? loanTagRows[0] : undefined}
         pending={mutate.isPending || history.busy} onClose={() => setLoanTagRows(null)} onSave={async (period) => {
@@ -1847,6 +1887,7 @@ function FinanceSection({
                       <FinanceSalaryRowTag row={row} year={year} />
                     )}
                     {row.is_loan && <FinanceRowTag type="loan" label={label("loan")} />}
+                    {row.is_meal_card && <FinanceRowTag type="meal_card" label={label("meal_card")} />}
                     {row.is_rent && <FinanceRowTag type="rent" label={label("rent")} />}
                     {row.bill_type && (
                       <FinanceRowTag type={row.bill_type} label={label(`bill_${row.bill_type}`)} />

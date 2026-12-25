@@ -357,6 +357,8 @@ class Repository {
     for (const [field, definition] of [
       ["salary_basis", "TEXT NOT NULL DEFAULT ''"],
       ["salary_basis_months", "JSON DEFAULT NULL"],
+      ["is_meal_card", "INTEGER NOT NULL DEFAULT 0"],
+      ["meal_card_expense", "TEXT NOT NULL DEFAULT ''"],
       ["is_rent", "INTEGER NOT NULL DEFAULT 0"],
       ["is_auto_carryover", "INTEGER NOT NULL DEFAULT 0"],
       ["year", "REAL NOT NULL DEFAULT 0"],

@@ -73,6 +73,7 @@ const words = {
   salaryType: ["Maaş", "Salary", "Gehalt"], card: ["Kredi kartı", "Credit card", "Kreditkarte"],
   salaryNet: ["Maaş · Net", "Salary · Net", "Gehalt · Netto"],
   salaryGross: ["Maaş · Brüt", "Salary · Gross", "Gehalt · Brutto"],
+  meal_card: ["Yemek Kartı", "Meal Card", "Essenskarte"],
   loan: ["Kredi", "Loan", "Kredit"], rent: ["Kira", "Rent", "Miete"],
   electricity: ["Fatura - Elektrik", "Bill - Electricity", "Rechnung - Strom"],
   water: ["Fatura - Su", "Bill - Water", "Rechnung - Wasser"],

@@ -4,7 +4,7 @@ import type {
 } from "@/components/statistics/statistics.types";
 import { categoryLabel } from "@/lib/categoryLabel";
 import { mainCurrencyPrecision } from "@/lib/currencyAmounts";
-import { financeRowTag } from "@/lib/finance";
+import { financeRowTag, financeRowTagLabel } from "@/lib/finance";
 import type { StatisticsPaymentMonth } from "@/lib/financePaymentStatistics";
 import { buildPaymentStatistics, type StatisticsPaymentMatcher } from "@/lib/paymentStatistics";
 import { recordedPayments } from "@/lib/recordedPayments";
@@ -120,17 +120,7 @@ export function categoryPeriodCosts(
         const tag = financeRowTag(entry.row);
         const name = source?.expand?.category
           ? categoryLabel(source.expand.category, t)
-          : t(
-              tag === "credit_card"
-                ? "finance_credit_card"
-                : tag === "loan"
-                  ? "finance_loan"
-                  : tag === "rent"
-                    ? "finance_rent"
-                    : tag
-                      ? `finance_bill_${tag}`
-                      : "statistics_other_ledger_expenses",
-            );
+          : t(tag ? `finance_${financeRowTagLabel(tag)}` : "statistics_other_ledger_expenses");
         addItem(month.name, name, `finance:${entry.row.id}`, entry.row.name, entry.amount, entry.count);
       }
     }

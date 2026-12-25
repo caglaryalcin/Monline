@@ -126,7 +126,7 @@ export function useFinanceHistory(owner: string | undefined, onSaved: () => Prom
         financeService.restore({
           before: entries.map((entry) => normalize({ ...entry, ...patch })),
           after: entries.map(normalize),
-        }),
+        }, patch.status !== undefined),
       );
     },
   };
