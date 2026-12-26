@@ -23,7 +23,7 @@ describe("SubscriptionsToolbar", () => {
         searchTerm="net"
         showFilters={false}
         view="grid"
-        sort="name"
+        sort="date"
         sortDir="asc"
         onSortChange={onSortChange}
         onSearchChange={onSearchChange}
@@ -37,8 +37,11 @@ describe("SubscriptionsToolbar", () => {
       target: { value: "spotify" },
     });
     fireEvent.click(screen.getByRole("button", { name: "filter" }));
-    await user.click(screen.getByRole("button", { name: "sort" }));
-    await user.click(screen.getByRole("menuitemradio", { name: "next_payment" }));
+    const sortButton = screen.getByRole("button", { name: "sort" });
+    expect(sortButton).toHaveTextContent(/^sort$/);
+    expect(sortButton).toHaveAttribute("title", "next_payment · sort_ascending");
+    await user.click(sortButton);
+    await user.click(screen.getByRole("menuitemradio", { name: "sort_by_price" }));
     await user.click(screen.getByRole("button", { name: "sort" }));
     await user.click(screen.getByRole("menuitemradio", { name: "sort_descending" }));
     fireEvent.click(screen.getByRole("button", { name: "list_view" }));
@@ -47,7 +50,7 @@ describe("SubscriptionsToolbar", () => {
     expect(onSearchChange).toHaveBeenCalledWith("spotify");
     expect(onToggleFilters).toHaveBeenCalledTimes(1);
     expect(onCycleSort).toHaveBeenCalledTimes(1);
-    expect(onSortChange).toHaveBeenCalledWith("date");
+    expect(onSortChange).toHaveBeenCalledWith("price");
     expect(onViewChange).toHaveBeenCalledWith("list");
     expect(onViewChange).toHaveBeenCalledWith("grid");
     expect(screen.getByRole("button", { name: "grid_view" })).toHaveAttribute(
