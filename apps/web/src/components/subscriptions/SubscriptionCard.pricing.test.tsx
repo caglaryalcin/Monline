@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { localToday } from "@/lib/backfillPayments";
 import { formatPrice } from "@/lib/utils";
 import type { Currency, Subscription } from "@/types";
 
@@ -46,6 +47,15 @@ const actions = {
 
 for (const layout of ["grid", "list"] as const) {
   describe(`subscription pricing in ${layout} layout`, () => {
+    it("places the active trial badge before the billing period", () => {
+      const trial = { ...subscription, trial_start_date: localToday(), trial_months: 1 };
+      const { rerender } = render(<SubscriptionCard sub={trial} layout={layout} {...actions} />);
+      const period = screen.getByText("billing_preset_yearly");
+      expect(period).toHaveTextContent(/^trial_periodbilling_preset_yearly$/);
+      rerender(<SubscriptionCard sub={subscription} layout={layout} {...actions} />);
+      expect(screen.queryByText("trial_period")).not.toBeInTheDocument();
+    });
+
     it("switches directly between monthly and yearly with one icon button", async () => {
       const user = userEvent.setup();
       render(<SubscriptionCard sub={subscription} layout={layout} {...actions} />);
