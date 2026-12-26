@@ -52,11 +52,17 @@ export function nonRenewingTrialEnd(subscription, cycleName) {
   return next <= firstCharge ? end : "";
 }
 
+// A trial can be added to a subscription that already has a next payment.
+// Only the trial start is a valid free entry when renewal is disabled.
+export function skipsTrialPayment(subscription, date, cycleName) {
+  const start = dateOnly(field(subscription, "trial_start_date"));
+  return !!start && dateOnly(date) > start && !!nonRenewingTrialEnd(subscription, cycleName);
+}
+
 export function canProjectPayment(subscription, date, cycleName) {
   if (field(subscription, "auto_renew") !== false || field(subscription, "record_type") === "credit") return true;
   if (date !== dateOnly(field(subscription, "next_payment"))) return false;
-  const end = nonRenewingTrialEnd(subscription, cycleName);
-  return !end || date < end;
+  return !skipsTrialPayment(subscription, date, cycleName);
 }
 
 export function subscriptionAmount(subscription, date) {

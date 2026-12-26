@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 
 import { buildMonthlyBudget } from "@/lib/monthlyBudget";
 import { quickPaymentTarget } from "@/lib/quickPayment";
-import type { Currency, Subscription } from "@/types";
+import type { Currency, PaymentRecord, Subscription } from "@/types";
 
 import { getOccurrencesInMonth, toDateStr } from "./types";
 import { useCalendarMonthData } from "./useCalendarMonthData";
@@ -40,6 +40,42 @@ function getSubscription(overrides: Partial<Subscription> = {}): Subscription {
 }
 
 describe("useCalendarMonthData", () => {
+  it.each(["2026-12-26", "2026-12-10"])(
+    "removes the January 10 payment after disabling renewal for a trial starting %s",
+    (start) => {
+      const date = "2027-01-10";
+      const currencies = [getCurrency({ is_main: true })];
+      const base = getSubscription({
+        trial_start_date: start, trial_duration: 1, trial_unit: "month", next_payment: date,
+      });
+      const pending: PaymentRecord = {
+        id: "pending", subscription_id: base.id, user: base.user, due_date: date, amount: 0,
+      };
+      const { result, rerender } = renderHook(
+        ({ renew, records }: { renew: boolean; records: PaymentRecord[] }) =>
+          useCalendarMonthData({
+            subscriptions: [{ ...base, auto_renew: renew }], currencies, cycles: [],
+            year: 2027, month: 1, selectedDay: 10, paymentRecords: records,
+          }),
+        { initialProps: { renew: false, records: [pending] } },
+      );
+      for (const records of [[], [pending], [{ ...pending, amount: 10 }]]) {
+        for (const renew of [false, true, false]) {
+          rerender({ renew, records });
+          expect(result.current.selectedEntries).toHaveLength(renew ? 1 : 0);
+          if (renew) continue;
+          expect(result.current.entriesByDate[date]).toBeUndefined();
+          expect(result.current.stats.count).toBe(0);
+          const manual = { ...base, auto_renew: false };
+          expect(buildMonthlyBudget([manual], currencies, records, true, new Date(2027, 0, 1))).toEqual([]);
+          expect(quickPaymentTarget(manual, records, base.user, date)).toBeNull();
+        }
+      }
+      rerender({ renew: false, records: [{ ...pending, paid_at: date + "T10:00:00Z" }] });
+      expect(result.current.selectedEntries).toHaveLength(1);
+    },
+  );
+
   it.each([false, true])("projects the first paid month only when renewal is enabled (%s)", (renew) => {
     const sub = getSubscription({
       auto_renew: renew, trial_duration: 1, trial_unit: "month",

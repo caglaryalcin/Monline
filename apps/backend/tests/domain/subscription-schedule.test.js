@@ -339,6 +339,32 @@ it("expires a missed manual trial on startup and leaves its paid history intact"
   expect(payments()[0].get("paid_at")).toBe("2026-10-23T08:00:00Z");
 });
 
+it("skips an old payment date inside a non-renewing trial and expires it on the actual end date", () => {
+  const { calendarNextPayment, projectedOccurrence } = require("../../src/domain/lib/calendar-move.js");
+  const { nextUnpausedBillingDate } = require("../../src/domain/lib/pure/subscription-pauses.mjs");
+  const due = "2027-01-10";
+  sub.set("start_date", "2026-12-10");
+  sub.set("trial_start_date", "2026-12-26");
+  sub.set("trial_duration", 1);
+  sub.set("trial_unit", "month");
+  sub.set("next_payment", due);
+  for (const renew of [false, true, false]) {
+    sub.set("auto_renew", renew);
+    app.save(sub);
+    sub = app.findRecordById("subscriptions", sub.id);
+    expect(projectedOccurrence(app, sub, due)).toBe(renew);
+    expect(calendarNextPayment(app, sub)).toBe(renew ? due : "");
+    expect(nextUnpausedBillingDate(sub, "Monthly")).toBe(renew ? due : "");
+  }
+  advanceDueSubscriptions(app, due);
+  advanceDueSubscriptions(app, "2027-01-25");
+  expect(app.findRecordById("subscriptions", sub.id).getBool("inactive")).toBe(false);
+  expect(payments()).toHaveLength(0);
+  advanceDueSubscriptions(app, "2027-01-26");
+  expect(app.findRecordById("subscriptions", sub.id).getBool("inactive")).toBe(true);
+  expect(payments()).toHaveLength(0);
+});
+
 it("keeps a manual subscription that already continued beyond its old trial", () => {
   sub.set("auto_renew", false);
   sub.set("trial_start_date", "2026-08-23");
