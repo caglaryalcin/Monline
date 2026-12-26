@@ -141,9 +141,7 @@ export function SubscriptionsToolbar({
             title={`${t(SORT_LABELS[sort])} · ${t(sortDir === "asc" ? "sort_ascending" : "sort_descending")}`}
           >
             <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-            <span className="hidden sm:inline">
-              {t(sortSaving ? "saving" : sort === "name" ? "sort" : SORT_LABELS[sort])}
-            </span>
+            <span className="hidden sm:inline">{t("sort")}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

@@ -468,6 +468,20 @@ export function SubscriptionCard({
       </Popover>
     );
   });
+  const inTrial = isTrialDate(sub);
+  const periodRow = (
+    <p className={cn(
+      "flex items-center gap-1.5 whitespace-nowrap font-medium uppercase tracking-wider text-muted-foreground",
+      layout === "list" ? "text-[10px] sm:justify-end" : "justify-end text-xs",
+    )}>
+      {inTrial && (
+        <Badge variant="secondary" className="h-4 px-1.5 py-0 text-[10px] normal-case leading-none tracking-normal">
+          {t("trial_period")}
+        </Badge>
+      )}
+      {displayPeriod}
+    </p>
+  );
   const showOriginalPrice =
     shouldConvert ||
     (normalizePeriod &&
@@ -568,11 +582,8 @@ export function SubscriptionCard({
                 {priceInfo}
                 {formattedPrice}
               </p>
-              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                {displayPeriod}
-              </p>
+              {periodRow}
               {originalPriceDetails}
-              {isTrialDate(sub) && <Badge variant="secondary" className="mt-1 text-[10px]">{t("trial_period")}</Badge>}
             </div>
             {statusToggle && <div className="shrink-0 pt-0.5">{statusToggle}</div>}
           </div>
@@ -635,8 +646,11 @@ export function SubscriptionCard({
         sub.inactive && "bg-muted/40 text-muted-foreground",
       )}
     >
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className={cn(
+        "mb-3 items-start gap-x-3",
+        inTrial ? "flex flex-wrap gap-y-2" : "grid grid-cols-[minmax(0,1fr)_auto]",
+      )}>
+        <div className={cn("flex min-w-0 items-center gap-2.5", inTrial && "flex-1 basis-32")}>
           <div className="h-10 w-10 shrink-0 rounded-xl overflow-hidden bg-background shadow-sm border flex items-center justify-center text-xl font-bold">
             <SubscriptionLogo
               sub={sub}
@@ -694,9 +708,7 @@ export function SubscriptionCard({
               {priceInfo}
               {formattedPrice}
             </p>
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider whitespace-nowrap">
-              {displayPeriod}
-            </p>
+            {periodRow}
           </div>
           {statusToggle && <div className="shrink-0 pt-0.5">{statusToggle}</div>}
         </div>
@@ -765,7 +777,6 @@ export function SubscriptionCard({
               </span>
             )}
             {originalPriceDetails}
-              {isTrialDate(sub) && <Badge variant="secondary" className="mt-1 text-[10px]">{t("trial_period")}</Badge>}
           </div>
         </div>
 
