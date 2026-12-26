@@ -299,3 +299,54 @@ it("recovers reviewed history as pending, keeps existing records, and lets paid 
   expect(payments()).toHaveLength(1);
   expect(payments()[0].get("paid_at")).toBeTruthy();
 });
+
+it.each(["2026-10-23", "2026-11-23"])(
+  "expires a non-renewing trial without billing its first paid date (anchor %s)",
+  (next) => {
+    sub.set("auto_renew", false);
+    sub.set("auto_mark_paid", true);
+    sub.set("trial_start_date", "2026-10-23");
+    sub.set("trial_duration", 1);
+    sub.set("trial_unit", "month");
+    sub.set("next_payment", next);
+    app.save(sub);
+    const { calendarNextPayment, projectedOccurrence } = require("../../src/domain/lib/calendar-move.js");
+    expect(projectedOccurrence(app, sub, "2026-11-23")).toBe(false);
+    expect(calendarNextPayment(app, sub)).toBe(next === "2026-10-23" ? next : "");
+    advanceDueSubscriptions(app, "2026-10-23");
+    advanceDueSubscriptions(app, "2026-11-22");
+    expect(app.findRecordById("subscriptions", sub.id).getBool("inactive")).toBe(false);
+    advanceDueSubscriptions(app, "2026-11-23");
+    advanceDueSubscriptions(app, "2026-12-23");
+    expect(app.findRecordById("subscriptions", sub.id).getBool("inactive")).toBe(true);
+    expect(payments().map(record => [record.get("due_date"), record.get("amount")]))
+      .toEqual(next === "2026-10-23" ? [[next, 0]] : []);
+  },
+);
+
+it("expires a missed manual trial on startup and leaves its paid history intact", () => {
+  sub.set("auto_renew", false);
+  sub.set("trial_start_date", "2026-10-23");
+  sub.set("trial_months", 1);
+  app.save(sub);
+  create("payment_records", {
+    user: user.id, subscription_id: sub.id, amount: 0,
+    due_date: "2026-10-23", paid_at: "2026-10-23T08:00:00Z",
+  });
+  advanceDueSubscriptions(app, "2027-01-01");
+  expect(app.findRecordById("subscriptions", sub.id).getBool("inactive")).toBe(true);
+  expect(payments()).toHaveLength(1);
+  expect(payments()[0].get("paid_at")).toBe("2026-10-23T08:00:00Z");
+});
+
+it("keeps a manual subscription that already continued beyond its old trial", () => {
+  sub.set("auto_renew", false);
+  sub.set("trial_start_date", "2026-08-23");
+  sub.set("trial_duration", 1);
+  sub.set("trial_unit", "month");
+  app.save(sub);
+  advanceDueSubscriptions(app, "2026-10-23");
+  advanceDueSubscriptions(app, "2026-11-23");
+  expect(app.findRecordById("subscriptions", sub.id).getBool("inactive")).toBe(false);
+  expect(payments().map(record => record.get("amount"))).toEqual([69.9]);
+});

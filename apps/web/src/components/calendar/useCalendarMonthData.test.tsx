@@ -1,7 +1,10 @@
 import { renderHook } from "@testing-library/react";
 
+import { buildMonthlyBudget } from "@/lib/monthlyBudget";
+import { quickPaymentTarget } from "@/lib/quickPayment";
 import type { Currency, Subscription } from "@/types";
 
+import { getOccurrencesInMonth, toDateStr } from "./types";
 import { useCalendarMonthData } from "./useCalendarMonthData";
 
 function getCurrency(overrides: Partial<Currency> = {}): Currency {
@@ -37,6 +40,50 @@ function getSubscription(overrides: Partial<Subscription> = {}): Subscription {
 }
 
 describe("useCalendarMonthData", () => {
+  it.each([false, true])("projects the first paid month only when renewal is enabled (%s)", (renew) => {
+    const sub = getSubscription({
+      auto_renew: renew, trial_duration: 1, trial_unit: "month",
+      trial_start_date: "2026-03-05", next_payment: "2026-04-05",
+    });
+    const currencies = [getCurrency({ is_main: true })];
+    const { result } = renderHook(() => useCalendarMonthData({
+      subscriptions: [sub], cycles: [], currencies, year: 2026,
+      month: 4, selectedDay: 5, paymentRecords: [],
+    }));
+    expect(result.current.selectedEntries).toHaveLength(renew ? 1 : 0);
+    expect(result.current.selectedDayTotal).toBe(renew ? 10 : 0);
+    for (const month of [4, 5, 6]) {
+      const entries = buildMonthlyBudget([sub], currencies, [], true, new Date(2026, month - 1, 1));
+      expect(entries.map(entry => entry.amount)).toEqual(renew ? [10] : []);
+    }
+    expect(quickPaymentTarget(sub, [], sub.user, "2026-04-04") !== null).toBe(renew);
+  });
+
+  it("shows the free occurrence and keeps saved history after a manual trial expires", () => {
+    const sub = getSubscription({
+      auto_renew: false, trial_duration: 1, trial_unit: "month", trial_start_date: "2026-04-05",
+    });
+    const currencies = [getCurrency({ is_main: true })];
+    expect(buildMonthlyBudget([sub], currencies, [], true, new Date(2026, 3, 1)))
+      .toMatchObject([{ amount: 0, date: "2026-04-05" }]);
+    expect(buildMonthlyBudget([sub], currencies, [], true, new Date(2026, 4, 1))).toEqual([]);
+    const records = [{
+      id: "paid", subscription_id: sub.id, user: sub.user, currency: sub.currency,
+      due_date: "2026-04-05", amount: 0, paid_at: "2026-04-05T12:00:00Z",
+    }];
+    expect(buildMonthlyBudget([{ ...sub, inactive: true }], currencies, records, true, new Date(2026, 3, 1)))
+      .toMatchObject([{ amount: 0, status: "paid" }]);
+  });
+
+  it("keeps only the current manual payment even for multiple due dates in one month", () => {
+    const sub = getSubscription({
+      auto_renew: false, expand: { cycle: { id: "week", name: "Weekly" } },
+    });
+    const dates = getOccurrencesInMonth(sub, 2026, 4, []).map(toDateStr);
+    expect(dates).toEqual(["2026-04-05"]);
+    expect(getOccurrencesInMonth(sub, 2026, 5, [])).toEqual([]);
+  });
+
   it("keeps upcoming payments visible after clearing history without deleting subscriptions", () => {
     const subscription = getSubscription({ calendar_projection_from: "2026-04-01" });
     const { result } = renderHook(() =>

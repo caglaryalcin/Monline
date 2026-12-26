@@ -1,4 +1,4 @@
-const { isTrialDate, nextTrialPaymentDate } = require("./pure/subscription-trial.mjs");
+const { canProjectPayment, isTrialDate, nextTrialPaymentDate } = require("./pure/subscription-trial.mjs");
 const { DataRecord } = require("../../storage.cjs");
 const {
   BadRequestError,
@@ -28,6 +28,7 @@ function projectedOccurrence(app, sub, date) {
   const cycle = app
     .findRecordById("cycles", sub.getString("cycle"))
     .getString("name");
+  if (!canProjectPayment(sub, date, cycle)) return false;
   const frequency = sub.getFloat("frequency");
   if (cycle === "Last-Weekday" && !isTrialDate(sub, date)) {
     const first = date.slice(0, 7) + "-01";
@@ -167,8 +168,13 @@ function moveCalendarPayment(app, userId, input) {
 function calendarNextPayment(app, sub) {
   let date = sub.getString("next_payment").slice(0, 10);
   if (!validDate(date)) return "";
+  if (!sub.getBool("auto_renew") && sub.getString("trial_start_date")) {
+    const cycle = app.findRecordById("cycles", sub.getString("cycle")).getString("name");
+    if (!canProjectPayment(sub, date, cycle)) return "";
+  }
   const projectionFrom = sub.getString("calendar_projection_from").slice(0, 10);
   if (projectionFrom && date < projectionFrom) {
+    if (!sub.getBool("auto_renew")) return "";
     const cycle = app.findRecordById("cycles", sub.getString("cycle")).getString("name");
     const frequency = sub.getFloat("frequency");
     if (sub.getString("record_type") === "credit" || cycle === "One-Time" ||

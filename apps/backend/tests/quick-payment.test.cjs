@@ -35,6 +35,20 @@ function fixture(t) {
   return { app, create, user, currency, sub, pay, payment, body };
 }
 
+test("does not offer the first paid charge when a free trial will not renew", (t) => {
+  const f = fixture(t);
+  f.sub.set("trial_start_date", "2026-10-06");
+  f.sub.set("trial_duration", 1);
+  f.sub.set("trial_unit", "month");
+  f.sub.set("auto_renew", false);
+  f.app.save(f.sub);
+  assert.throws(() => f.pay(), /quick_payment_unavailable/);
+  assert.equal(f.app.countRecords("payment_records"), 0);
+  f.sub.set("auto_renew", true);
+  f.app.save(f.sub);
+  assert.equal(f.pay().get("amount"), 100);
+});
+
 test("creates one confirmed payment and retries leave it unchanged", (t) => {
   const f = fixture(t);
   const before = f.sub.publicExport();
