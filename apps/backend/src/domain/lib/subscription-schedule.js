@@ -5,7 +5,7 @@ const {
   dateOnly,
 } = require("./pure/subscription-limits.js");
 const { saveScheduledPayment } = require("./scheduled-payments.js");
-const { nonRenewingTrialEnd } = require("./pure/subscription-trial.mjs");
+const { canProjectPayment, nonRenewingTrialEnd } = require("./pure/subscription-trial.mjs");
 
 const DUE_FILTER =
   "inactive = false && next_payment != '' && (" +
@@ -28,7 +28,7 @@ function advanceSubscription(app, subscriptionId, today, advance = true) {
         return { nextPayment: anchor, paymentsCompleted: sub.get("payments_completed"), inactive: true, processed: 0 };
       }
       // The extra expiry scan must not recreate old, cleared payments.
-      if (anchor !== today) return null;
+      if (anchor !== today || !canProjectPayment(sub, anchor, cycle.get("name"))) return null;
     }
     const user = tx.findRecordById("users", sub.get("user"));
     const markPaid =

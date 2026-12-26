@@ -1,5 +1,6 @@
 const { createHash } = require("node:crypto");
 const { rowForYear } = require("./finance-years.js");
+const { skipsTrialPayment } = require("./subscription-trial.mjs");
 const PREFIX = {
   finance_entries: "ledger",
   manual_bills: "bill",
@@ -19,6 +20,10 @@ function subscriptionEvent(record, data) {
   if (
     (record.subscription_id && !sub) ||
     (sub?.inactive && !record.paid_at) ||
+    (!record.paid_at && sub?.trial_start_date && skipsTrialPayment(
+      sub, record.scheduled_date || record.due_date,
+      data.cycles?.find(cycle => cycle.id === sub.cycle)?.name,
+    )) ||
     (!record.paid_at && require("./subscription-pauses.mjs").isBillingPaused(sub, record.due_date)) ||
     sub?.record_type === "credit" ||
     !currency ||

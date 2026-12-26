@@ -15,6 +15,7 @@ export interface TrialSubscription {
 export const MAX_TRIAL_MONTHS: number;
 export const TRIAL_LIMITS: Record<"day" | "week" | "month" | "year", number>;
 export function nonRenewingTrialEnd(subscription: TrialSubscription, cycleName?: string): string;
+export function skipsTrialPayment(subscription: TrialSubscription, date: string, cycleName?: string): boolean;
 export function canProjectPayment(subscription: TrialSubscription, date: string, cycleName?: string): boolean;
 export function trialEndDate(subscription: TrialSubscription): string;
 export function isTrialDate(subscription: TrialSubscription, date: string): boolean;

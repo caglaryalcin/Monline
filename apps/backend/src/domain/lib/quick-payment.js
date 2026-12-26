@@ -1,6 +1,6 @@
 const { validDate } = require("./pure/historical-payment.js");
 const { isCredit } = require("./pure/record-types.js");
-const { canProjectPayment, subscriptionAmount } = require("./pure/subscription-trial.mjs");
+const { skipsTrialPayment, subscriptionAmount } = require("./pure/subscription-trial.mjs");
 const { Record, BadRequestError, NotFoundError } = require("../../runtime.cjs");
 
 function quickPay(app, userId, subscriptionId, body, now = new Date()) {
@@ -26,15 +26,15 @@ function quickPay(app, userId, subscriptionId, body, now = new Date()) {
     const paid = matches.find((record) => !!record.getString("paid_at"));
     if (paid) return paid;
     const existing = matches[0];
-    if (require("./pure/subscription-pauses.mjs").isBillingPaused(sub, date))
+    const cycle = sub.getString("trial_start_date") && !sub.getBool("auto_renew")
+      ? tx.findRecordById("cycles", sub.getString("cycle")).getString("name")
+      : undefined;
+    if (require("./pure/subscription-pauses.mjs").isBillingPaused(sub, date) ||
+        skipsTrialPayment(sub, existing?.getString("scheduled_date") || date, cycle))
       throw new BadRequestError("quick_payment_unavailable");
     if (!existing) {
       const day = (field) => sub.getString(field).slice(0, 10);
-      const cycle = day("trial_start_date") && !sub.getBool("auto_renew")
-        ? tx.findRecordById("cycles", sub.getString("cycle")).getString("name")
-        : undefined;
       if (date !== day("next_payment") || sub.get("calendar_projection_hidden") ||
-          !canProjectPayment(sub, date, cycle) ||
           (day("start_date") && date < day("start_date")) ||
           (day("end_date") && date > day("end_date")) ||
           (day("cancellation_date") && date > day("cancellation_date")) ||

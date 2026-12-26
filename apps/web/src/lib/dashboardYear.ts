@@ -18,7 +18,7 @@ import {
 } from "@/lib/spending";
 import { type SavedStatement, STATEMENT_BANKS } from "@/lib/statements";
 import { isBillingPaused } from "@/lib/subscriptionPauses";
-import { subscriptionAmount } from "@/lib/subscriptionTrial";
+import { skipsTrialPayment, subscriptionAmount } from "@/lib/subscriptionTrial";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
 export type DashboardPaymentSection = "cards" | "online" | "bills" | "loans";
@@ -419,6 +419,7 @@ export function dashboardYearPayments({
     for (const date of dates) {
       const record = getPaymentRecord(saved, subscription.id, date);
       if (record?.paid_at || isBillingPaused(subscription, date)) continue;
+      if (skipsTrialPayment(subscription, record?.scheduled_date || date, subscription.expand?.cycle?.name)) continue;
       if (subscription.inactive) {
         if (date <= today && (!subscription.cancellation_date || date <= subscription.cancellation_date.slice(0, 10)))
           incompleteMonths.online.add(date.slice(0, 7));

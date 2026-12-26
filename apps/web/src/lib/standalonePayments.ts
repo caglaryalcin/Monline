@@ -1,4 +1,5 @@
 import { isBillingPaused } from "@/lib/subscriptionPauses";
+import { skipsTrialPayment } from "@/lib/subscriptionTrial";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
 import { YOUTUBE_MEMBERSHIP_GROUP } from "../../../backend/src/domain/lib/pure/youtube-memberships.mjs";
@@ -12,11 +13,15 @@ export function paymentOwnerId(record: PaymentRecord): string {
 }
 
 export function isVisibleSubscriptionPayment(
-  subscription: Pick<Subscription, "inactive" | "standalone_payment_id" | "billing_pauses">,
+  subscription: Subscription,
   record?: Pick<PaymentRecord, "paid_at"> & Partial<Pick<PaymentRecord, "due_date" | "scheduled_date">>,
 ): boolean {
-  if (!record?.paid_at && isBillingPaused(subscription, record?.due_date || "")) return false;
-  return !subscription.inactive || !!subscription.standalone_payment_id || !!record?.paid_at;
+  if (record?.paid_at) return true;
+  if (isBillingPaused(subscription, record?.due_date || "")) return false;
+  if (subscription.standalone_payment_id) return true;
+  return !subscription.inactive && !skipsTrialPayment(
+    subscription, record?.scheduled_date || record?.due_date || "", subscription.expand?.cycle?.name,
+  );
 }
 
 export function withStandalonePayments(
