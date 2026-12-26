@@ -39,6 +39,26 @@ export function isTrialDate(subscription, value) {
   return !!end && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     date.slice(0, 7) >= start.slice(0, 7) && date.slice(0, 7) < end.slice(0, 7);
 }
+// An initial zero payment can move next_payment to the first paid date.
+// A later anchor belongs to an already continued subscription.
+export function nonRenewingTrialEnd(subscription, cycleName) {
+  if (field(subscription, "auto_renew") !== false || field(subscription, "record_type") === "credit") return "";
+  const end = trialEndDate(subscription);
+  const next = dateOnly(field(subscription, "next_payment"));
+  if (!end || !next) return "";
+  const firstCharge = cycleName === "Last-Weekday"
+    ? weekdayBillingOnOrAfter(end, field(subscription, "billing_calendar"))
+    : end;
+  return next <= firstCharge ? end : "";
+}
+
+export function canProjectPayment(subscription, date, cycleName) {
+  if (field(subscription, "auto_renew") !== false || field(subscription, "record_type") === "credit") return true;
+  if (date !== dateOnly(field(subscription, "next_payment"))) return false;
+  const end = nonRenewingTrialEnd(subscription, cycleName);
+  return !end || date < end;
+}
+
 export function subscriptionAmount(subscription, date) {
   return isTrialDate(subscription, date) ? 0 : subscriptionPrice(subscription, date);
 }

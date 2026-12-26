@@ -5,20 +5,34 @@ const {
   dateOnly,
 } = require("./pure/subscription-limits.js");
 const { saveScheduledPayment } = require("./scheduled-payments.js");
+const { nonRenewingTrialEnd } = require("./pure/subscription-trial.mjs");
 
 const DUE_FILTER =
-  "inactive = false && next_payment != '' && (auto_renew = true || next_payment >= {:today}) && " +
-  "(next_payment < {:tomorrow} || (end_date != '' && end_date < {:today}))";
+  "inactive = false && next_payment != '' && (" +
+  "((auto_renew = true || next_payment >= {:today}) && " +
+  "(next_payment < {:tomorrow} || (end_date != '' && end_date < {:today}))) || " +
+  "(auto_renew = false && trial_start_date < {:tomorrow} && (trial_duration > 0 || trial_months > 0)))";
 
 function advanceSubscription(app, subscriptionId, today, advance = true) {
   return app.runInTransaction((tx) => {
     const sub = tx.findRecordById("subscriptions", subscriptionId);
     if (!isExpense(sub.get("record_type")) || sub.get("inactive")) return null;
     const cycle = tx.findRecordById("cycles", sub.get("cycle"));
+    const anchor = dateOnly(sub.get("next_payment"));
+    // A manual renewal is explicit. Only the scheduled job expires a free trial.
+    if (!advance) {
+      const trialEnd = nonRenewingTrialEnd(sub, cycle.get("name"));
+      if (trialEnd && today >= trialEnd) {
+        sub.set("inactive", true);
+        tx.save(sub);
+        return { nextPayment: anchor, paymentsCompleted: sub.get("payments_completed"), inactive: true, processed: 0 };
+      }
+      // The extra expiry scan must not recreate old, cleared payments.
+      if (anchor !== today) return null;
+    }
     const user = tx.findRecordById("users", sub.get("user"));
     const markPaid =
       !!sub.get("auto_mark_paid") && !!user.get("payment_tracking");
-    const anchor = dateOnly(sub.get("next_payment"));
     const start = dateOnly(sub.get("start_date"));
     const end =
       [sub.get("end_date"), sub.get("cancellation_date")]
@@ -27,7 +41,7 @@ function advanceSubscription(app, subscriptionId, today, advance = true) {
         .sort()[0] || "";
     const result = advanceFiniteSchedule({
       nextPayment: anchor,
-      today: advance ? today : anchor < today ? anchor : today,
+      today,
       cycleName: cycle.get("name"),
       frequency: sub.get("frequency"),
       billingAnchorDay: sub.get("billing_anchor_day"),
@@ -68,8 +82,7 @@ function advanceDueSubscriptions(app, today) {
   for (const sub of subs) {
     if (!isExpense(sub.get("record_type"))) continue;
     try {
-      advanceSubscription(app, sub.id, today, !!sub.get("auto_renew"));
-      processed++;
+      if (advanceSubscription(app, sub.id, today, !!sub.get("auto_renew"))) processed++;
     } catch (error) {
       console.error(
         "[Monline] Schedule failed for subscription " + sub.id,

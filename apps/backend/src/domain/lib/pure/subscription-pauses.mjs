@@ -1,5 +1,5 @@
 import { lastWeekdayOfMonth } from "./last-weekday.mjs";
-import { nextTrialPaymentDate, trialEndDate } from "./subscription-trial.mjs";
+import { canProjectPayment, nextTrialPaymentDate, trialEndDate } from "./subscription-trial.mjs";
 
 const field = (subscription, key) => typeof subscription?.get === "function" ? subscription.get(key) : subscription?.[key];
 const day = value => typeof value === "string" ? value.slice(0, 10) : "";
@@ -79,7 +79,9 @@ export function planBillingPause(subscription, cycleName, afterCycles, duration,
 export function nextUnpausedBillingDate(subscription, cycleName) {
   let date = day(field(subscription, "next_payment"));
   if (!validDay(date)) return date;
+  if (!canProjectPayment(subscription, date, cycleName)) return "";
   for (let guard = 0; guard < 100000 && isBillingPaused(subscription, date); guard++) {
+    if (field(subscription, "auto_renew") === false) return "";
     let next;
     try { next = nextDate(subscription, cycleName, date); }
     catch { return ""; }

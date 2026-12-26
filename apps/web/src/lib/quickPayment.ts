@@ -2,7 +2,7 @@ import { getPaymentRecord, parseLocalDate, toDateOnly, toDateStr } from "@/compo
 import { isCredit } from "@/lib/recordTypes";
 import type { SubscriptionNotRenewedActions } from "@/lib/subscriptionNotRenewed";
 import { isBillingPaused } from "@/lib/subscriptionPauses";
-import { subscriptionAmount } from "@/lib/subscriptionTrial";
+import { canProjectPayment, subscriptionAmount } from "@/lib/subscriptionTrial";
 import type { Currency, PaymentRecord, Subscription } from "@/types";
 
 export interface QuickPaymentTarget {
@@ -42,7 +42,8 @@ export function quickPaymentTarget(
     const record = getPaymentRecord(own, subscription.id, date);
     if (record?.paid_at) continue;
     if (!record) {
-      if (date !== anchor || subscription.calendar_projection_hidden ||
+      if (date !== anchor || !canProjectPayment(subscription, date, subscription.expand?.cycle?.name) ||
+          subscription.calendar_projection_hidden ||
           (subscription.start_date && date < toDateOnly(subscription.start_date)) ||
           (subscription.end_date && date > toDateOnly(subscription.end_date)) ||
           (subscription.cancellation_date && date > toDateOnly(subscription.cancellation_date)) ||

@@ -589,7 +589,7 @@ export function SubscriptionCard({
           </div>
 
           <div className="hidden min-w-[8.5rem] text-sm md:block">
-            {sub.next_payment && !sub.inactive ? (
+            {nextPaymentDay && !sub.inactive ? (
               <>
                 <p className="text-xs text-muted-foreground">
                   {t(credit ? "received_on" : "next_payment")}

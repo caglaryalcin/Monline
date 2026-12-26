@@ -4,7 +4,7 @@ import type { SpendingEvent } from "@/lib/spending";
 import { isMembershipGroupPayment, paymentOwnerId } from "@/lib/standalonePayments";
 import { automaticLogoUrls } from "@/lib/subscriptionLogo";
 import { isBillingPaused } from "@/lib/subscriptionPauses";
-import { isTrialDate, nextTrialPaymentDate } from "@/lib/subscriptionTrial";
+import { canProjectPayment, isTrialDate, nextTrialPaymentDate } from "@/lib/subscriptionTrial";
 import { subscriptionsService } from "@/services/subscriptions";
 import type { Currency, Cycle, PaymentRecord, Subscription } from "@/types";
 
@@ -143,7 +143,7 @@ function projectedDatesInMonth(
   const monthEnd = new Date(year, month, 0, 23, 59, 59);
 
   const anchor = parseLocalDate(sub.next_payment);
-  if (!anchor) return [];
+  if (!anchor || !canProjectPayment(sub, toDateStr(anchor), cycleName)) return [];
   const projectionFrom = parseLocalDate(sub.calendar_projection_from);
   if (projectionFrom && sub.inactive) return [];
 
@@ -226,6 +226,7 @@ function projectedDatesInMonth(
   while (cursor <= rangeEnd && g++ < 600) {
     if (paymentLimit && occurrenceIndex >= paymentLimit) break;
     if (cursor >= rangeStart) results.push(new Date(cursor));
+    if (sub.auto_renew === false) break;
     const next = add(cursor);
     if (next.getTime() <= cursor.getTime()) break;
     if (paymentLimit && !isBillingPaused(sub, toDateStr(cursor))) occurrenceIndex += 1;
