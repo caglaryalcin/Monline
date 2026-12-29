@@ -176,40 +176,43 @@ export function Layout() {
             <TooltipProvider delayDuration={0}>
               {navItems.map(({ key, path, icon: Icon }) => {
                 const isActive = key === "finance_workspace" ? financeWorkspace : pathname.startsWith(path);
-                return (
-                  <Tooltip key={key} delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <Link
-                        to={path}
-                        aria-current={isActive ? "page" : undefined}
-                        onClick={() => setSidebarOpen(false)}
-                        className={cn(
-                          "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors duration-200 group relative overflow-hidden",
-                          isActive
-                            ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                            : "text-muted-foreground",
-                          isCollapsed ? "lg:justify-center lg:px-0" : "",
-                        )}
-                      >
-                        <Icon
-                          className={cn(
-                            "h-5 w-5 shrink-0",
-                            isActive ? "text-primary-foreground" : "text-muted-foreground",
-                          )}
-                        />
-                        <span className={cn("whitespace-nowrap", isCollapsed && "lg:hidden")}>
-                          {t(key)}
-                        </span>
-                      </Link>
-                    </TooltipTrigger>
-                    {isCollapsed && (
-                      <TooltipContent
-                        side="right"
-                        className="ml-4 bg-popover text-popover-foreground shadow-premium backdrop-blur-md rounded-xl border border-white/5"
-                      >
-                        {t(key)}
-                      </TooltipContent>
+                const link = (
+                  <Link
+                    key={key}
+                    to={path}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setSidebarOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors duration-200 group relative overflow-hidden",
+                      isActive
+                        ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                        : "text-muted-foreground",
+                      isCollapsed && "lg:justify-center lg:px-0",
                     )}
+                  >
+                    <Icon
+                      className={cn(
+                        "h-5 w-5 shrink-0",
+                        isActive ? "text-primary-foreground" : "text-muted-foreground",
+                      )}
+                    />
+                    <span className={cn("whitespace-nowrap", isCollapsed && "lg:hidden")}>
+                      {t(key)}
+                    </span>
+                  </Link>
+                );
+
+                if (!isCollapsed) return link;
+
+                return (
+                  <Tooltip key={key}>
+                    <TooltipTrigger asChild>{link}</TooltipTrigger>
+                    <TooltipContent
+                      side="right"
+                      className="ml-4 bg-popover text-popover-foreground shadow-premium backdrop-blur-md rounded-xl border border-white/5"
+                    >
+                      {t(key)}
+                    </TooltipContent>
                   </Tooltip>
                 );
               })}
