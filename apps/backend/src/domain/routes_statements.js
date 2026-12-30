@@ -8,6 +8,36 @@ const {
   routerAdd,
 } = require("../runtime.cjs");
 const domainPath = __dirname;
+const { priorStatementPayments } = require("./lib/statement-prior-payments.js");
+
+function withOwnedStatement(e, action) {
+  if (e.auth?.collection().name !== "users") throw new UnauthorizedError();
+  const result = repository.runInTransaction((tx) => {
+    const statement = tx.findRecordById("bank_statements", e.request.pathValue("id"));
+    if (statement.getString("user") !== e.auth.id) throw new NotFoundError();
+    return action(tx, statement);
+  });
+  return e.json(200, result);
+}
+
+routerAdd("GET", "/api/statements/{id}/prior-payments", (e) =>
+  withOwnedStatement(e, (tx, statement) => ({
+    payments: priorStatementPayments(
+      tx, e.auth.id, statement.getString("file_hash"), statement.get("transactions"), statement.getString("bank"),
+    ),
+  })),
+);
+
+routerAdd("GET", "/api/statements/{id}/deletion-preview", (e) =>
+  withOwnedStatement(e, require("./lib/statement-payment-origin.js").previewStatementDeletion),
+);
+
+routerAdd("POST", "/api/statements/{id}/delete", (e) =>
+  withOwnedStatement(e, (tx, statement) =>
+    require("./lib/statement-payment-origin.js").deleteStatement(tx, statement, e.requestInfo().body)),
+  apiLimits.bodyLimit(2048),
+);
+
 routerAdd("PUT", "/api/statements/{id}/card-details", e => {
   if (!e.auth || e.auth.collection().name !== "users") throw new UnauthorizedError();
   return repository.runInTransaction(tx => {
@@ -40,7 +70,10 @@ routerAdd(
       0,
       { owner: e.auth.id, hash },
     );
-    return e.json(200, { exists: existing.length > 0 });
+    return e.json(200, {
+      exists: existing.length > 0,
+      prior_payments_count: priorStatementPayments(repository, e.auth.id, hash).length,
+    });
   },
   apiLimits.bodyLimit(2048),
 );

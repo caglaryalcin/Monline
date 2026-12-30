@@ -281,6 +281,19 @@ function replaceDatabase(repository, input) {
   );
   for (const row of input.prepare("SELECT key,value FROM monline_meta").all())
     insertMeta.run(row.key, row.value);
+  // Full database backups preserve the original IDs. Older backups have no
+  // creation evidence, so their statement links remain read-only in the preview.
+  if (input.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='monline_statement_payments'").get()) {
+    const insertLink = repository.connection.prepare(
+      "INSERT INTO monline_statement_payments (statement_id,payment_id,created_snapshot) VALUES (?,?,?)",
+    );
+    for (const row of input.prepare(`
+      SELECT m.statement_id, m.payment_id, m.created_snapshot
+      FROM monline_statement_payments m
+      JOIN bank_statements s ON s.id=m.statement_id
+      JOIN payment_records p ON p.id=m.payment_id AND p.user=s.user
+    `).iterate()) insertLink.run(row.statement_id, row.payment_id, row.created_snapshot);
+  }
   repository.repairCalendarProjections();
   repository.repairStatementImportMarkers();
   repository.repairBillingAnchorDays();

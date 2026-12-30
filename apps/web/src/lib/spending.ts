@@ -165,8 +165,9 @@ export function uncoveredSpending(
       event.kind !== "carryover" &&
       !(event.source === "statement" && event.kind === "card_payment") &&
       !event.duplicate_of &&
-      !(event.source_key && sources.has(event.source_key)) &&
-      !(event.payment_record_id && paymentIds.has(event.payment_record_id)),
+      !(event.payment_record_id
+        ? paymentIds.has(event.payment_record_id)
+        : event.source_key && sources.has(event.source_key)),
   );
 }
 const normalize = (value: string) =>

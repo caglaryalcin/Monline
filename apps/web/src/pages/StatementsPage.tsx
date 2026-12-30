@@ -22,11 +22,13 @@ import { CreditCardGallery } from "@/components/credit-cards/CreditCardGallery";
 import { PageLoading } from "@/components/PageLoading";
 import { StatementBankLogo } from "@/components/StatementBankLogo";
 import { StatementDateInput } from "@/components/StatementDateInput";
+import { StatementDeleteDialog } from "@/components/StatementDeleteDialog";
 import { StatementDuplicateDialog } from "@/components/StatementDuplicateDialog";
 import type { StatementImportResult } from "@/components/StatementImportDialog";
 import { StatementLink } from "@/components/StatementLink";
 import { StatementMatchedRefunds } from "@/components/StatementMatchedRefunds";
 import { StatementOverview } from "@/components/StatementOverview";
+import { StatementPriorPayments } from "@/components/StatementPriorPayments";
 import { StatementReconciliationNotice } from "@/components/StatementReconciliationNotice";
 import { StatementSavedRow } from "@/components/StatementSavedRow";
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
@@ -40,7 +42,6 @@ import { api } from "@/lib/api";
 import client from "@/lib/client";
 import { type CardStatement, type CreditCard, creditCardLabel, creditCardsKey, supportedCardBank } from "@/lib/creditCards";
 import { displayDateInput } from "@/lib/dateInput";
-import { dialogDismissHandler } from "@/lib/dialogDismiss";
 import { queryKeys } from "@/lib/queryKeys";
 import { spendingKey } from "@/lib/spending";
 import { statementSourceIssue, validStatementInstallment } from "@/lib/statementAmounts";
@@ -75,6 +76,7 @@ import { toast } from "@/lib/toast";
 import { formatCurrency } from "@/lib/utils";
 import { creditCardsService } from "@/services/creditCards";
 import {
+  priorPaymentsQuery,
   type StatementDuplicateResult,
   statementDuplicatesService,
 } from "@/services/statementDuplicates";
@@ -135,6 +137,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
   const requestId = useRef(0);
   const [file, setFile] = useState<File | null>(null);
   const [fileCheck, setFileCheck] = useState<"" | "checking" | "new" | "duplicate" | "error">("");
+  const [priorPaymentCount, setPriorPaymentCount] = useState(0);
   const [password, setPassword] = useState("");
   const [bank, setBank] = useState<StatementBank | "">("");
   const [period, setPeriod] = useState(localMonth);
@@ -164,7 +167,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
   const [viewing, setViewing] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importResult, setImportResult] = useState<StatementImportResult | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StatementSummary | null>(null);
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [archivePage, setArchivePage] = useState(1);
@@ -203,6 +206,10 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
     retry: false,
   });
   const statementCard = statementId ? cards.find(card => card.id === detail.data?.credit_card) : uploadCard;
+  const priorPayments = useQuery({
+    ...priorPaymentsQuery(userId, viewing),
+    enabled: !!viewing && !importOpen && !importResult,
+  });
   const cardBusy = !!busy || (!!file && !viewing) || (!!metadata && !viewing);
   async function refreshCards() {
     await Promise.all([
@@ -376,6 +383,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
   async function chooseFile(selected: File | null) {
     clear();
     setFile(selected);
+    setPriorPaymentCount(0);
     setFileCheck("");
     setPassword("");
     setBank(uploadCard ? supportedCardBank(uploadCard.bank) : "");
@@ -393,6 +401,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
       const result = await statementDuplicatesService.checkFile(fileHash, aborter.signal);
       if (operation !== requestId.current || aborter.signal.aborted) return;
       setFileCheck(result.exists ? "duplicate" : "new");
+      setPriorPaymentCount(result.prior_payments_count);
       if (result.exists) setError(t("statement_duplicate"));
     } catch (err) {
       if (operation !== requestId.current || aborter.signal.aborted) return;
@@ -637,24 +646,23 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
       setBusy("");
     }
   }
-  async function deleteStatement() {
-    if (!deleteId || busy) return;
-    const id = deleteId;
-    setDeleteId(null);
-    setBusy("delete");
-    setError("");
-    try {
-      await client.collection("bank_statements").delete(id);
-      if (viewing === id) clear();
-      setArchivePage(1);
-      await queryClient.invalidateQueries({ queryKey: archiveKey });
-      await queryClient.invalidateQueries({ queryKey: creditCardsKey(userId) });
-      await queryClient.invalidateQueries({ queryKey: spendingKey(userId) });
-    } catch {
-      setError(t("statement_delete_failed"));
-    } finally {
-      setBusy("");
-    }
+  async function statementDeleted() {
+    if (viewing === deleteTarget?.id) clear();
+    setArchivePage(1);
+    await Promise.all([
+      refreshCards(),
+      queryClient.invalidateQueries({ queryKey: spendingKey(userId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.paymentRecords.all(userId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all(userId) }),
+      queryClient.invalidateQueries({ queryKey: ["subscription-history", userId] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all(userId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.yearlyCosts.all(userId) }),
+      queryClient.invalidateQueries({ queryKey: ["finance", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["finance-card-payment-check", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["budget", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["affordability", userId] }),
+    ]);
+    setDeleteTarget(null);
   }
 
   async function deleteAllStatements() {
@@ -668,7 +676,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
         clear();
         setBusy("delete-all");
       }
-      setDeleteId(null);
+      setDeleteTarget(null);
       setArchivePage(1);
       await queryClient.invalidateQueries({ queryKey: archiveKey });
       await queryClient.invalidateQueries({ queryKey: creditCardsKey(userId) });
@@ -876,6 +884,11 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
                   {progress}
                 </p>
               )}
+              {file && priorPaymentCount > 0 && (
+                <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                  {t("statement_prior_file", { count: priorPaymentCount })}
+                </p>
+              )}
               {subscriptions.isError && (
                 <p role="status" className="text-sm text-muted-foreground">
                   {t("statement_account_match_unavailable")}
@@ -951,6 +964,9 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
             </div>
           </CardHeader>
           <CardContent className="space-y-5 pt-6">
+            {viewing && !importOpen && !importResult && priorPayments.data && (
+              <StatementPriorPayments payments={priorPayments.data.payments} rows={statementRows} />
+            )}
             {importResult && (
               <p role="status" className="rounded-xl border bg-primary/10 p-3 text-sm">
                 {t("statement_import_result", {
@@ -1597,7 +1613,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
                     size="icon"
                     aria-label={t("delete")}
                     disabled={!!busy}
-                    onClick={() => setDeleteId(saved.id)}
+                    onClick={() => setDeleteTarget(saved)}
                   >
                     <Trash2 className="h-4 w-4 text-muted-foreground" />
                   </Button>
@@ -1654,14 +1670,16 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
         onCancel={() => setDuplicateReview(null)}
         onConfirm={() => void save(duplicateReview?.key)}
       />
-      <ConfirmDialog
-        confirmOnEnter
-        open={!!deleteId}
-        onOpenChange={dialogDismissHandler(() => setDeleteId(null))}
-        title={t("statement_delete_title")}
-        description={t("statement_delete_note")}
-        onConfirm={() => void deleteStatement()}
-      />
+      {deleteTarget && (
+        <StatementDeleteDialog
+          key={deleteTarget.id}
+          userId={userId}
+          statementId={deleteTarget.id}
+          fileName={deleteTarget.file_name}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={statementDeleted}
+        />
+      )}
       <ConfirmDialog
         confirmOnEnter
         open={deleteAllOpen}

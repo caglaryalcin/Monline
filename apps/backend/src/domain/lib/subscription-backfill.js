@@ -98,7 +98,7 @@ function prepareBackfill(app, subscription, input, now = new Date()) {
   }
 }
 
-function saveBackfill(app, subscription, payments) {
+function saveBackfill(app, subscription, payments, { trackPayment, priorPaymentIds } = {}) {
   let saved = 0;
   const existing = app.findRecordsByFilter(
     "payment_records",
@@ -124,7 +124,7 @@ function saveBackfill(app, subscription, payments) {
       )
     )
       continue;
-    if (matches.some((record) => !!record.getString("paid_at"))) continue;
+    if (matches.some((record) => priorPaymentIds?.has(record.id) || !!record.getString("paid_at"))) continue;
     if (!payment.paid_at && matches.length) continue;
     const record =
       matches[0] ||
@@ -134,6 +134,7 @@ function saveBackfill(app, subscription, payments) {
     record.set("auto_paid", false);
     for (const [key, value] of Object.entries(payment)) record.set(key, value);
     app.save(record);
+    trackPayment?.(record, !matches.length);
     saved++;
   }
   return saved;

@@ -479,6 +479,13 @@ class Repository {
       CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email COLLATE NOCASE);
       CREATE INDEX IF NOT EXISTS payment_due ON payment_records(user,subscription_id,due_date);
       CREATE INDEX IF NOT EXISTS bank_hash ON bank_statements(user,file_hash);
+      CREATE TABLE IF NOT EXISTS monline_statement_payments (
+        statement_id TEXT NOT NULL REFERENCES bank_statements(id) ON DELETE CASCADE,
+        payment_id TEXT NOT NULL REFERENCES payment_records(id) ON DELETE CASCADE,
+        created_snapshot TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (statement_id, payment_id)
+      );
+      CREATE INDEX IF NOT EXISTS statement_payment_links ON monline_statement_payments(payment_id);
       CREATE UNIQUE INDEX IF NOT EXISTS finance_statement_cell ON finance_statement_links(user,row_id,month);
       CREATE UNIQUE INDEX IF NOT EXISTS finance_statement_source ON finance_statement_links(user,statement_id);
       DROP INDEX IF EXISTS merchant_logo_name;

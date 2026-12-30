@@ -38,6 +38,7 @@ import { categoriesService } from "@/services/categories";
 import { currenciesService } from "@/services/currencies";
 import { cyclesService } from "@/services/cycles";
 import { paymentMethodsService } from "@/services/paymentMethods";
+import { priorPaymentsQuery } from "@/services/statementDuplicates";
 import { subscriptionsService } from "@/services/subscriptions";
 import type { Category, Currency, Cycle, PaymentMethod, Subscription } from "@/types";
 
@@ -49,6 +50,7 @@ import {
   StatementPaymentReview,
   type StatementPaymentReviewItem,
 } from "./StatementPaymentReview";
+import { StatementPriorPayments } from "./StatementPriorPayments";
 
 export interface StatementImportResult {
   subscriptions_created: number;
@@ -96,33 +98,43 @@ const normalize = (value: string) =>
 export function StatementImportDialog(props: Props) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const importRows = props.rows.filter(
+  const eligibleRows = props.rows.filter(
     (row) => row.kind === "charge" && !isStatementOnlyTransaction(row),
   );
+  const previous = useQuery({
+    ...priorPaymentsQuery(props.userId, props.statementId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const priorPayments = previous.data?.payments ?? [];
+  const priorIds = new Set(priorPayments.flatMap((payment) => payment.transaction_ids));
+  const importRows = eligibleRows.filter((row) => !priorIds.has(row.id));
+  const priorMemberships = eligibleRows.filter((row) => priorIds.has(row.id) && isYoutubeMembershipRow(row));
+  const hasNewRows = previous.isSuccess && !previous.isFetching && importRows.length > 0;
   const subscriptions = useQuery({
     queryKey: queryKeys.subscriptions.all(props.userId),
     queryFn: () => subscriptionsService.list(props.userId),
-    enabled: importRows.length > 0,
+    enabled: hasNewRows,
   });
   const currencies = useQuery({
     queryKey: queryKeys.currencies.all(props.userId),
     queryFn: () => currenciesService.list(props.userId),
-    enabled: importRows.length > 0,
+    enabled: hasNewRows,
   });
   const cycles = useQuery({
     queryKey: queryKeys.cycles(),
     queryFn: cyclesService.list,
-    enabled: importRows.length > 0,
+    enabled: hasNewRows,
   });
   const categories = useQuery({
     queryKey: queryKeys.categories.all(props.userId),
     queryFn: () => categoriesService.list(props.userId),
-    enabled: importRows.length > 0,
+    enabled: hasNewRows,
   });
   const paymentMethods = useQuery({
     queryKey: queryKeys.paymentMethods.all(props.userId),
     queryFn: () => paymentMethodsService.listForForm(props.userId),
-    enabled: importRows.length > 0,
+    enabled: hasNewRows,
   });
   const failed =
     subscriptions.isError ||
@@ -137,12 +149,17 @@ export function StatementImportDialog(props: Props) {
           <DialogTitle>{t("statement_import_title")}</DialogTitle>
           <DialogDescription>{t("statement_import_description")}</DialogDescription>
         </DialogHeader>
-        {props.rows.length > importRows.length && (
+        {props.rows.length > eligibleRows.length && (
           <p className="rounded-xl border bg-muted/30 p-3 text-sm text-muted-foreground">
             {t("statement_import_one_off")}
           </p>
         )}
-        {!importRows.length ? null : failed ? (
+        {previous.isSuccess && !previous.isFetching && (
+          <StatementPriorPayments payments={priorPayments} rows={props.rows} inDialog />
+        )}
+        {previous.isPending || previous.isFetching ? (
+          <Loader2 aria-label={t("loading")} className="h-5 w-5 animate-spin" />
+        ) : previous.isError || (hasNewRows && failed) ? (
           <div className="space-y-3">
             <p role="alert" className="text-sm text-destructive">
               {t("statement_import_load_failed")}
@@ -150,6 +167,10 @@ export function StatementImportDialog(props: Props) {
             <Button
               variant="outline"
               onClick={() => {
+                if (previous.isError) {
+                  void previous.refetch();
+                  return;
+                }
                 void subscriptions.refetch();
                 void currencies.refetch();
                 void cycles.refetch();
@@ -160,6 +181,11 @@ export function StatementImportDialog(props: Props) {
               {t("statement_import_retry")}
             </Button>
           </div>
+        ) : !importRows.length ? (
+          <div className="space-y-3">
+            {!!eligibleRows.length && <p className="text-sm">{t("statement_prior_all")}</p>}
+            <Button className="w-full" onClick={props.onClose}>{t("statement_prior_close")}</Button>
+          </div>
         ) : subscriptions.data &&
           currencies.data &&
           cycles.data &&
@@ -168,6 +194,7 @@ export function StatementImportDialog(props: Props) {
           <ImportForm
             {...props}
             rows={importRows}
+            priorMemberships={priorMemberships}
             subscriptions={subscriptions.data}
             currencies={currencies.data}
             cycles={cycles.data}
@@ -188,6 +215,7 @@ function ImportForm({
   statementId,
   userId,
   rows,
+  priorMemberships,
   onClose,
   onImported,
   subscriptions,
@@ -198,6 +226,7 @@ function ImportForm({
   busy,
   setBusy,
 }: Props & {
+  priorMemberships: ReviewTransaction[];
   subscriptions: Subscription[];
   currencies: Currency[];
   cycles: Cycle[];
@@ -457,10 +486,20 @@ function ImportForm({
   const categoryNeedsReview = activeGroups.filter(
     (group) => !categories.some((category) => category.id === group.category),
   );
+  const selectedRowsFor = (group: Group) => {
+    const charges = group.rows.filter((row) => selected.has(row.id));
+    if (!group.membershipGroup || !priorMemberships.length) return charges;
+    const months = new Set(charges.map((row) => row.date.slice(0, 7)));
+    return charges.concat(priorMemberships.filter((row) =>
+      row.currency === group.currency && months.has(row.date.slice(0, 7)),
+    ));
+  };
   const comparisonsFor = (group: Group) => {
+    if (!group.membershipGroup) return [];
     const subscription = subscriptions.find((item) => item.id === group.target);
-    return group.membershipGroup ? membershipComparisons(group.rows, selected, group.target,
-      subscription?.price ?? 0, !!subscription, group.membershipAmounts) : [];
+    const charges = selectedRowsFor(group);
+    return membershipComparisons(charges, new Set(charges.map((row) => row.id)), group.target,
+      subscription?.price ?? 0, !!subscription, group.membershipAmounts);
   };
   const membershipNeedsReview = activeGroups.filter((group) => !needsSubscriptionChoice(group) &&
     comparisonsFor(group).some((comparison) => comparison.required && !comparison.confirmed));
@@ -509,14 +548,13 @@ function ImportForm({
           utc_offset_minutes: new Date().getTimezoneOffset(),
           payment_matches: paymentMatches,
           paid_offsets: Object.fromEntries(
-            rows
-              .filter((row) => selected.has(row.id))
+            activeGroups.flatMap(selectedRowsFor)
               .map((row) => [row.id, new Date(`${row.date}T00:00:00`).getTimezoneOffset()]),
           ),
           groups: activeGroups.map((group) => {
             const rename = renameFor(group);
             return {
-              transaction_ids: group.rows.filter((row) => selected.has(row.id)).map((row) => row.id),
+              transaction_ids: selectedRowsFor(group).map((row) => row.id),
               category: group.category,
               payment_method: group.payment_method,
               ...(group.membershipGroup ? { payment_group: "youtube_memberships" } : {}),
@@ -693,17 +731,7 @@ function ImportForm({
           selectedByDate.set(row.date, day);
         }
         const combinableDays = group.membershipGroup ? [] : [...selectedByDate].filter(([, items]) => items.length > 1);
-        const membershipMonths = new Map<string, { count: number; cents: number }>();
-        if (group.membershipGroup) {
-          for (const row of group.rows) {
-            if (!selected.has(row.id)) continue;
-            const month = row.date.slice(0, 7);
-            const total = membershipMonths.get(month) ?? { count: 0, cents: 0 };
-            total.count++;
-            total.cents += Math.round(row.amount * 100);
-            membershipMonths.set(month, total);
-          }
-        }
+        const membershipMonths = new Map(comparisonsFor(group).map((entry) => [entry.period, entry]));
         const formatAmount = (amount: number) => formatCurrency(amount, group.currency, {});
         return (
           <section
@@ -739,6 +767,13 @@ function ImportForm({
             {group.membershipGroup && (
               <p className="text-xs text-muted-foreground">{t("statement_memberships_help")}</p>
             )}
+            {group.membershipGroup && priorMemberships.some((row) =>
+              row.currency === group.currency && membershipMonths.has(row.date.slice(0, 7)),
+            ) && (
+              <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                {t("statement_prior_partial_membership")}
+              </p>
+            )}
             <div className={cn("space-y-2", group.membershipGroup && "max-h-96 overflow-y-auto pr-1")}>
               {group.rows.map((row, rowIndex) => {
                 const conflict = conflicts.find((item) => item.transaction_id === row.id);
@@ -752,7 +787,7 @@ function ImportForm({
                         {t("statement_memberships_month", {
                           month,
                           count: monthlyTotal?.count ?? 0,
-                          total: formatAmount((monthlyTotal?.cents ?? 0) / 100),
+                          total: formatAmount(monthlyTotal?.total ?? 0),
                         })}
                       </p>
                     )}

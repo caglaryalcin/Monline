@@ -166,6 +166,7 @@ function spendingData(data, { trackingOnly = false } = {}) {
         category: row.category || "other",
         installment: row.installment || "",
         source_key: `[monline-statement:${statement.file_hash}:${row.id}]`,
+        ...statement.paymentLinks?.get(row.id),
         bill: !!link && isBill(row.merchant, row.category),
         counts_as_expense: true,
       };

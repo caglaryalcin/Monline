@@ -1,5 +1,5 @@
 function loadSpendingData(tx, owner) {
-  return Object.fromEntries(
+  const data = Object.fromEntries(
     [
       "bank_statements",
       "finance_rows",
@@ -21,5 +21,7 @@ function loadSpendingData(tx, owner) {
         .map((record) => record.publicExport()),
     ]),
   );
+  require("./statement-prior-payments.js").projectStatementSources(data);
+  return data;
 }
 module.exports = { loadSpendingData };

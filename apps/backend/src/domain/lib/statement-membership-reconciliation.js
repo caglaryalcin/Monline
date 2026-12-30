@@ -10,7 +10,7 @@ const digest = (value) => createHash("sha256").update(JSON.stringify(value)).dig
 const fail = (message) => { throw new Error(message); };
 
 function reconcileMemberships({ tx, owner, statement, group, rows, currency, subscription, cycle, config,
-  payments, decisions, linkedPayments, defaultPayer, reviews, indexPayment, result, today }) {
+  payments, decisions, linkedPayments, defaultPayer, reviews, indexPayment, result, today, trackPayment, forgetPayment }) {
   const months = new Map();
   for (const entry of rows) {
     const period = entry.row.date.slice(0, 7);
@@ -101,7 +101,9 @@ function reconcileMemberships({ tx, owner, statement, group, rows, currency, sub
     const target = plan.target || new DataRecord(tx.findCollectionByNameOrId("payment_records"));
     const last = entries.at(-1);
     const oldDate = target.getString("due_date").slice(0, 10);
-    const allSources = [...new Set([...candidates.flatMap(sources), ...origins, YOUTUBE_MEMBERSHIP_GROUP])];
+    const previousSources = new Set(candidates.flatMap(sources));
+    const replay = candidates.length === 1 && origins.every((origin) => previousSources.has(origin));
+    const allSources = [...new Set([...previousSources, ...origins, YOUTUBE_MEMBERSHIP_GROUP])];
     const notes = [...new Set([...candidates.flatMap((payment) => payment.getString("notes").split("\n")),
       ...entries.map(({ row }) => `${row.date} · ${statement.getString("bank")} · ${row.merchant} · ${row.amount.toFixed(2)} ${row.currency}`)])].filter(Boolean).join("\n");
     if (oldDate && oldDate !== last.row.date && !target.getString("scheduled_date")) target.set("scheduled_date", oldDate);
@@ -112,6 +114,7 @@ function reconcileMemberships({ tx, owner, statement, group, rows, currency, sub
       payer: subscription.getString("payer") || defaultPayer, notes, auto_paid: false, statement_sources: allSources }))
       target.set(key, value);
     tx.save(target);
+    if (!replay) trackPayment?.(target, !plan.target);
     for (const candidate of candidates) {
       linkedPayments.add(candidate.id);
       if (candidate.id === target.id) continue;
@@ -126,6 +129,7 @@ function reconcileMemberships({ tx, owner, statement, group, rows, currency, sub
         else { match.set("target_id", target.id); tx.save(match); }
       }
       tx.delete(candidate);
+      forgetPayment?.(candidate);
       const index = payments.findIndex((payment) => payment.id === candidate.id);
       if (index >= 0) payments.splice(index, 1);
     }

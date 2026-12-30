@@ -179,9 +179,12 @@ function budgetData(data, month, today, preparedSpending) {
     const sourceKeys = new Set(record.statement_sources.filter(
       (source) => typeof source === "string" && source.startsWith("[monline-statement:"),
     ));
+    // A re-parsed PDF can reuse a previous line number for a different charge.
+    // Where the import identified the payment, its ID disambiguates the source key.
     let sources = events.filter(
       (event) =>
-        event.source_key && sourceKeys.has(event.source_key),
+        event.source_key && sourceKeys.has(event.source_key) &&
+        (!event.payment_record_id || event.payment_record_id === record.id),
     );
     const membershipGroup = record.statement_sources.includes(YOUTUBE_MEMBERSHIP_GROUP);
     let aliases = [];

@@ -186,6 +186,19 @@ export const statementTranslations = {
     statement_import_category_name: "Kategori adı",
     statement_import_prepare_note:
       "Aboneliklere ve takvime aktarmadan önce <categories>kategorilerinizi</categories> ve <paymentMethods>ödeme yöntemlerinizi</paymentMethods> düzenlemenizi tavsiye ederiz.",
+    statement_prior_title_one: "Bu ödeme daha önce takvime aktarıldı ({{count}})",
+    statement_prior_title: "Bu ödemeler daha önce takvime aktarıldı ({{count}})",
+    statement_prior_help:
+      "Eşleşen ekstre işlemleri tekrar aktarılmaz. Yalnızca yeni işlemleri aktarabilirsin.",
+    statement_prior_calendar: "Bu günü Takvim’de yeni sekmede aç",
+    statement_prior_all: "Tüm işlemler takvimdeki ödemelerle eşleşti. Aktarılacak yeni işlem yok.",
+    statement_prior_close: "Kapat",
+    statement_prior_file_one:
+      "Bu PDF’ye bağlı {{count}} takvim ödemesi var. Daha önce aktarılan işlem tekrar eklenmez.",
+    statement_prior_file:
+      "Bu PDF’ye bağlı {{count}} takvim ödemesi var. Daha önce aktarılan işlemler tekrar eklenmez.",
+    statement_prior_partial_membership:
+      "Bu ayın YouTube üyelik ödemesi zaten takvimde. Yeni bir işlem seçersen önceki işlemleri de aylık toplamda göreceksin. Toplamı onaylarsan mevcut ödeme güncellenecek.",
     statement_import_title: "Online abonelikleri aktar",
     statement_import_description:
       "Bu adımda online abonelikleri mevcut aboneliklerinle eşleştirebilir veya yeni abonelik olarak ekleyebilirsin.",
@@ -359,9 +372,26 @@ export const statementTranslations = {
     statement_archive_note:
       "Kaydettiğin tam ekstreler, kategori özetleri ve abonelik eşleştirmeleri burada tutulur.",
     statement_archive_empty: "Henüz kaydedilmiş ekstre yok.",
-    statement_delete_title: "Ekstre listesi silinsin mi?",
+    statement_delete_title: "Bu ekstre silinsin mi?",
     statement_delete_note:
-      "Bu ekstreye ait kaydedilen işlem listesi silinecek. Abonelik kayıtların etkilenmez.",
+      "Silme işlemi geri alınamaz. Aboneliklerin, elle eklediğin ödemeler ve ekstreyle eşleştirdiğin mevcut ödemeler korunur.",
+    statement_delete_only: "Yalnızca ekstreyi sil",
+    statement_delete_keep_payments: "Takvimdeki tüm ödemeler korunur.",
+    statement_delete_with_payments: "Ekstreyi ve ilgili takvim ödemelerini sil ({{count}})",
+    statement_delete_payments_note:
+      "Yalnızca bu ekstre aktarılırken oluşturulduğu doğrulanan ödemeler silinir.",
+    statement_delete_no_payments: "Bu ekstreyle birlikte güvenle silinebilecek ödeme yok.",
+    statement_delete_protected:
+      "{{count}} bağlantılı ödeme korunacak. Sonradan düzenlenen, belgesi olan veya başka kayıtlara da bağlı ödemeler silinmez.",
+    statement_delete_unverified: "Kaynağı doğrulanamayan {{count}} eski ödeme korunacak",
+    statement_delete_unverified_note:
+      "Eski aktarımlarda yalnızca ekstre bağlantısı kaydedildi. Bu ödemeler aktarım öncesinde de var olabilir. Elle silmeden önce tarihe tıklayıp aynı ödemenin Takvim’de iki kez görünüp görünmediğini kontrol et.",
+    statement_delete_calendar: "Bu günü Takvim’de yeni sekmede aç",
+    statement_delete_confirm: "Ekstreyi sil",
+    statement_delete_confirm_payments: "Ekstreyi ve ödemeleri sil",
+    statement_delete_preview_failed: "Bağlı ödemeler kontrol edilemedi. Tekrar dene.",
+    statement_delete_changed: "Bağlı ödemeler değişti. Güncel listeyi kontrol edip yeniden seçim yap.",
+    statement_delete_result: "Ekstre silindi. {{removed}} ödeme silindi, {{kept}} ödeme korundu.",
     statement_invalid_file: "20 MB'dan küçük, geçerli bir PDF dosyası seç.",
     statement_too_many_pages: "Bu PDF işlem sınırını aşıyor. En fazla 80 sayfalık bir ekstre seç.",
     statement_no_text:
@@ -573,6 +603,19 @@ export const statementTranslations = {
     statement_import_category_name: "Category name",
     statement_import_prepare_note:
       "Before importing into subscriptions and the calendar, we recommend organizing your <categories>categories</categories> and <paymentMethods>payment methods</paymentMethods>.",
+    statement_prior_title_one: "This payment is already in your calendar ({{count}})",
+    statement_prior_title: "These payments are already in your calendar ({{count}})",
+    statement_prior_help:
+      "Matched statement charges are excluded from this import. You can import only new charges.",
+    statement_prior_calendar: "Open this day in Calendar in a new tab",
+    statement_prior_all: "All charges match calendar payments. There’s nothing new to import.",
+    statement_prior_close: "Close",
+    statement_prior_file_one:
+      "This PDF is linked to {{count}} calendar payment. Previously imported charges will be skipped.",
+    statement_prior_file:
+      "This PDF is linked to {{count}} calendar payments. Previously imported charges will be skipped.",
+    statement_prior_partial_membership:
+      "This month’s YouTube membership payment is already in your calendar. If you select a new charge, the monthly total will include the earlier charges. Confirming the total will update the existing payment.",
     statement_import_title: "Import online subscriptions",
     statement_import_description:
       "In this step, match online subscriptions to your existing subscriptions or create new ones.",
@@ -748,9 +791,26 @@ export const statementTranslations = {
     statement_archive_note:
       "Your full statements, category summaries and subscription matches are saved here.",
     statement_archive_empty: "No statements have been saved yet.",
-    statement_delete_title: "Delete statement list?",
+    statement_delete_title: "Delete this statement?",
     statement_delete_note:
-      "The saved transaction list for this statement will be deleted. Your subscriptions are unaffected.",
+      "This cannot be undone. Your subscriptions, manual payments and existing payments matched to the statement will be kept.",
+    statement_delete_only: "Delete only the statement",
+    statement_delete_keep_payments: "Keep all calendar payments.",
+    statement_delete_with_payments: "Delete the statement and eligible calendar payments ({{count}})",
+    statement_delete_payments_note:
+      "Only payments confirmed to have been created by this statement import will be deleted.",
+    statement_delete_no_payments: "No payments can be safely deleted with this statement.",
+    statement_delete_protected:
+      "Protected payments ({{count}}) include payments that were edited, have attachments or are linked to other records.",
+    statement_delete_unverified: "Older payments with an uncertain origin will be kept ({{count}})",
+    statement_delete_unverified_note:
+      "Older imports saved only a link to the statement. We cannot verify whether the import created these payments. Before deleting a payment manually, open its date in Calendar to check for duplicates.",
+    statement_delete_calendar: "Open this day in Calendar in a new tab",
+    statement_delete_confirm: "Delete statement",
+    statement_delete_confirm_payments: "Delete statement and payments",
+    statement_delete_preview_failed: "Could not check linked payments. Please try again.",
+    statement_delete_changed: "Linked payments have changed. Check the updated list and choose again.",
+    statement_delete_result: "Statement deleted. Calendar payments removed ({{removed}}) · Kept ({{kept}})",
     statement_invalid_file: "Choose a valid PDF smaller than 20 MB.",
     statement_too_many_pages:
       "This PDF exceeds the processing limit. Choose a statement with no more than 80 pages.",
@@ -969,6 +1029,20 @@ export const statementTranslations = {
     statement_import_category_name: "Kategoriename",
     statement_import_prepare_note:
       "Vor der Übernahme in Abonnements und Kalender empfehlen wir, deine <categories>Kategorien</categories> und <paymentMethods>Zahlungsmethoden</paymentMethods> einzurichten.",
+    statement_prior_title_one: "Diese Zahlung ist bereits in deinem Kalender ({{count}})",
+    statement_prior_title: "Diese Zahlungen sind bereits in deinem Kalender ({{count}})",
+    statement_prior_help:
+      "Bereits zugeordnete Buchungen werden übersprungen. Du kannst nur neue Buchungen übernehmen.",
+    statement_prior_calendar: "Diesen Tag im Kalender in einem neuen Tab öffnen",
+    statement_prior_all:
+      "Alle Buchungen sind bereits Zahlungen im Kalender zugeordnet. Es gibt keine neuen Buchungen zum Übernehmen.",
+    statement_prior_close: "Schließen",
+    statement_prior_file_one:
+      "Diese PDF-Datei ist mit {{count}} Zahlung im Kalender verknüpft. Bereits übernommene Buchungen werden übersprungen.",
+    statement_prior_file:
+      "Diese PDF-Datei ist mit {{count}} Zahlungen im Kalender verknüpft. Bereits übernommene Buchungen werden übersprungen.",
+    statement_prior_partial_membership:
+      "Die Zahlung für YouTube-Mitgliedschaften ist für diesen Monat bereits im Kalender. Wenn du eine neue Buchung auswählst, enthält die Monatssumme auch die bisherigen Buchungen. Wenn du die Summe bestätigst, wird die bestehende Zahlung aktualisiert.",
     statement_import_title: "Online-Abos übernehmen",
     statement_import_description:
       "Ordne in diesem Schritt Online-Abos deinen bestehenden Abos zu oder lege neue an.",
@@ -1147,9 +1221,26 @@ export const statementTranslations = {
     statement_archive_note:
       "Vollständige Abrechnungen, Kategorieübersichten und Abozuordnungen werden hier gespeichert.",
     statement_archive_empty: "Noch keine Abrechnungen gespeichert.",
-    statement_delete_title: "Abrechnungsliste löschen?",
+    statement_delete_title: "Diese Abrechnung löschen?",
     statement_delete_note:
-      "Die gespeicherte Umsatzliste dieser Abrechnung wird gelöscht. Abonnements bleiben unverändert.",
+      "Das Löschen lässt sich nicht rückgängig machen. Abos, manuell erfasste Zahlungen und der Abrechnung zugeordnete bestehende Zahlungen bleiben erhalten.",
+    statement_delete_only: "Nur die Abrechnung löschen",
+    statement_delete_keep_payments: "Alle Zahlungen im Kalender bleiben erhalten.",
+    statement_delete_with_payments: "Abrechnung und zugehörige Kalenderzahlungen löschen ({{count}})",
+    statement_delete_payments_note:
+      "Nur Zahlungen, die nachweislich beim Import dieser Abrechnung entstanden sind, werden gelöscht.",
+    statement_delete_no_payments: "Es gibt keine Zahlungen, die sich mit dieser Abrechnung sicher löschen lassen.",
+    statement_delete_protected:
+      "Geschützte Zahlungen ({{count}}) umfassen bearbeitete Zahlungen sowie Zahlungen mit Anhängen oder Verknüpfungen zu anderen Einträgen.",
+    statement_delete_unverified: "Ältere Zahlungen mit unklarer Herkunft bleiben erhalten ({{count}})",
+    statement_delete_unverified_note:
+      "Bei älteren Importen wurde nur die Verknüpfung zur Abrechnung gespeichert. Ob die Zahlung beim Import entstand, lässt sich nicht feststellen. Öffne das Datum im Kalender und prüfe die Zahlung auf Duplikate, bevor du sie manuell löschst.",
+    statement_delete_calendar: "Diesen Tag im Kalender in einem neuen Tab öffnen",
+    statement_delete_confirm: "Abrechnung löschen",
+    statement_delete_confirm_payments: "Abrechnung und Zahlungen löschen",
+    statement_delete_preview_failed: "Verknüpfte Zahlungen konnten nicht geprüft werden. Versuche es erneut.",
+    statement_delete_changed: "Die verknüpften Zahlungen haben sich geändert. Prüfe die aktuelle Liste und wähle erneut.",
+    statement_delete_result: "Abrechnung gelöscht. Kalenderzahlungen gelöscht ({{removed}}) · Behalten ({{kept}})",
     statement_invalid_file: "Wähle ein gültiges PDF mit weniger als 20 MB.",
     statement_too_many_pages:
       "Das PDF überschreitet das Verarbeitungslimit. Wähle eine Abrechnung mit höchstens 80 Seiten.",

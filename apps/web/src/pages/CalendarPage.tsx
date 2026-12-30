@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -61,10 +62,11 @@ export function CalendarPage() {
     enabled: !!userId, staleTime: 30000, refetchOnWindowFocus: "always" });
 
   const now = new Date();
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [year, setYear] = useState(now.getFullYear());
+  const { date } = useSearch({ strict: false });
+  const [selectedDate, setSelectedDate] = useState(() => parseLocalDate(date));
+  const [month, setMonth] = useState((selectedDate ?? now).getMonth() + 1);
+  const [year, setYear] = useState((selectedDate ?? now).getFullYear());
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [markCardPaid, setMarkCardPaid] = useState<CreditCardClosing | null>(null);
   const selectedDay =
     selectedDate?.getFullYear() === year && selectedDate.getMonth() + 1 === month

@@ -1,8 +1,9 @@
-const crypto = require("node:crypto");
+const { chargeFingerprint, priorStatementPayments } = require("./statement-prior-payments.js");
 const { nextStatementPayment } = require("./pure/statement-payment-date.js");
 const { DataRecord } = require("../../storage.cjs");
 const { validateHistoricalPayment } = require("./pure/historical-payment.js");
 const { prepareBackfill, saveBackfill } = require("./subscription-backfill.js");
+const { recordCreatedPayment, recordLinkedPayment } = require("./statement-payment-origin.js");
 const paymentMatches = require("./statement-payment-matches.js");
 const { isYoutubeMembershipRow } = require("./pure/youtube-memberships.mjs");
 
@@ -148,7 +149,21 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       ),
     };
     const payments = owned("payment_records");
-    const paidPayments = paymentMatches.paidSnapshots(payments);
+    const prior = priorStatementPayments(
+      tx, owner, statement.getString("file_hash"), source, statement.getString("bank"),
+    );
+    const priorIds = new Set(prior.flatMap((payment) => payment.transaction_ids));
+    const priorPaymentIds = new Set(prior.map((payment) => payment.payment_id));
+    const paidPayments = paymentMatches.paidSnapshots(
+      payments.filter((payment) => !priorPaymentIds.has(payment.id)),
+    );
+    // A later group can extend a payment saved by an earlier one. Keep the initial
+    // creation decision and record only the final state of each surviving payment.
+    const savedPayments = new Map();
+    function trackPayment(payment, created = false) {
+      const first = savedPayments.get(payment.id);
+      savedPayments.set(payment.id, { payment, created: first?.created ?? created });
+    }
     const reviews = [],
       linkedPayments = new Set();
     let requiresReview = false;
@@ -177,8 +192,9 @@ function importStatement(app, owner, statement, body, now = new Date()) {
     const result = {
       subscriptions_created: 0,
       payments_imported: 0,
-      payments_skipped: 0,
+      payments_skipped: [...seen].filter((id) => priorIds.has(id)).length,
     };
+    if (result.payments_skipped === seen.size) return result;
     const conflicts = new Map();
     const backfills = [];
     const documentPrefix = `[monline-statement:${statement.getString("file_hash")}:`;
@@ -199,7 +215,33 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         }
       }
     }
-    for (const { group, rows } of prepared) {
+    for (const { group: request, rows: requested } of prepared) {
+      // Recheck the stored links inside this transaction, before resolving an
+      // editable subscription name, creating a schedule or filling past dates.
+      let rows = requested.filter(({ row }) => !priorIds.has(row.id));
+      if (!rows.length) continue;
+      let group = request;
+      if (group.payment_group === "youtube_memberships") {
+        // The existing monthly reconciliation must confirm the full total.
+        // Never replace an earlier month's amount with just the new charges.
+        const months = new Set(rows.map(({ row }) => row.date.slice(0, 7)));
+        const selected = new Set(requested.map(({ row }) => row.id));
+        if (source.some((row) =>
+          priorIds.has(row.id) && row.currency === rows[0].row.currency &&
+          isYoutubeMembershipRow(row) && months.has(row.date.slice(0, 7)) && !selected.has(row.id)
+        )) fail("statement_import_payment_changed");
+        rows = requested.filter(({ row }) => months.has(row.date.slice(0, 7)));
+        if (rows.length < requested.length && Array.isArray(group.membership_confirmations)) {
+          const skippedMonths = new Set(requested.map(({ row }) => row.date.slice(0, 7))
+            .filter((period) => !months.has(period)));
+          group = {
+            ...group,
+            membership_confirmations: group.membership_confirmations.filter(
+              (item) => !skippedMonths.has(item?.period),
+            ),
+          };
+        }
+      }
       for (const [field, ids] of Object.entries(relationIds)) {
         if (
           group[field] !== undefined &&
@@ -226,12 +268,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
             normalize(s.getString("name")) === normalize(config.name),
         );
         if (matches.length > 1) fail("statement_import_ambiguous");
-        if (config.create_new && matches.length) {
-          const replay = rows.every(({ row }) =>
-            paymentsBySource.get(`${documentPrefix}${row.id}]`)?.getString("subscription_id") === matches[0].id,
-          );
-          if (!replay) fail("statement_import_ambiguous");
-        }
+        if (config.create_new && matches.length) fail("statement_import_ambiguous");
         subscription = matches[0] || null;
       }
       if (
@@ -268,6 +305,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         const needsReview = require("./statement-membership-reconciliation.js").reconcileMemberships({
           tx, owner, statement, group, rows, currency, subscription, cycle, config, payments, decisions,
           linkedPayments, defaultPayer, reviews, indexPayment, result, today,
+          trackPayment, forgetPayment: (payment) => savedPayments.delete(payment.id),
         });
         requiresReview ||= needsReview;
         paymentsBySource.clear();
@@ -292,39 +330,18 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         const pending = [];
         for (const entry of batch) {
           const { row } = entry;
-          const origin = `[monline-statement:${statement.getString("file_hash")}:${row.id}]`;
-          const fingerprint =
-            "[monline-charge:" +
-            crypto
-              .createHash("sha256")
-              .update(
-                JSON.stringify([
-                  statement.getString("bank"),
-                  row.date,
-                  row.currency,
-                  row.amount,
-                  normalize(row.merchant),
-                ]),
-              )
-              .digest("hex") +
-            "]";
-          const byOrigin = paymentsBySource.get(origin);
+          const origin = `${documentPrefix}${row.id}]`;
+          const fingerprint = chargeFingerprint(statement.getString("bank"), row);
           const byFingerprint = paymentsBySource.get(fingerprint);
-          const sameDocument =
-            byFingerprint &&
-            sources(byFingerprint).some((key) =>
-              key.startsWith(
-                `[monline-statement:${statement.getString("file_hash")}:`,
-              ),
-            );
-          if (byOrigin || (byFingerprint && !sameDocument)) {
-            if ((byOrigin || byFingerprint).getString("subscription_id") !== subscription?.id)
+          if (byFingerprint && !sources(byFingerprint).some((key) => key.startsWith(documentPrefix))) {
+            if (byFingerprint.getString("subscription_id") !== subscription?.id)
               replayOnTarget = false;
-            else if (!byOrigin) {
+            else {
               byFingerprint.set("statement_sources", [
                 ...new Set([...sources(byFingerprint), origin]),
               ]);
               tx.save(byFingerprint);
+              trackPayment(byFingerprint);
               indexPayment(byFingerprint);
             }
             result.payments_skipped++;
@@ -385,6 +402,10 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         }
         const matches =
           paymentsByDay.get(`${subscription.id}:${row.date}`) || [];
+        if (matches.some((payment) => priorPaymentIds.has(payment.id))) {
+          for (const entry of pending) markConflict(entry.row, subscription, matches);
+          continue;
+        }
         const extendsCombinedDay =
           combineDates.has(row.date) &&
           matches.length === 1 &&
@@ -432,6 +453,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
                 ...new Set([...sources(existing), ...markers]),
               ]);
               tx.save(existing);
+              trackPayment(existing);
               indexPayment(existing);
               linkedPayments.add(existing.id);
               imported = true;
@@ -511,6 +533,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
               ...new Set([...sources(paid[0]), ...markers]),
             ]);
             tx.save(paid[0]);
+            trackPayment(paid[0]);
             indexPayment(paid[0]);
             imported = true;
             result.payments_skipped += pending.length;
@@ -521,9 +544,8 @@ function importStatement(app, owner, statement, body, now = new Date()) {
           markBatchConflict();
           continue;
         }
-        const payment =
-          mergeTarget ||
-          matches[0] ||
+        const previousPayment = mergeTarget || matches[0];
+        const payment = previousPayment ||
           new DataRecord(tx.findCollectionByNameOrId("payment_records"));
         const note = payment.getString("notes");
         for (const [key, value] of Object.entries({
@@ -543,6 +565,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         }))
           payment.set(key, value);
         tx.save(payment);
+        trackPayment(payment, !previousPayment);
         indexPayment(payment);
         imported = true;
         result.payments_imported++;
@@ -627,7 +650,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       tx.save(subscription);
     }
     for (const backfill of backfills) {
-      const saved = saveBackfill(tx, backfill.subscription, backfill.payments);
+      const saved = saveBackfill(tx, backfill.subscription, backfill.payments, { trackPayment, priorPaymentIds });
       result.payments_imported += saved;
       result.payments_skipped += backfill.payments.length - saved;
     }
@@ -637,6 +660,10 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         subscription.set("next_payment", next);
         tx.save(subscription);
       }
+    }
+    for (const { payment, created } of savedPayments.values()) {
+      if (created) recordCreatedPayment(tx, statement, payment);
+      else recordLinkedPayment(tx, statement, payment);
     }
     if (statement.getBool("tracking_hidden")) {
       statement.set("tracking_hidden", false);
