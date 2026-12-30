@@ -64,6 +64,7 @@ function exportScope(app, userId, scope) {
   backup.cycles = backup.cycles.filter((cycle) => cycleIds.has(cycle.id));
   for (const name of Object.keys(backup.data)) if (!allowed.includes(name)) backup.data[name] = [];
   for (const method of backup.data.payment_methods) delete method.finance_card;
+  for (const card of backup.data.credit_cards) delete card.calendar_rules;
   backup.files = backup.files.filter((file) => allowed.includes(file.collection) && backup.data[file.collection].some((row) => row.id === file.recordId));
   backup.profile = { id: userId };
   return { format: "monline-scoped-backup", version: 1, scope, backup };

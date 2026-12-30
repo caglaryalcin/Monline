@@ -1,6 +1,6 @@
 import "./payment-colors.css";
 
-import { CircleAlert, Info, X } from "lucide-react";
+import { CircleAlert, EyeOff, Info, X } from "lucide-react";
 
 import { SubscriptionLogo } from "@/components/SubscriptionLogo";
 import { Badge } from "@/components/ui/badge";
@@ -8,17 +8,58 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatBillingPeriod } from "@/lib/billingPeriods";
 import { categoryLabel } from "@/lib/categoryLabel";
-import { canMarkCardPayment, cardCalendarLabel, type CreditCardClosing, statementClosingLogo } from "@/lib/creditCardCalendar";
+import { canMarkCardPayment, cardCalendarLabel, cardPaymentSource, type CreditCardClosing, statementClosingLogo } from "@/lib/creditCardCalendar";
 import { creditCardLabel } from "@/lib/creditCards";
 import { isCredit } from "@/lib/recordTypes";
+import type { CardCalendarPayment } from "@/lib/spending";
+import { createSubscriptionMatcher } from "@/lib/statementSubscriptions";
 import { cn, formatCurrency, formatDate, formatPrice } from "@/lib/utils";
 import type { Currency, PaymentRecord } from "@/types";
 
 import { paymentAppearance } from "./paymentAppearance";
 import { type DayEntry, getPaymentRecord, PAYMENT_COLORS, toDateStr, toMain } from "./types";
 
+const matchService = createSubscriptionMatcher([]);
+
+// A statement and an independent paid subscription may represent different
+// accounts. Point out the pair for review without dropping either payment.
+function possibleDuplicates(entries: DayEntry[], records: PaymentRecord[]) {
+  type Pair = { statement: DayEntry[]; manual: DayEntry[] };
+  const groups = new Map<string, Pair>();
+  for (const entry of entries) {
+    const { sub, spending, amount } = entry;
+    if (isCredit(sub) || !amount || amount < 0 ||
+        (spending && (spending.source !== "statement" || spending.kind !== "expense" ||
+          spending.installment || spending.date !== toDateStr(entry.date)))) continue;
+    const record = !spending ? getPaymentRecord(records, sub.id, toDateStr(entry.date)) : undefined;
+    const { paid, source } = paymentAppearance(entry, record);
+    if (!paid || source === "ledger") continue;
+    const match = matchService(sub.name);
+    if (match?.source !== "catalog") continue;
+    // Keep country- or account-specific subscription names distinct.
+    const name = spending ? match.service : sub.name.trim();
+    const key = JSON.stringify([name.toLowerCase(), sub.currency, Math.round(amount * 100)]);
+    const group: Pair = groups.get(key) ?? { statement: [], manual: [] };
+    group[source].push(entry);
+    groups.set(key, group);
+  }
+  const flagged = new Set<DayEntry>();
+  for (const { statement, manual } of groups.values()) {
+    if (statement.length !== 1 || manual.length !== 1) continue;
+    const separated = statement[0].spending?.separate_payment_ids;
+    if (separated?.length) {
+      const payment = getPaymentRecord(records, manual[0].sub.id, toDateStr(manual[0].date));
+      if (payment && separated.includes(payment.id)) continue;
+    }
+    flagged.add(statement[0]);
+    flagged.add(manual[0]);
+  }
+  return flagged;
+}
+
 interface DayPanelProps {
   cardClosings?: CreditCardClosing[];
+  hiddenCardPayment?: CardCalendarPayment;
   day: number;
   month: number;
   year: number;
@@ -32,11 +73,13 @@ interface DayPanelProps {
   paymentRecords: PaymentRecord[];
   onSelectEntry: (entry: DayEntry) => void;
   onMarkCardPaid: (event: CreditCardClosing) => void;
+  onManageCardPayment: (payment: CardCalendarPayment) => void;
   onClose: () => void;
 }
 
 export function DayPanel({
   cardClosings = [],
+  hiddenCardPayment,
   day,
   month,
   year,
@@ -49,12 +92,14 @@ export function DayPanel({
   paymentRecords,
   onSelectEntry,
   onMarkCardPaid,
+  onManageCardPayment,
   onClose,
 }: DayPanelProps) {
   const dateLabel = formatDate(toDateStr(new Date(year, month - 1, day)));
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const thisDay = new Date(year, month - 1, day);
   const isToday = thisDay.getTime() === today.getTime();
+  const duplicates = possibleDuplicates(entries, paymentRecords);
 
   return (
     <Card className="animate-in slide-in-from-top-2 duration-200">
@@ -84,7 +129,7 @@ export function DayPanel({
                   })}
                 </span>
               </p>
-            ) : cardClosings.length === 0 ? (
+            ) : cardClosings.length === 0 && !hiddenCardPayment ? (
               <p className="text-xs text-muted-foreground mt-0.5">{t("no_subscriptions_due")}</p>
             ) : null}
           </div>
@@ -93,10 +138,11 @@ export function DayPanel({
           </Button>
         </div>
 
-        {cardClosings.length > 0 && <section className="space-y-3 border-b p-4" aria-label={t("credit_cards_calendar_dates")}>
+        {(cardClosings.length > 0 || hiddenCardPayment) && <section className="space-y-3 border-b p-4" aria-label={t("credit_cards_calendar_dates")}>
           <h3 className="text-sm font-semibold">{t("credit_cards_calendar_dates")}</h3>
           {cardClosings.map(event => {
             const logo = statementClosingLogo(event);
+            const payment = event.payment;
             return (
               <div key={event.payment?.id ?? `${event.card.id}-${event.cycle_month}-${event.kind}`} className="space-y-1 text-sm">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -108,15 +154,32 @@ export function DayPanel({
                 </div>
                 <a href="/statements" className="flex w-fit max-w-full items-center gap-2 font-medium text-primary underline underline-offset-2">
                   {logo && <span aria-hidden="true" className="shrink-0"><SubscriptionLogo sub={logo} className="h-6 w-6 rounded-md object-contain text-xs" /></span>}
-                  <span>{creditCardLabel(event.card)}</span>
+                  <span className="min-w-0 break-words">{creditCardLabel(event.card)}</span>
                 </a>
                 {event.date !== event.original_date && <p className="text-xs text-muted-foreground">{formatDate(event.original_date)} → {formatDate(event.date)}</p>}
-                {canMarkCardPayment(event) && <div>
-                  <Button type="button" size="sm" variant="outline" onClick={() => onMarkCardPaid(event)}>{t("card_calendar_mark_paid")}</Button>
-                </div>}
+                {payment && <p className="text-xs text-muted-foreground">{t(cardPaymentSource(payment))}</p>}
+                {(payment || canMarkCardPayment(event)) && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {payment && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => onManageCardPayment(payment)}>
+                        {t("card_calendar_manage_one")}
+                      </Button>
+                    )}
+                    {canMarkCardPayment(event) && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => onMarkCardPaid(event)}>{t("card_calendar_mark_paid")}</Button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
+          {hiddenCardPayment && (
+            <Button type="button" variant="link" size="sm" className="px-0 text-muted-foreground"
+              onClick={() => onManageCardPayment(hiddenCardPayment)}>
+              <EyeOff aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+              {t("card_calendar_hidden_payments")}
+            </Button>
+          )}
         </section>}
         {entries.length > 0 && (
           <div className="divide-y">
@@ -169,6 +232,12 @@ export function DayPanel({
 
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-sm truncate">{sub.name}</p>
+                    {duplicates.has(entry) && (
+                      <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">
+                        {t("statement_duplicates_possible_duplicate")} ·{" "}
+                        {t(appearance.source === "statement" ? "spending_source_statement" : "statement_unlinked_payment")}
+                      </p>
+                    )}
                     {spending && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         {t(`spending_source_${spending.source}`)} ·{" "}

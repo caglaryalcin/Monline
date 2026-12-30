@@ -110,6 +110,8 @@ function applyMatches(events, data) {
       compatible(target, source) &&
       fingerprint(target, source) === match.fingerprint;
     if (match.relation === "different") {
+      if (valid && record && !source.separate_payment_ids?.includes(record.id))
+        (source.separate_payment_ids ||= []).push(record.id);
       if (
         !(target.separations || []).some((decision) => decision.id === match.id)
       )

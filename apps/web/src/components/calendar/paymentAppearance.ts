@@ -23,7 +23,7 @@ export function paymentAppearance(entry: DayEntry, record?: PaymentRecord) {
   const statementRecord =
     record?.statement_sources?.some((source) => source.startsWith("[monline-statement:")) ||
     /\[monline-statement(?:-backfill)?:/.test(record?.notes || "");
-  const source = entry.spending
+  const source: "ledger" | "statement" | "manual" = entry.spending
     ? entry.spending.source === "ledger"
       ? "ledger"
       : entry.spending.source === "statement"
@@ -39,6 +39,7 @@ export function paymentAppearance(entry: DayEntry, record?: PaymentRecord) {
   const tone: PaymentTone = paid ? "paid" : `${source}-pending`;
   return {
     paid,
+    source,
     ...paymentTone(tone),
   };
 }

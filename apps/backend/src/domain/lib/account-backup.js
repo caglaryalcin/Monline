@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { Record, security, files: fileHelpers } = require("../../runtime.cjs");
+const { readCalendarRules } = require("./pure/card-calendar-rules.js");
 const PROFILE = [
   "name",
   "language",
@@ -40,7 +41,7 @@ const PROFILE = [
   "avatar",
 ];
 const FIELDS = {
-  credit_cards: ["bank", "name", "last_four", "expiry", "statement_day", "statement_weekend_adjust", "network", "created"],
+  credit_cards: ["bank", "name", "last_four", "expiry", "statement_day", "statement_weekend_adjust", "network", "calendar_rules", "created"],
   credit_card_payments: ["credit_card", "cycle_month", "paid_date"],
   manual_card_debts: ["credit_card", "name", "currency", "original_amount", "balance", "minimum", "next_date", "last_paid_date", "last_paid_amount"],
   savings: ["name", "asset", "quantity", "notes", "banknotes"],
@@ -671,6 +672,11 @@ function importAccount(
         }
         if (!record && name === "notifications_config")
           record = findAvailable(() => true);
+        if (!record && name === "credit_card_payments")
+          record = findAvailable((entry) =>
+            entry.getString("credit_card") === maps.credit_cards[row.credit_card] &&
+            entry.getString("cycle_month") === row.cycle_month,
+          );
         if (!record && name === "payment_records" && row.subscription_id)
           record = matchingPayment(row, claimed);
         if (!record && name === "notification_log" && row.subscription_id) {
@@ -755,6 +761,23 @@ function importAccount(
         throw new Error("transfer_invalid_backup");
       return `${ref.prefix}:${relation(ref.collection, ref.recordId)}${ref.suffix}`;
     }
+    function calendarRules(value) {
+      // Statement digests survive re-import. Never apply a stale payment ID to
+      // an unrelated record that happens to exist in the receiving account.
+      const { hidden, separated } = readCalendarRules(value);
+      function remap(key) {
+        const [kind, id, digest] = key.split(":");
+        if (kind === "statement") return key;
+        const mapped = kind === "manual" ? maps.credit_card_payments[id] : maps.finance_entries[id];
+        if (!mapped) return null;
+        return kind === "pair" ? `pair:${mapped}:${digest}` : `${kind}:${mapped}`;
+      }
+      const rules = {
+        hidden: hidden.map(remap).filter(Boolean),
+        separated: separated.map(remap).filter(Boolean),
+      };
+      return rules.hidden.length || rules.separated.length ? rules : null;
+    }
     function matchingPayment(row, claimed) {
       const day = String(row.due_date || "").slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
@@ -800,6 +823,8 @@ function importAccount(
           }
         } else if (name === "calendar_moves" && field === "source_id") {
           record.set(field, calendarMoveSourceId(row));
+        } else if (name === "credit_cards" && field === "calendar_rules") {
+          if (scope === "account") record.set(field, calendarRules(row[field]));
         } else if (name === "budget_matches" && field === "target_id") {
           if (
             !Object.hasOwn(

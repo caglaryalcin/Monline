@@ -45,6 +45,7 @@ interface SubDetailDialogProps {
   mainCurrency: Currency | undefined;
   paymentTracking: boolean;
   paymentRecord: PaymentRecord | undefined;
+  calendarAmount?: number;
   notRenewed?: SubscriptionNotRenewedActions;
   onClose: () => void;
   onEdit: (s: Subscription) => void;
@@ -64,6 +65,7 @@ export function SubDetailDialog({
   currencies,
   mainCurrency,
   paymentRecord,
+  calendarAmount,
   notRenewed,
   onClose,
   onEdit,
@@ -97,7 +99,8 @@ export function SubDetailDialog({
 
   const dLeft = daysUntil(sub.next_payment);
   const isPaid = !!paymentRecord?.paid_at;
-  const amount = paymentRecord?.amount ?? subscriptionAmount(sub, toDateStr(date));
+  const amount = calendarAmount ?? paymentRecord?.amount ?? subscriptionAmount(sub, toDateStr(date));
+  const originalAmount = paymentRecord?.amount;
   const notes = editablePaymentNotes(paymentRecord ? paymentRecord.notes : sub.notes);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -186,10 +189,16 @@ export function SubDetailDialog({
                     {paymentRecord?.paid_at && (
                       <p className="text-xs text-muted-foreground mt-0.5 truncate">
                         {formatDisplayDate(paymentRecord.paid_at)}
-                        {paymentRecord.amount != null &&
-                          ` · ${formatPrice(paymentRecord.amount, cur?.symbol ?? "$", {
+                        {originalAmount != null &&
+                          ` · ${formatPrice(amount, cur?.symbol ?? "$", {
                             currencyCode: cur?.code,
                           })}`}
+                      </p>
+                    )}
+                    {originalAmount != null && amount !== originalAmount && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("statement_linked_amount_hint")}{" "}
+                        {formatPrice(originalAmount, cur?.symbol ?? "$", { currencyCode: cur?.code })}
                       </p>
                     )}
                   </div>

@@ -5,6 +5,7 @@ const {
 const cards = require("./lib/pure/credit-cards.js");
 const { validDate } = require("./lib/pure/backfill-schedule.js");
 const { ledgerCardResolver } = require("./lib/pure/card-calendar-payments.js");
+const { manageCardPayment } = require("./lib/card-calendar-actions.js");
 
 function owner(e) {
   if (!e.auth || e.auth.collection().name !== "users") throw new UnauthorizedError();
@@ -97,6 +98,15 @@ onRecordDelete((e) => {
     e.app.delete(payment);
   return e.next();
 }, "credit_cards");
+
+routerAdd("POST", "/api/credit-cards/{id}/payments/action", (e) => {
+  const user = owner(e);
+  repository.runInTransaction(tx => {
+    const card = owned(tx, "credit_cards", e.request.pathValue("id"), user);
+    manageCardPayment(tx, card, e.requestInfo().body);
+  });
+  return e.json(200, { updated: true });
+}, apiLimits.bodyLimit(2048));
 
 routerAdd("POST", "/api/credit-cards/{id}/payments", (e) => {
   const user = owner(e);

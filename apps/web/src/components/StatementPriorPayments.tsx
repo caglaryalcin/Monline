@@ -56,6 +56,7 @@ export function StatementPriorPayments({
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <span className="min-w-0 break-words font-medium">{payment.name}</span>
               <span className="font-semibold tabular-nums">
+                <span className="text-xs font-normal text-muted-foreground">{t("statement_saved_amount")} </span>
                 {formatCurrency(payment.amount, payment.currency)}
               </span>
             </div>

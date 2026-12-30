@@ -4,13 +4,16 @@ export const statementTranslations = {
       "{{platform}} için {{month}} döneminde {{count}} ekstre işlemi seçili. Aynı ayda birden fazla ödeme var; tarih ve tutarları kontrol et. Gerçekten ayrı harcamalarsa ayrı kayıtlar olarak aktarılır.",
     statement_payment_review_title: "Aynı ayda aynı platform için ödeme bulundu",
     statement_payment_review_help:
-      "Bu platform için aynı ayda kayıtlı ödeme var. Aynı ödemeyse mevcut kaydı seç; yeni kayıt açılmaz, işlem ve ödenme tarihi ekstre tarihine güncellenir. Sonraki ödeme günü de ekstreye göre belirlenir. Mevcut tutar korunur. Gerçekten ayrı bir harcamaysa ayrı ödeme olarak kaydet.",
+      "Aynı ödeme için mevcut kaydı seç. İşlem tarihi, ödenme tarihi ve sonraki ödeme günü ekstreye göre güncellenir. Abonelik fiyatı değişmez. Farklı bir harcamayı ayrı ödeme olarak kaydet.",
     statement_payment_review_statement: "Ekstre hareketi",
     statement_payment_review_question: "Bu hareket takvimdeki ödemeyle aynı mı?",
     statement_payment_review_same: "Evet, takvimdeki bu ödeme",
     statement_payment_review_separate: "Hayır, bu ayrı bir ödeme",
     statement_payment_review_amount_diff:
-      "Tutarlar farklı. Eşleştirirsen takvimdeki mevcut tutar korunacak.",
+      "Tutarlar farklı. Bire bir eşleşme doğrulandığında takvim ve bütçe ekstre tutarını kullanır. İlk kayıt ödeme ayrıntılarında görünür.",
+    statement_linked_amount_hint: "Takvim ve bütçe ekstre tutarını kullanıyor. Kayıtlı tutar",
+    statement_saved_amount: "Kayıtlı tutar",
+    statement_unlinked_payment: "Ekstreye bağlı olmayan ödeme",
     statement_payment_review_required:
       "Devam etmek için her hareketin aynı mı, ayrı mı olduğunu seç.",
     statement_payment_review_back: "Aktarıma geri dön",
@@ -415,13 +418,16 @@ export const statementTranslations = {
       "{{count}} statement charges for {{platform}} are selected in {{month}}. There is more than one payment in this month; compare their dates and amounts. Genuinely separate charges will be imported as separate records.",
     statement_payment_review_title: "A payment for this platform exists in the same month",
     statement_payment_review_help:
-      "This platform already has a payment in the same month. If it is the same payment, select the existing record: no new payment is created, and its transaction and paid dates are updated to the statement date. The next payment day also follows the statement. The existing amount is preserved. Save a genuinely different charge as a separate payment.",
+      "Choose the existing payment if it is the same charge. The transaction date, paid date and next payment day follow the statement. The subscription price stays the same. Save a different charge as a separate payment.",
     statement_payment_review_statement: "Statement charge",
     statement_payment_review_question: "Is this charge the same as a calendar payment?",
     statement_payment_review_same: "Yes, this calendar payment",
     statement_payment_review_separate: "No, this is a separate payment",
     statement_payment_review_amount_diff:
-      "The amounts differ. Linking keeps the existing calendar amount.",
+      "The amounts differ. For a verified one-to-one match, the calendar and budget use the statement amount. The original amount remains in the payment details.",
+    statement_linked_amount_hint: "The calendar and budget use the statement amount. Saved amount",
+    statement_saved_amount: "Saved amount",
+    statement_unlinked_payment: "Payment without a statement link",
     statement_payment_review_required:
       "Choose whether each charge is the same payment or a separate payment to continue.",
     statement_payment_review_back: "Back to import",
@@ -837,13 +843,16 @@ export const statementTranslations = {
       "{{count}} Abrechnungsbuchungen für {{platform}} sind für {{month}} ausgewählt. In diesem Monat gibt es mehrere Zahlungen; prüfe Datum und Betrag. Tatsächlich getrennte Buchungen werden separat importiert.",
     statement_payment_review_title: "Zahlung für diese Plattform im selben Monat gefunden",
     statement_payment_review_help:
-      "Für diese Plattform gibt es bereits eine Zahlung im selben Monat. Ist es dieselbe Zahlung, wähle den vorhandenen Eintrag: Es wird keine neue Zahlung erstellt, und Buchungs- und Zahlungsdatum werden auf das Datum der Abrechnung gesetzt. Auch der nächste Zahlungstag richtet sich nach der Abrechnung. Der vorhandene Betrag bleibt erhalten. Eine tatsächlich andere Buchung kannst du separat speichern.",
+      "Wähle bei derselben Zahlung den vorhandenen Eintrag. Buchungsdatum, Zahlungsdatum und nächster Zahlungstag richten sich nach der Abrechnung. Der Abopreis bleibt gleich. Speichere eine andere Buchung als separate Zahlung.",
     statement_payment_review_statement: "Abrechnungsbuchung",
     statement_payment_review_question: "Ist diese Buchung dieselbe Zahlung wie im Kalender?",
     statement_payment_review_same: "Ja, diese Kalenderzahlung",
     statement_payment_review_separate: "Nein, dies ist eine separate Zahlung",
     statement_payment_review_amount_diff:
-      "Die Beträge unterscheiden sich. Beim Verknüpfen bleibt der Kalenderbetrag erhalten.",
+      "Die Beträge unterscheiden sich. Bei einer eindeutigen Zuordnung verwenden Kalender und Budget den Betrag der Abrechnung. Der ursprüngliche Betrag bleibt in den Zahlungsdetails sichtbar.",
+    statement_linked_amount_hint: "Kalender und Budget verwenden den Abrechnungsbetrag. Gespeicherter Betrag",
+    statement_saved_amount: "Gespeicherter Betrag",
+    statement_unlinked_payment: "Zahlung ohne Abrechnungszuordnung",
     statement_payment_review_required:
       "Wähle für jede Buchung, ob es dieselbe oder eine separate Zahlung ist.",
     statement_payment_review_back: "Zurück zum Import",

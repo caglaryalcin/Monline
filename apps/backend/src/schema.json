@@ -2851,9 +2851,10 @@
       { "name": "statement_day", "type": "number", "min": 0, "max": 31 },
       { "name": "statement_weekend_adjust", "type": "bool" },
       { "name": "network", "type": "text", "max": 10 },
+      { "name": "calendar_rules", "type": "json" },
       { "name": "created", "type": "autodate" }
     ],
-    "sql": "CREATE TABLE \"credit_cards\" (\"id\" TEXT PRIMARY KEY NOT NULL, \"user\" TEXT NOT NULL, \"bank\" TEXT NOT NULL, \"name\" TEXT NOT NULL DEFAULT '', \"last_four\" TEXT NOT NULL, \"expiry\" TEXT NOT NULL, \"created\" TEXT NOT NULL DEFAULT '', \"statement_day\" INTEGER NOT NULL DEFAULT 0, \"statement_weekend_adjust\" INTEGER NOT NULL DEFAULT 0, \"network\" TEXT NOT NULL DEFAULT '')"
+    "sql": "CREATE TABLE \"credit_cards\" (\"id\" TEXT PRIMARY KEY NOT NULL, \"user\" TEXT NOT NULL, \"bank\" TEXT NOT NULL, \"name\" TEXT NOT NULL DEFAULT '', \"last_four\" TEXT NOT NULL, \"expiry\" TEXT NOT NULL, \"created\" TEXT NOT NULL DEFAULT '', \"statement_day\" INTEGER NOT NULL DEFAULT 0, \"statement_weekend_adjust\" INTEGER NOT NULL DEFAULT 0, \"network\" TEXT NOT NULL DEFAULT '', \"calendar_rules\" JSON DEFAULT NULL)"
   },
   {
     "name": "credit_card_payments",

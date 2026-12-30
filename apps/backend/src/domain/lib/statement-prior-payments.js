@@ -117,12 +117,42 @@ function matchRows(payments, fileHash, rows, bank) {
   return results.filter(({ matches }) => matches.size);
 }
 
+// A paid subscription can retain an estimate when matched to a later bill.
+// Only use the charge as the displayed amount for a verified one-to-one match.
+function linkedAmountResolver(data, created) {
+  const currencies = new Map((data.currencies || []).map((item) => [item.id, item.code]));
+  const subscriptions = new Map((data.subscriptions || []).map((item) => [item.id, item]));
+  const referenced = new Set(created);
+  for (const entry of data.finance_entries || []) {
+    if (entry.source_payment) referenced.add(entry.source_payment);
+  }
+  const reviewed = new Set();
+  for (const match of data.budget_matches || []) {
+    if (match.target_type === "payment_records") referenced.add(match.target_id);
+    reviewed.add(`${match.statement_id}:${match.transaction_id}`);
+  }
+  return (statement, row, payment, key) => {
+    if (!row || !payment.paid_at || payment.proof || referenced.has(payment.id) ||
+        !Number.isFinite(payment.amount) || payment.amount <= 0 || !(row.amount > 0) ||
+        Math.round(payment.amount * 100) === Math.round(row.amount * 100) ||
+        row.date !== payment.due_date?.slice(0, 10) || reviewed.has(`${statement.id}:${row.id}`))
+      return false;
+    const sub = subscriptions.get(payment.subscription_id);
+    const markers = payment.statement_sources;
+    return sub && sub.record_type !== "credit" &&
+      currencies.get(payment.currency || sub.currency) === row.currency &&
+      markers?.length === 2 && markers[0] === key &&
+      markers[1] === chargeFingerprint(statement.bank, row);
+  };
+}
+
 // Resolve the original source key for calendar and budget views as well as the
 // import dialog. These are owner-scoped exports, never persisted payment edits.
-function projectStatementSources(data) {
+function projectStatementSources(data, created = new Set()) {
   const documents = new Map(data.bank_statements.map((statement) => [
     statement.file_hash, { statement, payments: new Set(), links: new Map() },
   ]));
+  const useStatementAmount = linkedAmountResolver(data, created);
   for (const payment of data.payment_records) {
     const sources = Array.isArray(payment.statement_sources) ? payment.statement_sources : [];
     const legacy = noteOrigins(payment);
@@ -140,12 +170,19 @@ function projectStatementSources(data) {
     if (!payments.size) continue;
     const hash = statement.file_hash;
     const matches = matchRows(payments, hash, statement.transactions, statement.bank);
+    const rows = new Map((Array.isArray(statement.transactions) ? statement.transactions : [])
+      .map((row) => [row.id, row]));
     for (const { payment, matches: ids } of matches) {
       for (const [current, original] of ids) {
-        links.set(current, {
+        const link = {
           source_key: `[monline-statement:${hash}:${original}]`,
           payment_record_id: payment.id,
-        });
+        };
+        if (!links.get(current)?.payment_record_id &&
+            useStatementAmount(statement, rows.get(current), payment, link.source_key)) {
+          link.linked_payment_amount = payment.amount;
+        }
+        links.set(current, link);
       }
     }
     statement.paymentLinks = links;

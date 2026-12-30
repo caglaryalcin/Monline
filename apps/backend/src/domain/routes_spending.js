@@ -78,8 +78,8 @@ routerAdd("GET", "/api/spending", (e) => {
     result = spendingData(data, {
       trackingOnly: true,
     });
-    result.card_calendar_payments = require("./lib/pure/card-calendar-payments.js")
-      .cardCalendarPayments(data, result.events);
+    result.card_calendar_payments = require("./lib/card-calendar-actions.js")
+      .calendarPayments(tx, e.auth.id, { data, events: result.events });
   });
   return e.json(200, result);
 });

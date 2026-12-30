@@ -11,6 +11,7 @@ import { CalendarPageHeader } from "@/components/calendar/CalendarPageHeader";
 import { matchesCalendarSearch } from "@/components/calendar/calendarSearch";
 import { calendarIncome } from "@/components/calendar/calendarTotals";
 import { CardPaymentDialog } from "@/components/calendar/CardPaymentDialog";
+import { CardPaymentManager } from "@/components/calendar/CardPaymentManager";
 import { DayPanel } from "@/components/calendar/DayPanel";
 import { HistoricalPaymentDialog } from "@/components/calendar/HistoricalPaymentDialog";
 import { MarkAsPaidModal } from "@/components/calendar/MarkAsPaidModal";
@@ -68,6 +69,7 @@ export function CalendarPage() {
   const [year, setYear] = useState((selectedDate ?? now).getFullYear());
   const [searchTerm, setSearchTerm] = useState("");
   const [markCardPaid, setMarkCardPaid] = useState<CreditCardClosing | null>(null);
+  const [manageCards, setManageCards] = useState<{ month: string; paymentId: string } | null>(null);
   const selectedDay =
     selectedDate?.getFullYear() === year && selectedDate.getMonth() + 1 === month
       ? selectedDate.getDate()
@@ -520,7 +522,7 @@ export function CalendarPage() {
         movingPayment={paymentMutationsBusy}
       />
 
-      {selectedDate !== null && !historicalOpen && !detailEntry && !markAsPaidEntry && !markCardPaid ? (
+      {selectedDate !== null && !historicalOpen && !detailEntry && !markAsPaidEntry && !markCardPaid && !manageCards ? (
         <Dialog open onOpenChange={dialogDismissHandler(() => setSelectedDay(null))}>
           <DialogContent className="monline-scroll max-h-[85dvh] w-[96vw] max-w-3xl gap-0 overflow-y-auto p-0 [&>button]:hidden">
             <DialogHeader className="sr-only">
@@ -529,6 +531,8 @@ export function CalendarPage() {
             </DialogHeader>
             <DayPanel
               cardClosings={selectedClosings}
+              hiddenCardPayment={cardPayments.find(payment => payment.hidden && payment.date === toDateStr(selectedDate)
+                && calendarCards.some(card => card.id === payment.card_id))}
               day={selectedDate.getDate()}
               month={selectedDate.getMonth() + 1}
               year={selectedDate.getFullYear()}
@@ -542,12 +546,23 @@ export function CalendarPage() {
               paymentRecords={paymentRecords}
               onSelectEntry={(entry) => setDetailEntry(entry)}
               onMarkCardPaid={setMarkCardPaid}
+              onManageCardPayment={(payment) => setManageCards({ month: payment.date.slice(0, 7), paymentId: payment.id })}
               onClose={() => setSelectedDay(null)}
             />
           </DialogContent>
         </Dialog>
       ) : null}
       {markCardPaid && <CardPaymentDialog event={markCardPaid} onClose={() => setMarkCardPaid(null)} />}
+      {manageCards && (
+        <CardPaymentManager
+          cards={creditCards.data?.cards ?? []}
+          payments={cardPayments}
+          month={manageCards.month}
+          initialPaymentId={manageCards.paymentId}
+          userId={userId}
+          onClose={() => setManageCards(null)}
+        />
+      )}
       <UndatedStatementFees events={undatedFees} />
 
       {moveEntry && (
@@ -571,6 +586,7 @@ export function CalendarPage() {
           notRenewed={notRenewed}
           sub={detailEntry.sub}
           date={detailEntry.date}
+          calendarAmount={detailEntry.amount}
           currencies={currencies}
           mainCurrency={mainCurrency}
           paymentTracking={paymentTracking}

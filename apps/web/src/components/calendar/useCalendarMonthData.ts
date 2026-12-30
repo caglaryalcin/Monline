@@ -18,6 +18,8 @@ import { isMembershipGroupPayment, isVisibleSubscriptionPayment, paymentOwnerId,
 import { isTrialDate } from "@/lib/subscriptionTrial";
 import type { Currency, Cycle, PaymentRecord, Subscription } from "@/types";
 
+import { statementCalendarDate } from "../../../../backend/src/domain/lib/pure/statement-calendar-date.mjs";
+
 const NO_RECORDS: PaymentRecord[] = [];
 const NO_SPENDING: SpendingEvent[] = [];
 const NO_MOVES: NonNullable<SpendingData["calendar_moves"]> = [];
@@ -95,6 +97,12 @@ export function useCalendarMonthData({
       (offset) => new Date(year, month - 1 + offset, 1),
     );
     const recordsBySubscription = new Map<string, PaymentRecord[]>();
+    const statementCharges = new Map<string, SpendingEvent>();
+    for (const event of spendingEvents) {
+      if (event.source === "statement" && event.payment_record_id &&
+          event.linked_payment_amount != null && !event.duplicate_of)
+        statementCharges.set(event.payment_record_id, event);
+    }
     const visibleRecords: PaymentRecord[] = [];
     for (const record of paymentRecords) {
       const date = parseLocalDate(record.due_date);
@@ -128,6 +136,11 @@ export function useCalendarMonthData({
         if (!visible(date)) continue;
         const record = getPaymentRecord(subscriptionRecords, subscription.id, key);
         if (!isVisibleSubscriptionPayment(subscription, record)) continue;
+        const charge = record?.paid_at ? statementCharges.get(record.id) : undefined;
+        // The payment list and spending feed can refresh independently.
+        const amount = charge && charge.date === key && charge.linked_payment_amount === record?.amount &&
+          charge.source_key && record?.statement_sources?.includes(charge.source_key)
+          ? charge.amount : record?.amount;
         (entries[key] ??= []).push({
           sub:
             record?.currency && record.currency !== subscription.currency
@@ -141,8 +154,8 @@ export function useCalendarMonthData({
                 }
               : subscription,
           date,
-          ...(record?.amount != null
-            ? { amount: record.amount }
+          ...(amount != null
+            ? { amount }
             : isTrialDate(subscription, key)
               ? { amount: 0 }
               : {}),
@@ -159,7 +172,7 @@ export function useCalendarMonthData({
           move.source_date === event.date,
       );
       const actualCardDate = event.kind === "card_payment" && event.status === "settled" ? event.settled_date : undefined;
-      const date = parseLocalDate(move?.date || actualCardDate || event.date);
+      const date = parseLocalDate(move?.date || actualCardDate || statementCalendarDate(event));
       if (!date || !visible(date)) continue;
       const currency = currencies.find((item) => item.code === event.currency) || {
         id: `spending:${event.currency}`,

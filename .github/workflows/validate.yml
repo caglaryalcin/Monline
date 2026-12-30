@@ -37,6 +37,10 @@ jobs:
           bun install --frozen-lockfile
           cd apps/web && bun install --frozen-lockfile
           cd ../backend && bun install --frozen-lockfile --ignore-scripts
+      - name: Check statement and calendar reconciliation
+        # Rebuilding a pre-existing release can check out a tag predating this script.
+        if: github.event_name != 'workflow_dispatch' || !startsWith(inputs.source_ref, 'refs/tags/') || hashFiles('scripts/check-statement-calendar.cjs') != ''
+        run: node scripts/check-statement-calendar.cjs
       - name: Lint, type checking and production build
         run: |
           bun run lint

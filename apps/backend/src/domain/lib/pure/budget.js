@@ -203,6 +203,8 @@ function budgetData(data, month, today, preparedSpending) {
       sources = complete[0] || [];
       aliases = complete.slice(1).flat();
     }
+    const linkedCharge = sources.length === 1 && sources[0].payment_record_id === record.id &&
+      sources[0].linked_payment_amount === target.amount && sources[0].date === target.date;
     const valid =
       sourceKeys.size > 0 && sources.length > 0 &&
       (membershipGroup || sources.length === sourceKeys.size) &&
@@ -212,13 +214,14 @@ function budgetData(data, month, today, preparedSpending) {
           source.currency === target.currency &&
           !claimed.has(source.id),
       ) &&
-      sources.reduce((sum, source) => sum + cents(source.amount), 0) ===
-        cents(target.amount);
+      (linkedCharge || sources.reduce((sum, source) => sum + cents(source.amount), 0) ===
+        cents(target.amount));
     if (!valid) {
       provenanceConflicts.push(target.id);
       target.verification = "changed";
       continue;
     }
+    if (linkedCharge) target.amount = sources[0].amount;
     target.counts_as_expense = false;
     target.duplicate_of = sources[0].id;
     target.verification = "verified";

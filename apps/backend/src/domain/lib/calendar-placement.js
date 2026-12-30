@@ -5,6 +5,7 @@ const {
   HttpError,
 } = require("../../errors.cjs");
 const { validDate } = require("./pure/backfill-schedule.js");
+const { statementCalendarDate } = require("./pure/statement-calendar-date.mjs");
 const { spendingData } = require("./pure/spending.js");
 const { loadSpendingData } = require("./spending-data.js");
 const { rowForYear, rowsForYear, rootId } = require("./pure/finance-years.js");
@@ -70,7 +71,7 @@ function moveSourceCalendar(app, owner, input) {
     const currentDate =
       previous?.getString("source_date") === event.date
         ? previous.getString("date")
-        : event.date;
+        : statementCalendarDate(event);
     if (currentDate !== from) throw new HttpError(409, "calendar_move_changed");
     if (
       scope !== "single" &&
@@ -196,7 +197,7 @@ function moveSourceCalendar(app, owner, input) {
 }
 
 function placeCalendarDate(tx, owner, event, to, previous) {
-  if (to === event.date) {
+  if (to === statementCalendarDate(event)) {
     if (previous) tx.delete(previous);
     return { updated: previous ? 1 : 0 };
   }

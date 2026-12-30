@@ -31,6 +31,8 @@ export interface SpendingEvent {
   card_paid?: boolean;
   source_key?: string;
   payment_record_id?: string;
+  linked_payment_amount?: number;
+  separate_payment_ids?: string[];
   notes?: string;
   row_id?: string;
   provider_row_id?: string;
@@ -108,6 +110,18 @@ export interface SpendingData {
 export interface CardCalendarPayment {
   id: string;
   card_id: string;
+  source: "ledger" | "statement" | "manual";
+  action_token: string;
+  hidden: boolean;
+  match?: {
+    statement_id: string;
+    statement_count?: number;
+    statement_date: string;
+    ledger_date: string;
+    statement_amount: number;
+    ledger_amount: number;
+    separated: boolean;
+  };
   date: string;
   payment_month: string;
   amount?: number;

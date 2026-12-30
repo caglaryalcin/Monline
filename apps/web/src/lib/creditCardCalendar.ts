@@ -47,6 +47,17 @@ export function creditCardClosings(cards: CreditCard[], year: number, month: num
   }).sort((a, b) => a.date.localeCompare(b.date) || a.card.id.localeCompare(b.card.id));
 }
 
+export function cardPaymentSource(payment: CardCalendarPayment) {
+  if (payment.match && !payment.match.separated) return "card_calendar_matched";
+  if (payment.source === "manual") return "card_calendar_manual";
+  return payment.source === "ledger" ? "spending_source_ledger" : "spending_source_statement";
+}
+
+export function coveredManualPayment(payment: CardCalendarPayment, payments: CardCalendarPayment[]) {
+  return !!payment.manual_cycle && payments.some((entry) =>
+    entry.paid && !entry.manual_cycle && entry.card_id === payment.card_id && entry.date === payment.date);
+}
+
 export function calendarCardEvents(cards: CreditCard[], payments: CardCalendarPayment[], year: number, month: number, adjacent = false) {
   const from = dateString(new Date(year, month - 1, adjacent ? -5 : 1, 12));
   const to = dateString(new Date(year, month, adjacent ? 6 : 0, 12));
@@ -67,8 +78,8 @@ export function calendarCardEvents(cards: CreditCard[], payments: CardCalendarPa
   for (const payment of payments) {
     const card = cardById.get(payment.card_id);
     if (!card || payment.date < from || payment.date > to) continue;
-    if (payment.manual_cycle && payments.some((entry) =>
-      entry.paid && !entry.manual_cycle && entry.card_id === payment.card_id && entry.date === payment.date)) continue;
+    // Visibility only affects the calendar row, never the payment status above.
+    if (payment.hidden || coveredManualPayment(payment, payments)) continue;
     scheduled.push({ kind: "payment", card, date: payment.date, original_date: payment.date,
       cycle_month: payment.manual_cycle || payment.payment_month, payment, paymentStatus: payment.paid ? "paid" : "unpaid",
       ledgerEntryId: !payment.paid && payment.id.startsWith("ledger:") ? payment.id.slice("ledger:".length) : undefined });

@@ -21,7 +21,16 @@ function loadSpendingData(tx, owner) {
         .map((record) => record.publicExport()),
     ]),
   );
-  require("./statement-prior-payments.js").projectStatementSources(data);
+  // Imported records start with the exact statement amount. A later mismatch
+  // on a record the importer created is an edit, not an old estimate.
+  const created = tx.connection.prepare(`
+    SELECT m.payment_id FROM monline_statement_payments m
+    JOIN payment_records p ON p.id=m.payment_id
+    WHERE p.user=? AND m.created_snapshot!=''
+  `).all(owner);
+  require("./statement-prior-payments.js").projectStatementSources(
+    data, new Set(created.map((row) => row.payment_id)),
+  );
   return data;
 }
 module.exports = { loadSpendingData };

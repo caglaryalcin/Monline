@@ -329,6 +329,8 @@ export function CalendarMonthCard({
                     <div className="space-y-1">
                       {entries.map((entry) => {
                         const { sub, date, amount, spending } = entry;
+                        const entryName = spending?.installment ? `${spending.installment} · ${sub.name}` : sub.name;
+                        const currency = sub.expand?.currency ?? currencyById.get(sub.currency);
                         const credit = isCredit(sub);
                         const canMove = !!onMovePayment && !movingPayment && !credit;
                         const dateStr = toDateStr(date);
@@ -355,7 +357,12 @@ export function CalendarMonthCard({
                             data-calendar-payment={sub.id}
                             data-calendar-hover-item=""
                             aria-description={canMove ? t("calendar_drag_hint") : undefined}
-                            title={`${sub.name} · ${formatPrice(amount ?? sub.price, (sub.expand?.currency ?? currencyById.get(sub.currency))?.symbol || "", { currencyCode: (sub.expand?.currency ?? currencyById.get(sub.currency))?.code })}${spending ? ` · ${t(`spending_kind_${spending.kind}`)}` : ""}${credit ? "" : ` · ${t(appearance.labelKey)}`}`}
+                            title={[
+                              entryName,
+                              formatPrice(amount ?? sub.price, currency?.symbol || "", { currencyCode: currency?.code }),
+                              spending && t(`spending_kind_${spending.kind}`),
+                              !credit && t(appearance.labelKey),
+                            ].filter(Boolean).join(" · ")}
                             className={cn(
                               "relative flex min-w-0 items-center justify-center gap-0.5 rounded-md border px-0.5 py-1 transition-all sm:justify-start sm:gap-1.5 sm:px-1.5 sm:py-0.5",
                               colorClass,
@@ -376,7 +383,7 @@ export function CalendarMonthCard({
                               className="h-4 w-4 shrink-0 rounded-sm object-contain text-[9px]"
                             />
 
-                            <span className="calendar-payment-name sr-only">{sub.name}</span>
+                            <span className="calendar-payment-name sr-only">{entryName}</span>
 
                             {!credit && (isPaid || isAwaitingConfirmation) ? (
                               <span
@@ -415,13 +422,8 @@ export function CalendarMonthCard({
                                 {credit ? "+" : ""}
                                 {formatPrice(
                                   amount ?? sub.price,
-                                  (sub.expand?.currency ?? currencyById.get(sub.currency))
-                                    ?.symbol ?? mainCurrency.symbol,
-                                  {
-                                    currencyCode:
-                                      (sub.expand?.currency ?? currencyById.get(sub.currency))
-                                        ?.code ?? mainCurrency.code,
-                                  },
+                                  currency?.symbol ?? mainCurrency.symbol,
+                                  { currencyCode: currency?.code ?? mainCurrency.code },
                                 )}
                               </span>
                             ) : null}

@@ -272,6 +272,8 @@ class Repository {
         this.connection.exec(`ALTER TABLE credit_cards ADD COLUMN ${identifier(field)} INTEGER NOT NULL DEFAULT 0`);
     if (!this.connection.prepare('PRAGMA table_info("credit_cards")').all().some(column => column.name === "network"))
       this.connection.exec("ALTER TABLE credit_cards ADD COLUMN network TEXT NOT NULL DEFAULT ''");
+    if (!this.connection.prepare('PRAGMA table_info("credit_cards")').all().some(column => column.name === "calendar_rules"))
+      this.connection.exec("ALTER TABLE credit_cards ADD COLUMN calendar_rules JSON DEFAULT NULL");
     for (const field of ["tracking_hidden", "installments_hidden"])
       if (!this.connection.prepare('PRAGMA table_info("bank_statements")').all().some((column) => column.name === field))
         this.connection.exec(`ALTER TABLE bank_statements ADD COLUMN ${identifier(field)} INTEGER NOT NULL DEFAULT 0`);
