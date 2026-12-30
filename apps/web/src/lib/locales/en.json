@@ -1412,6 +1412,7 @@
   "trial_months": "Trial length (months)",
   "trial_regular_price": "Price after trial",
   "trial_start_date": "Trial start date",
+  "trial_end_date": "Trial end date",
   "trial_period_help": "The starting month is included in the trial. Each trial month has a zero-cost payment in the selected currency; the normal billing cycle and price resume afterwards.",
   "trial_amount_hint": "{{count}} trial months at 0 {{currency}}, including the starting month. The regular price applies afterwards.",
   "trial_months_invalid": "Choose a whole number of months from 1 to 120.",

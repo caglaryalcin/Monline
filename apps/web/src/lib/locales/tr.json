@@ -1412,6 +1412,7 @@
   "trial_months": "Deneme süresi (ay)",
   "trial_regular_price": "Deneme sonrası fiyat",
   "trial_start_date": "Deneme başlangıcı",
+  "trial_end_date": "Deneme bitişi",
   "trial_period_help": "Başlangıç ayı deneme süresine dahildir. Her deneme ayında seçilen para biriminde 0 tutarlı ödeme görünür; süre sonunda normal ödeme döngüsü ve ücret uygulanır.",
   "trial_amount_hint": "Başlangıç ayı dahil {{count}} ay boyunca 0 {{currency}}. Ardından normal ücret uygulanır.",
   "trial_months_invalid": "1 ile 120 arasında tam bir ay sayısı seçin.",

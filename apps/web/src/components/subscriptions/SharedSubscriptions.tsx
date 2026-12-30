@@ -7,6 +7,7 @@ import { SubscriptionCard } from "@/components/subscriptions/SubscriptionCard";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { sharingErrorMessage } from "@/lib/sharingErrors";
+import { cn } from "@/lib/utils";
 import type { SharedSubscription } from "@/services/sharing";
 import { sharingKeys, sharingService } from "@/services/sharing";
 
@@ -61,16 +62,16 @@ export function SharedSubscriptions({
           {t("sharing_no_shared")}
         </p>
       )}
+      {/* Only the card tracks share a height. Owner names and notes size independently. */}
       <div
-        className={
-          layout === "grid"
-            ? "grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3"
-            : "space-y-3"
-        }
+        className={cn(
+          "grid auto-rows-[auto_minmax(0,1fr)_auto] grid-cols-1 gap-x-4 gap-y-2",
+          layout === "grid" && "md:grid-cols-2 lg:grid-cols-3",
+        )}
       >
         {subscriptions.map((sub) => (
-          <div key={sub.id} className="space-y-2">
-            <p className="px-1 text-xs text-muted-foreground">
+          <div key={sub.id} className="row-span-3 grid min-w-0 grid-rows-subgrid">
+            <p className="break-words px-1 text-xs text-muted-foreground">
               {t("sharing_shared_by", { name: sub.owner_name || t("sharing_owner") })}
             </p>
             <SubscriptionCard
@@ -80,21 +81,23 @@ export function SharedSubscriptions({
               readOnly
               onSharedEdit={sub.permission === "edit" ? () => setEditing(sub) : undefined}
             />
-            {sub.notes && (
-              <p className="whitespace-pre-wrap break-words px-1 text-sm text-muted-foreground">
-                {sub.notes}
-              </p>
-            )}
-            {sub.url && /^https?:\/\//i.test(sub.url) && (
-              <a
-                className="inline-block px-1 text-sm text-primary underline"
-                href={sub.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("open_url")}
-              </a>
-            )}
+            <div className="min-w-0 space-y-2">
+              {sub.notes && (
+                <p className="whitespace-pre-wrap break-words px-1 text-sm text-muted-foreground">
+                  {sub.notes}
+                </p>
+              )}
+              {sub.url && /^https?:\/\//i.test(sub.url) && (
+                <a
+                  className="inline-block px-1 text-sm text-primary underline"
+                  href={sub.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("open_url")}
+                </a>
+              )}
+            </div>
           </div>
         ))}
       </div>

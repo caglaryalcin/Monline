@@ -40,7 +40,7 @@ import type { QuickPaymentActions } from "@/lib/quickPayment";
 import { isCredit } from "@/lib/recordTypes";
 import { billingPauseOn, nextUnpausedBillingDate } from "@/lib/subscriptionPauses";
 import { automaticStartDate } from "@/lib/subscriptionStartDate";
-import { isTrialDate, subscriptionAmount } from "@/lib/subscriptionTrial";
+import { isTrialDate, nonRenewingTrialEnd, subscriptionAmount } from "@/lib/subscriptionTrial";
 import {
   cn,
   daysUntil,
@@ -468,14 +468,15 @@ export function SubscriptionCard({
       </Popover>
     );
   });
-  const inTrial = isTrialDate(sub);
+  const today = useLocalToday();
+  const inTrial = isTrialDate(sub, today);
   const periodRow = (
     <p className={cn(
-      "flex items-center gap-1.5 whitespace-nowrap font-medium uppercase tracking-wider text-muted-foreground",
+      "flex flex-wrap items-center gap-1.5 font-medium uppercase tracking-wider text-muted-foreground",
       layout === "list" ? "text-[10px] sm:justify-end" : "justify-end text-xs",
     )}>
       {inTrial && (
-        <Badge variant="secondary" className="h-4 px-1.5 py-0 text-[10px] normal-case leading-none tracking-normal">
+        <Badge variant="secondary" className="min-h-4 px-1.5 py-0 text-[10px] normal-case leading-none tracking-normal">
           {t("trial_period")}
         </Badge>
       )}
@@ -497,12 +498,17 @@ export function SubscriptionCard({
       {credit ? t("one_time") : periodLabel}
     </p>
   ) : null;
-  const currentPause = billingPauseOn(sub, useLocalToday());
+  const currentPause = billingPauseOn(sub, today);
   const pauseBadge = currentPause && !sub.inactive ? <Badge variant="secondary">{t("billing_pauses_until", { date: formatDate(currentPause.to) })}</Badge> : null;
-  const nextPaymentDay = nextUnpausedBillingDate(sub, cycleName);
-  const days = daysUntil(nextPaymentDay);
-  const periodStart = automaticStartDate(nextPaymentDay, cycleName, sub.frequency || 1, sub.billing_calendar);
-  const progress = showProgress ? subscriptionProgress(periodStart, nextPaymentDay) : 0;
+  const trialEnd = inTrial && !sub.inactive ? nonRenewingTrialEnd(sub, cycleName) : "";
+  const periodEnd = trialEnd || nextUnpausedBillingDate(sub, cycleName);
+  const dateLabel = t(trialEnd ? "trial_end_date" : credit ? "received_on" : "next_payment");
+  const progressLabel = t(trialEnd ? "trial_period" : "billing_cycle");
+  const days = periodEnd ? daysUntil(periodEnd) : 0;
+  const periodStart = trialEnd
+    ? sub.trial_start_date?.slice(0, 10) ?? ""
+    : automaticStartDate(periodEnd, cycleName, sub.frequency || 1, sub.billing_calendar);
+  const progress = showProgress ? subscriptionProgress(periodStart, periodEnd) : 0;
   const remainingLabel =
     days > 0
       ? t("billing_days_remaining", { count: days })
@@ -527,7 +533,7 @@ export function SubscriptionCard({
     return (
       <div
         className={cn(
-          "group relative flex flex-col gap-3 rounded-xl border bg-card/60 p-3 backdrop-blur-sm transition-colors xl:flex-row xl:items-center",
+          "group relative flex min-w-0 flex-col gap-3 rounded-xl border bg-card/60 p-3 backdrop-blur-sm transition-colors xl:flex-row xl:items-center",
           sub.inactive && "bg-muted/40 text-muted-foreground",
         )}
       >
@@ -544,7 +550,7 @@ export function SubscriptionCard({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="truncate font-semibold">{sub.name}</h3>
+              <h3 className="truncate font-semibold" title={sub.name}>{sub.name}</h3>
               {credit ? (
                 <Badge className="shrink-0 bg-green-500/15 text-green-700 dark:text-green-400">
                   {t("credit_income")}
@@ -589,12 +595,10 @@ export function SubscriptionCard({
           </div>
 
           <div className="hidden min-w-[8.5rem] text-sm md:block">
-            {nextPaymentDay && !sub.inactive ? (
+            {periodEnd && !sub.inactive ? (
               <>
-                <p className="text-xs text-muted-foreground">
-                  {t(credit ? "received_on" : "next_payment")}
-                </p>
-                <p className="font-medium">{formatDate(sub.next_payment)}</p>
+                <p className="text-xs text-muted-foreground">{dateLabel}</p>
+                <p className="font-medium">{formatDate(periodEnd)}</p>
               </>
             ) : null}
           </div>
@@ -646,11 +650,8 @@ export function SubscriptionCard({
         sub.inactive && "bg-muted/40 text-muted-foreground",
       )}
     >
-      <div className={cn(
-        "mb-3 items-start gap-x-3",
-        inTrial ? "flex flex-wrap gap-y-2" : "grid grid-cols-[minmax(0,1fr)_auto]",
-      )}>
-        <div className={cn("flex min-w-0 items-center gap-2.5", inTrial && "flex-1 basis-32")}>
+      <div className="mb-3 flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-32 items-center gap-2.5">
           <div className="h-10 w-10 shrink-0 rounded-xl overflow-hidden bg-background shadow-sm border flex items-center justify-center text-xl font-bold">
             <SubscriptionLogo
               sub={sub}
@@ -662,8 +663,9 @@ export function SubscriptionCard({
           </div>
           <div className="min-w-0 flex-1">
             <h3
+              title={sub.name}
               className={cn(
-                "font-bold text-lg leading-tight [overflow-wrap:anywhere] transition-colors",
+                "line-clamp-2 font-bold text-lg leading-tight [overflow-wrap:anywhere] transition-colors",
                 sub.inactive ? "text-muted-foreground" : "",
               )}
             >
@@ -693,11 +695,11 @@ export function SubscriptionCard({
           </div>
         </div>
 
-        <div className="ml-auto flex shrink-0 items-start gap-5">
-          <div className="text-right">
+        <div className="ml-auto flex max-w-full items-start gap-5">
+          <div className="min-w-0 text-right">
             <p
               className={cn(
-                "flex items-center justify-end gap-1 whitespace-nowrap font-mono text-xl font-extrabold tracking-tight",
+                "flex flex-wrap items-center justify-end gap-1 font-mono text-xl font-extrabold tracking-tight [overflow-wrap:anywhere]",
                 sub.inactive
                   ? "text-muted-foreground"
                   : credit
@@ -715,12 +717,12 @@ export function SubscriptionCard({
       </div>
 
       <div className="space-y-3">
-        {nextPaymentDay && !sub.inactive && (
+        {periodEnd && !sub.inactive && (
           <div className="flex items-center justify-between text-sm bg-background/50 border rounded-xl px-3 py-2">
             <span className="text-muted-foreground flex items-center gap-1.5">
-              <Calendar className="w-4 h-4" /> {t(credit ? "received_on" : "next_payment")}
+              <Calendar className="w-4 h-4" /> {dateLabel}
             </span>
-            <div className="font-medium text-foreground">{formatDate(sub.next_payment)}</div>
+            <div className="font-medium text-foreground">{formatDate(periodEnd)}</div>
           </div>
         )}
 
@@ -738,7 +740,7 @@ export function SubscriptionCard({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-1">
               <span>
-                {t("billing_cycle")} <span aria-hidden="true">→</span>
+                {progressLabel} <span aria-hidden="true">→</span>
               </span>
               <span
                 className={cn(
@@ -753,9 +755,9 @@ export function SubscriptionCard({
             </div>
             <Progress
               value={progress}
-              aria-label={t("billing_cycle")}
+              aria-label={progressLabel}
               aria-valuetext={remainingLabel}
-              title={t("billing_progress_hint")}
+              title={trialEnd ? t("ends_on", { date: formatDate(trialEnd) }) : t("billing_progress_hint")}
               className="subscription-billing-progress h-2 rounded-full bg-accent"
               style={{ "--billing-progress": `${progress}%` } as CSSProperties}
             />

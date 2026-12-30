@@ -215,6 +215,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: creditCardsKey(userId) }),
       queryClient.invalidateQueries({ queryKey: archiveKey }),
+      queryClient.invalidateQueries({ queryKey: spendingKey(userId) }),
     ]);
   }
   function selectCard(id: string, uploadBank: StatementBank | "" = "") {
@@ -629,10 +630,8 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
       setPage(0);
       setArchivePage(1);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: archiveKey }),
-        queryClient.invalidateQueries({ queryKey: creditCardsKey(userId) }),
+        refreshCards(),
         queryClient.invalidateQueries({ queryKey: queryKeys.categories.all(userId) }),
-        queryClient.invalidateQueries({ queryKey: spendingKey(userId) }),
       ]);
       setImportOpen(subscriptionRows.length > 0);
     } catch (err) {
@@ -651,7 +650,6 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
     setArchivePage(1);
     await Promise.all([
       refreshCards(),
-      queryClient.invalidateQueries({ queryKey: spendingKey(userId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.paymentRecords.all(userId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.all(userId) }),
       queryClient.invalidateQueries({ queryKey: ["subscription-history", userId] }),
@@ -678,8 +676,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
       }
       setDeleteTarget(null);
       setArchivePage(1);
-      await queryClient.invalidateQueries({ queryKey: archiveKey });
-      await queryClient.invalidateQueries({ queryKey: creditCardsKey(userId) });
+      await refreshCards();
     } catch {
       setError(t("statement_delete_failed"));
     } finally {

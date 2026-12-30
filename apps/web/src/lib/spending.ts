@@ -59,6 +59,8 @@ export interface InstallmentPlan {
   period: string;
   next_month: string;
   statement_id: string;
+  credit_card?: string;
+  next_statement_period?: string;
   card_name: string;
   row_id: string;
 }
@@ -184,7 +186,7 @@ export function uncoveredSpending(
         : event.source_key && sources.has(event.source_key)),
   );
 }
-const normalize = (value: string) =>
+export const normalizeSpendingText = (value: string) =>
   value
     .normalize("NFKD")
     .replace(/ı/g, "i")
@@ -200,14 +202,14 @@ export function subscriptionSection(
   if (
     category?.translation_key === "statement_bills" ||
     /\b(?:bedas|bogazici|elektrik|electricity|igdas|iski|dogalgaz|turkcell|vodafone|turk telekom|turknet|superonline|internet|fatura|bills|rechnungen)\b/.test(
-      normalize(`${sub.name} ${category?.name || ""}`),
+      normalizeSpendingText(`${sub.name} ${category?.name || ""}`),
     )
   )
     return "bills";
   if (
     sub.statement_imported ||
     /\b(?:digital|dijital|abonnements|subscriptions|ai|video|streaming|browsing|gaming|music|muzik|cloud storage|software|yazilim|communication|news)\b/.test(
-      normalize(category?.name || ""),
+      normalizeSpendingText(category?.name || ""),
     ) ||
     /^(?:category_default_)(?:ai|video|streaming|browsing|gaming|music|cloud_storage|software|communication|news)$/.test(
       category?.translation_key || "",

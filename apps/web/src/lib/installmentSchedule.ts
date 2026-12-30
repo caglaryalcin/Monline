@@ -113,9 +113,10 @@ export function installmentSchedule(
     seen.add(plan.id);
     result.push({ ...plan, source_period: plan.period, projected: false });
     const bank = sourceBanks.get(plan.statement_id) || "";
-    const card = plan.card_name
-      ? `${bank}:${normalize(plan.card_name)}`
-      : plan.row_id || bank || plan.statement_id;
+    const card = plan.credit_card ? `card:${plan.credit_card}`
+      : plan.row_id ? `ledger:${plan.row_id}`
+      : plan.card_name ? `${bank}:${normalize(plan.card_name)}`
+      : bank || plan.statement_id;
     const key = JSON.stringify([
       card,
       normalize(plan.name),
@@ -140,6 +141,7 @@ export function installmentSchedule(
         const sourceIndex = monthIndex(plan.period)!;
         for (let offset = 1; offset <= plan.total - plan.current; offset++) {
           const period = monthName(sourceIndex + offset);
+          if (plan.next_statement_period && period >= plan.next_statement_period) break;
           if (plans[snapshot + 1] && period >= plans[snapshot + 1].period) break;
           if (period < currentMonth || period.length !== 7) continue;
           const remaining = plan.total - plan.current - offset;

@@ -31,14 +31,14 @@ export function FinanceOverview() {
   const needsStatements = !!ledger.data?.finance_statement_links?.length;
   const statements = useQuery({
     queryKey: ["bank-statements", userId, "overview-balances"],
-    queryFn: () => client.collection("bank_statements").getFullList<FinanceOverviewStatement>({ fields: "id,period,summary", sort: "-period,-created" }),
+    queryFn: () => client.collection("bank_statements").getFullList<FinanceOverviewStatement>({ fields: "id,period,summary,credit_card", sort: "-period,-created" }),
     enabled,
   });
   const needsCardSpending = !!ledger.data?.finance_rows.some((row) => !row.is_deleted && row.expense_type === "credit_card");
   const spending = useQuery({ queryKey: spendingKey(userId), queryFn: spendingService.get, enabled });
   const savings = useQuery({ queryKey: ["savings", userId], queryFn: savingsService.list, enabled });
   const needsSavingsRates = !!savings.data?.some((saving) => saving.asset !== "TRY");
-  const needsDebtRates = !!spending.data?.installments.some((plan) => plan.row_id && plan.currency !== "TRY") ||
+  const needsDebtRates = !!spending.data?.installments.some((plan) => (plan.row_id || plan.credit_card) && plan.currency !== "TRY") ||
     !!spending.data?.events.some((event) => event.card_row_id && event.currency !== "TRY");
   const needsRates = needsSavingsRates || needsDebtRates;
   const rates = useQuery({

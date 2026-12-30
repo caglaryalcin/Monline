@@ -1412,6 +1412,7 @@
   "trial_months": "Próbaidő (hónap)",
   "trial_regular_price": "Próbaidő utáni díj",
   "trial_start_date": "Próbaidő kezdete",
+  "trial_end_date": "Próbaidő vége",
   "trial_period_help": "A kezdő hónap is beleszámít a próbaidőbe. Minden próbahónapban 0 összegű fizetés jelenik meg a választott pénznemben. Ezután a szokásos fizetési ciklus és díj érvényes.",
   "trial_amount_hint": "A kezdő hónappal együtt {{count}} hónapig 0 {{currency}}. Ezután a szokásos díj érvényes.",
   "trial_months_invalid": "Adjon meg 1 és 120 közötti egész hónapszámot.",

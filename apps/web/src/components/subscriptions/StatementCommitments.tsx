@@ -16,11 +16,12 @@ import {
   estimatedInstallmentTotal,
   type InstallmentPlan,
   isBillRecord,
+  normalizeSpendingText,
   type SpendingData,
   spendingTotals,
 } from "@/lib/spending";
 import { subscriptionPrice } from "@/lib/subscriptionTrial";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import type { CardDebt } from "@/services/cardDebts";
 import type { Subscription } from "@/types";
 
@@ -74,11 +75,16 @@ export function StatementCommitments({
       month: bill.date.slice(0, 7),
       rowId: bill.provider_row_id,
     });
-  const matches = (name: string) => name.toLocaleLowerCase().includes(search.toLocaleLowerCase());
+  const query = normalizeSpendingText(search.trim());
+  const matches = (name: string) => !query || normalizeSpendingText(name).includes(query);
+  const cardNames = new Map(creditCards.map((card) => [card.id, creditCardLabel(card)]));
+  // The ledger row name can change by month. Use it only for unassigned statements.
+  const installmentCardName = (plan: InstallmentPlan) =>
+    plan.credit_card ? cardNames.get(plan.credit_card) ?? "" : plan.card_name;
   const plans =
     section === "installments"
       ? installmentSchedule(data, currentMonth).filter(
-          (plan) => plan.period === month && matches(`${plan.name} ${plan.card_name}`),
+          (plan) => plan.period === month && matches(`${plan.name} ${installmentCardName(plan)}`),
         )
       : [];
   const recordedIds = new Set(data.events.map((event) => event.id));
@@ -105,18 +111,20 @@ export function StatementCommitments({
     billGroups.set(period, group);
   }
   const money = (amount: number, currency: string) => formatCurrency(amount, currency, {});
-  const installmentDetails = (plan: Pick<InstallmentPlan, "current" | "total" | "remaining" | "amount" | "currency" | "total_amount" | "next_month">) => {
+  const installmentDetails = (
+    plan: Pick<InstallmentPlan, "current" | "total" | "remaining" | "amount" | "currency" | "total_amount" | "next_month">,
+    recorded = false,
+  ) => {
     const total = estimatedInstallmentTotal(plan);
     const format = (amount: number) => plan.currency ? money(amount, plan.currency) : amount;
     return [
-      { label: t("spending_installment_progress"), value: `${plan.current}/${plan.total}`, highlight: true },
+      { label: t(recorded ? "spending_installment_progress" : "statement_installment"), value: `${plan.current}/${plan.total}`, highlight: true },
       { label: t("spending_remaining_count"), value: plan.remaining },
       { label: t("spending_installment_amount"), value: format(plan.amount) },
       { label: t("spending_purchase_total"), value: total == null ? "—" : format(total) },
       { label: t("spending_next_period"), value: plan.remaining ? plan.next_month || "—" : t("spending_completed") },
     ];
   };
-  const cardNames = new Map(creditCards.map((card) => [card.id, creditCardLabel(card)]));
   const manualSource = (id: string | undefined, label: string) =>
     [id && cardNames.get(id), label].filter(Boolean).join(" · ");
   const debts = cardDebts.filter((debt) => matches(`${debt.name} ${cardNames.get(debt.credit_card) ?? ""}`));
@@ -139,7 +147,7 @@ export function StatementCommitments({
             {t("spending_installment_month_empty")}
           </p>
         ) : (
-          <div className={layout === "list" ? "grid gap-4" : "grid items-start gap-4 lg:grid-cols-2"}>
+          <div className={cn("grid auto-rows-fr grid-cols-1 gap-4", layout === "grid" && "lg:grid-cols-2")}>
             {manualPlans.map((installment) => {
               const { plan, date } = installment;
               return <InstallmentCard key={plan.id} name={plan.name} source={manualSource(plan.credit_card, t("spending_manual_installment"))}
@@ -163,8 +171,11 @@ export function StatementCommitments({
               </>} />)}
             {plans.map((plan) => (
               <InstallmentCard key={plan.id} name={plan.name} fromStatement
-                source={`${plan.card_name ? `${plan.card_name} · ` : ""}${t("spending_installment_statement", { period: periodName(plan.source_period) })}`}
-                details={installmentDetails(plan)} />
+                source={[installmentCardName(plan), plan.projected
+                  ? `${periodName(plan.period)} · ${t("spending_installment_estimated")}`
+                  : t("spending_installment_statement", { period: periodName(plan.period) }),
+                ].filter(Boolean).join(" · ")}
+                details={installmentDetails(plan, !plan.projected)} />
             ))}
           </div>
         )

@@ -9,7 +9,7 @@ import { type Saving, type SavingsRates, savingsUnitRate, savingsValue } from ".
 import type { SpendingData } from "./spending";
 import type { SavedStatement } from "./statements";
 
-export type FinanceOverviewStatement = Pick<SavedStatement, "id" | "period" | "summary">;
+export type FinanceOverviewStatement = Pick<SavedStatement, "id" | "period" | "summary" | "credit_card">;
 
 type CardSpending = Pick<SpendingData, "events" | "installments">;
 
@@ -58,11 +58,18 @@ function recordedDebts(
 
   const sourceStatements = new Map(statements.map((statement) => [statement.id, statement]));
   const latest = new Map<string, FinanceOverviewStatement>();
+  const rootsByCard = new Map<string, string>();
   for (const link of ledger.finance_statement_links || []) {
     const root = cardRoot(link.row_id);
     const statement = sourceStatements.get(link.statement_id);
-    if (!activeRoots.has(root) || !statement || statement.period > month ||
-      typeof statement.summary?.balance !== "number" || !Number.isFinite(statement.summary.balance) ||
+    if (!activeRoots.has(root) || !statement || statement.period > month) continue;
+    // A newer statement can replace a projection before its ledger link is set.
+    // Only attribute its installments if the card has one known ledger account.
+    if (statement.credit_card) {
+      const existing = rootsByCard.get(statement.credit_card);
+      rootsByCard.set(statement.credit_card, existing === undefined || existing === root ? root : "");
+    }
+    if (typeof statement.summary?.balance !== "number" || !Number.isFinite(statement.summary.balance) ||
       statement.summary.balance < 0) continue;
     const previous = latest.get(root);
     if (!previous || statement.period > previous.period) latest.set(root, statement);
@@ -75,7 +82,9 @@ function recordedDebts(
   const firstPeriod = [...latest.values()].map((statement) => statement.period).sort()[0] || fallbackPeriod;
   const plans = spending ? installmentSchedule({
     events: spending.events,
-    installments: spending.installments.filter((plan) => plan.period <= month),
+    installments: spending.installments.filter((plan) => plan.period <= month)
+      .map((plan) => plan.next_statement_period && plan.next_statement_period > month
+        ? { ...plan, next_statement_period: "" } : plan),
   }, firstPeriod) : [];
 
   const payments = new Map<string, number>();
@@ -92,7 +101,7 @@ function recordedDebts(
     const statement = latest.get(root);
     const cutoff = statement?.period || fallbackPeriod;
     const installments = totalTryCents(plans.filter((plan) =>
-      cardRoot(plan.row_id) === root && plan.period > cutoff,
+      (plan.row_id ? cardRoot(plan.row_id) : rootsByCard.get(plan.credit_card || "")) === root && plan.period > cutoff,
     ), rates);
     const purchases = totalTryCents((spending?.events || []).filter((event) => {
       const period = event.source === "manual_card"

@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SubscriptionCard } from "@/components/subscriptions/SubscriptionCard";
@@ -131,14 +131,12 @@ export function SubscriptionsGrid({
     return <SubscriptionsEmptyState />;
   }
 
-  const renderCards = (items: Subscription[]) =>
+  const renderCards = (items: Subscription[], separateGroup = false) =>
     items.map((subscription, index) => (
-      <Fragment key={subscription.id}>
-        {layout === "list" &&
-          index > 0 &&
-          !!items[index - 1].inactive !== !!subscription.inactive && (
-            <Separator className="!my-4 w-60 max-w-full" />
-          )}
+      <div key={subscription.id} className="relative grid min-w-0 grid-cols-1">
+        {(index === 0 ? separateGroup : !!items[index - 1].inactive !== !!subscription.inactive) && (
+          <Separator className={cn("absolute w-60 max-w-full", layout === "grid" ? "-top-2" : "-top-1")} />
+        )}
         <SubscriptionCard
           quickPayments={quickPayments}
           onShare={onShare ? () => onShare(subscription) : undefined}
@@ -174,29 +172,22 @@ export function SubscriptionsGrid({
           }
           showAutoMarkPaid={showAutoMarkPaid}
         />
-      </Fragment>
+      </div>
     ));
 
   if (layout === "list") {
-    return <div className="space-y-2">{renderCards(subscriptions)}</div>;
+    return <div className="grid auto-rows-fr grid-cols-1 gap-2">{renderCards(subscriptions)}</div>;
   }
 
-  const groups = [
-    subscriptions.filter((subscription) => !subscription.inactive),
-    subscriptions.filter((subscription) => subscription.inactive),
-  ].filter((group) => group.length > 0);
+  const active = subscriptions.filter((subscription) => !subscription.inactive);
+  const inactive = subscriptions.filter((subscription) => subscription.inactive);
 
+  // Keep both groups on the same row sizing, even when a card has no payment date.
   return (
-    <div className="space-y-4">
-      {groups.map((group, index) => (
-        <Fragment key={group[0].inactive ? "inactive" : "active"}>
-          {index > 0 && <Separator className="w-60 max-w-full" />}
-          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {renderCards(group)}
-            {!group[0].inactive && <SubscriptionGridFillers count={group.length} />}
-          </div>
-        </Fragment>
-      ))}
+    <div className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {renderCards(active)}
+      <SubscriptionGridFillers count={active.length} />
+      {renderCards(inactive, active.length > 0)}
     </div>
   );
 }

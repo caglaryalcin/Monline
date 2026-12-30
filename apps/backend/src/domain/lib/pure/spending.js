@@ -4,6 +4,7 @@ const { statementPurchaseTotal } = require("./statement-refunds.mjs");
 const { validDate } = require("./backfill-schedule.js");
 const { isStatementPayment } = require("./statement-tracking.js");
 const { rootId, rowForYear } = require("./finance-years.js");
+const { ledgerCardResolver } = require("./card-calendar-payments.js");
 const { validContractRenewalDate } = require("./bill-types.js");
 
 const normalized = (value) =>
@@ -93,9 +94,19 @@ function spendingData(data, { trackingOnly = false } = {}) {
       String(b.created).localeCompare(String(a.created)) ||
       a.id.localeCompare(b.id),
   );
+  const resolveCard = ledgerCardResolver(data);
+  const laterPeriods = new Map();
   for (const statement of statements) {
     const link = links.get(statement.id);
     const card = link ? rows.get(link.row_id) : undefined;
+    // Statements are newest first. Even an empty statement ends an older
+    // forecast for that card. Multiple statements in one period are peers.
+    const creditCard = statement.credit_card || (link && resolveCard(link.row_id, link.month)) || "";
+    const account = creditCard ? `card:${creditCard}` : card ? `ledger:${rootId(card)}` : "";
+    const later = laterPeriods.get(account);
+    const nextStatementPeriod = (later?.period === statement.period ? later.next : later?.period) || "";
+    if (account && /^\d{4}-(0[1-9]|1[0-2])$/.test(statement.period))
+      laterPeriods.set(account, { period: statement.period, next: nextStatementPeriod });
     const transactions = Array.isArray(statement.transactions)
       ? statement.transactions
       : [];
@@ -194,6 +205,8 @@ function spendingData(data, { trackingOnly = false } = {}) {
         date: row.date,
         statement_id: statement.id,
         period: statement.period,
+        credit_card: creditCard,
+        next_statement_period: nextStatementPeriod,
         next_month: remaining ? nextMonth(statement.period) : "",
         card_name: card?.name || "",
         row_id: link?.row_id || "",
