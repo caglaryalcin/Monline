@@ -108,12 +108,27 @@ function readDate(match: RegExpMatchArray, period: string) {
   return validStatementDate(value) ? value : "";
 }
 
-function isDatedRateNotice(text: string) {
-  const normalized = normalize(text.trim());
-  return /^(?:itibariyla|(?:tarihinden\s+)?itibaren|effective(?:\s+from)?|as\s+of)\b/.test(normalized) &&
-    /(?:%\s*\d|\d\s*%)/.test(normalized) &&
-    /\b(?:islem|ucret\w*|oran\w*|faiz|minimum|dahil|fees?|rates?)\b/.test(normalized) &&
-    !statementAmountTokens(text).some((token) => !token.parenthesized);
+function isDatedRateNotice(remainder: string, lines: StatementLine[], index: number) {
+  let notice = normalize(remainder.trim());
+  if (!/^(?:itibariyl[ae]|(?:tarihinden\s+)?itibaren|effective(?:\s+from)?|as\s+of)\b/.test(notice))
+    return false;
+
+  // A notice can put the effective date, rate label and percentage on separate lines.
+  // Look ahead without consuming any rows or crossing a possible transaction.
+  for (let offset = 0; offset < 3; offset++) {
+    const line = lines[index + offset];
+    if (!line || line.page !== lines[index].page || line.layout_issue) break;
+    if (offset && DATE_START.test(numericDates(line.text))) break;
+    if (statementAmountTokens(offset ? line.text : remainder).some((token) => !token.parenthesized))
+      break;
+    if (offset) notice += " " + normalize(line.text);
+    if (
+      /(?:%\s*\d|\d\s*%)/.test(notice) &&
+      /\b(?:islem|ucret\w*|oran\w*|faiz\w*|minimum|dahil|fees?|rates?)\b/.test(notice)
+    )
+      return true;
+  }
+  return false;
 }
 
 export function detectStatement(lines: StatementLine[]) {
@@ -162,7 +177,7 @@ export function parseStatement(lines: StatementLine[], period: string, bank?: St
       .replace(/\bAnapara\s*:.*$/i, "");
     const secondDate = remainder.match(DATE_START);
     if (secondDate) remainder = remainder.slice(secondDate[0].length).trim();
-    if (isDatedRateNotice(remainder)) continue;
+    if (isDatedRateNotice(remainder, lines, index)) continue;
     let source = line.text,
       continued = false;
     const initialInstallment = statementInstallment(remainder);

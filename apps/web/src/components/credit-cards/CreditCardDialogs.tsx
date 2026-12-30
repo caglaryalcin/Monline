@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus } from "lucide-react";
+import { ChevronRight, Loader2, Plus } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CreditCardFace } from "@/components/credit-cards/CreditCardGallery";
 import { StatementCardReader } from "@/components/credit-cards/StatementCardReader";
+import { StatementBankLogo } from "@/components/StatementBankLogo";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { cardBankName, type CardStatement, type CreditCard, creditCardLabel, supportedCardBank, unassignedStatementsKey } from "@/lib/creditCards";
@@ -36,9 +37,52 @@ function StatementChoices({ statements, selected, onChange }: { statements: Card
   </fieldset>;
 }
 
+export function StatementUploadCardPicker({ cards, disabled, onSelect, onAdd }: {
+  cards: CreditCard[];
+  disabled: boolean;
+  onSelect: (card: CreditCard) => void;
+  onAdd: () => void;
+}) {
+  const { t } = useTranslation();
+  const choices = cards.filter(card => supportedCardBank(card.bank));
+  return <Dialog>
+    <DialogTrigger asChild>
+      <Button className="gap-2 rounded-xl" disabled={disabled}>
+        <Plus className="h-4 w-4" />{t("credit_cards_upload")}
+      </Button>
+    </DialogTrigger>
+    <DialogContent className="rounded-3xl">
+      <DialogHeader>
+        <DialogTitle>{t("credit_cards_upload")}</DialogTitle>
+        <DialogDescription>
+          {t(choices.length ? "credit_cards_select_to_upload" : cards.length ? "credit_cards_no_upload_cards" : "credit_cards_empty")}
+        </DialogDescription>
+      </DialogHeader>
+      {choices.length > 0 && <div className="min-w-0 space-y-2">
+        {choices.map(card => (
+          <Button key={card.id} variant="outline" disabled={disabled} onClick={() => onSelect(card)}
+            className="h-auto w-full justify-start gap-3 whitespace-normal rounded-xl p-3 text-left">
+            <StatementBankLogo bank={supportedCardBank(card.bank)} className="h-9 w-16 p-1.5" />
+            <span className="min-w-0 flex-1 break-words">{creditCardLabel(card)}</span>
+            <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Button>
+        ))}
+      </div>}
+      <DialogFooter className="gap-2">
+        <DialogClose asChild><Button variant="outline">{t("cancel")}</Button></DialogClose>
+        <DialogClose asChild>
+          <Button variant={choices.length ? "outline" : "default"} className="gap-2" disabled={disabled} onClick={onAdd}>
+            <Plus className="h-4 w-4" />{t("credit_cards_add")}
+          </Button>
+        </DialogClose>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
 export function CreditCardEditorDialog({ userId, card, fromArchive = false, source, onClose, onSaved }: {
   userId: string; card?: CreditCard; fromArchive?: boolean; source?: CardStatement;
-  onClose: () => void; onSaved: (id: string) => Promise<void>;
+  onClose: () => void; onSaved: (card: CreditCard) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -76,7 +120,7 @@ export function CreditCardEditorDialog({ userId, card, fromArchive = false, sour
     statement_day: statementDay ? Number(statementDay) : 0, statement_weekend_adjust: adjustWeekend, network };
   const save = useMutation({
     mutationFn: () => card ? creditCardsService.update(card.id, values) : creditCardsService.create(values, archiveMode ? selected : []),
-    onSuccess: saved => onSaved(saved.id),
+    onSuccess: onSaved,
   });
   const submit = (event: FormEvent) => { event.preventDefault(); if (!save.isPending && !reading && validExpiry) save.mutate(); };
   return <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose(); }}>

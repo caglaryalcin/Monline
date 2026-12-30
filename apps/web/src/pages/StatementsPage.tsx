@@ -17,7 +17,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { CreditCardCalendar } from "@/components/credit-cards/CreditCardCalendar";
-import { AssignCardStatementsDialog, CreditCardEditorDialog } from "@/components/credit-cards/CreditCardDialogs";
+import { AssignCardStatementsDialog, CreditCardEditorDialog, StatementUploadCardPicker } from "@/components/credit-cards/CreditCardDialogs";
 import { CreditCardGallery } from "@/components/credit-cards/CreditCardGallery";
 import { PageLoading } from "@/components/PageLoading";
 import { StatementBankLogo } from "@/components/StatementBankLogo";
@@ -170,7 +170,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
   const [archivePage, setArchivePage] = useState(1);
   const [selectedCard, setSelectedCard] = useState("all");
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [cardEditor, setCardEditor] = useState<{ card?: CreditCard; fromArchive?: boolean; source?: CardStatement } | null>(null);
+  const [cardEditor, setCardEditor] = useState<{ card?: CreditCard; fromArchive?: boolean; source?: CardStatement; forUpload?: boolean } | null>(null);
   const [assignment, setAssignment] = useState<{ card?: CreditCard; source?: CardStatement } | null>(null);
   const [deleteCard, setDeleteCard] = useState<CreditCard | null>(null);
   const cardsQuery = useQuery({ queryKey: creditCardsKey(userId), queryFn: creditCardsService.list });
@@ -210,10 +210,21 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
       queryClient.invalidateQueries({ queryKey: archiveKey }),
     ]);
   }
-  async function cardSaved(id: string) {
+  function selectCard(id: string, uploadBank: StatementBank | "" = "") {
+    clear();
+    setFile(null);
+    setFileCheck("");
+    setPassword("");
+    setBank(uploadBank);
+    setUploadOpen(!!uploadBank);
+    setSelectedCard(id);
+    if (id !== selectedCard) setArchivePage(1);
+  }
+  async function cardSaved(card: CreditCard) {
     await refreshCards();
-    if (!statementId) { clear(); setFile(null); setPassword(""); }
-    setCardEditor(null); setAssignment(null); setSelectedCard(id); setArchivePage(1); setUploadOpen(false);
+    if (!statementId) selectCard(card.id, cardEditor?.forUpload ? supportedCardBank(card.bank) : "");
+    setCardEditor(null);
+    setAssignment(null);
     toast.success(t("credit_cards_saved"));
   }
   async function statementsAssigned(id: string) {
@@ -672,17 +683,24 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
     <div className="space-y-6">
       {!statementId && <>
         <CreditCardGallery data={cardsQuery.data} loading={cardsQuery.isPending} failed={cardsQuery.isError} selected={selectedCard} disabled={cardBusy || removeCard.isPending}
-          onSelect={id => { clear(); setFile(null); setPassword(""); setUploadOpen(false); setSelectedCard(id); setArchivePage(1); }}
+          onSelect={selectCard}
           onAdd={() => setCardEditor({})} onFromArchive={() => setCardEditor({ fromArchive: true })}
           onEdit={card => setCardEditor({ card })} onDelete={setDeleteCard} onRetry={() => void cardsQuery.refetch()} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-semibold">{uploadCard ? creditCardLabel(uploadCard) : t(selectedCard === "unassigned" ? "credit_cards_unassigned" : "credit_cards_all")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t(uploadCard ? "credit_cards_archive_help" : selectedCard === "unassigned" ? "credit_cards_unassigned_help" : "credit_cards_select_to_upload")}</p></div>
+            <p className="mt-1 text-sm text-muted-foreground">{t(uploadCard ? "credit_cards_archive_help" : selectedCard === "unassigned" ? "credit_cards_unassigned_help" : "credit_cards_all_help")}</p></div>
+          {selectedCard === "all" && <StatementUploadCardPicker
+            cards={cards}
+            disabled={cardBusy || removeCard.isPending || cardsQuery.isPending || cardsQuery.isError}
+            onSelect={card => selectCard(card.id, supportedCardBank(card.bank))}
+            onAdd={() => setCardEditor({ forUpload: true })}
+          />}
           {uploadCard && <div className="flex flex-wrap gap-2">
             {!!cardsQuery.data?.unassigned_count && <Button variant="outline" className="rounded-xl" disabled={cardBusy} onClick={() => setAssignment({ card: uploadCard })}>{t("credit_cards_assign_many")}</Button>}
-            {supportedCardBank(uploadCard.bank) && <Button className="gap-2 rounded-xl" disabled={!!busy} onClick={() => {
-              clear(); setFile(null); setPassword(""); setBank(supportedCardBank(uploadCard.bank)); setUploadOpen(!uploadOpen);
-            }}>{uploadOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{t(uploadOpen ? "close" : "credit_cards_upload")}</Button>}
+            {supportedCardBank(uploadCard.bank) && <Button className="gap-2 rounded-xl" disabled={!!busy}
+              onClick={() => selectCard(uploadCard.id, uploadOpen ? "" : supportedCardBank(uploadCard.bank))}>
+              {uploadOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{t(uploadOpen ? "close" : "credit_cards_upload")}
+            </Button>}
           </div>}
         </div>
         {uploadCard && <CreditCardCalendar key={uploadCard.id} card={uploadCard} disabled={cardBusy} onEdit={() => setCardEditor({ card: uploadCard })} />}
@@ -767,6 +785,7 @@ function StatementWorkspace({ userId, statementId }: { userId: string; statement
                   />
                   <div className="flex h-11 min-w-0 items-center gap-3 rounded-xl border border-input bg-background px-3">
                     <Button
+                      autoFocus
                       variant="outline"
                       size="sm"
                       className="h-8 shrink-0 rounded-lg"
