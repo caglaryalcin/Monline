@@ -193,6 +193,10 @@ export const statementTranslations = {
     statement_import_no_similar:
       "Aynı para biriminde benzer bir kayıtlı abonelik bulunamadı. Yeni abonelik oluşturabilirsin.",
     statement_import_split: "İşlemleri ayrı ayrı eşleştir",
+    statement_import_regroup: "Ayırmayı geri al",
+    statement_import_name_duplicate: "Her abonelik için farklı bir ad gir.",
+    statement_import_target_duplicate: "Adları ayrı ayrı düzenlemek için farklı abonelikler seç.",
+    statement_import_changes: "Mevcut “{{name}}” aboneliğinin adı “{{newName}}” olarak değişecek.",
     statement_import_combine: "Tutarları birleştir",
     statement_import_uncombine: "Birleştirmeyi kaldır",
     statement_import_combine_hint:
@@ -576,6 +580,10 @@ export const statementTranslations = {
     statement_import_no_similar:
       "No similar saved subscription was found in the same currency. You can create a new subscription.",
     statement_import_split: "Match transactions separately",
+    statement_import_regroup: "Undo split",
+    statement_import_name_duplicate: "Enter a different name for each subscription.",
+    statement_import_target_duplicate: "Choose different subscriptions to edit their names independently.",
+    statement_import_changes: "The existing subscription “{{name}}” will be renamed to “{{newName}}”.",
     statement_import_combine: "Combine amounts",
     statement_import_uncombine: "Undo combination",
     statement_import_combine_hint:
@@ -968,6 +976,10 @@ export const statementTranslations = {
     statement_import_no_similar:
       "Kein ähnliches gespeichertes Abo mit derselben Währung gefunden. Du kannst ein neues Abo erstellen.",
     statement_import_split: "Umsätze einzeln zuordnen",
+    statement_import_regroup: "Aufteilung rückgängig machen",
+    statement_import_name_duplicate: "Gib jedem Abo einen eigenen Namen.",
+    statement_import_target_duplicate: "Wähle unterschiedliche Abos, um ihre Namen getrennt zu bearbeiten.",
+    statement_import_changes: "Das bestehende Abo „{{name}}“ wird in „{{newName}}“ umbenannt.",
     statement_import_combine: "Beträge zusammenfassen",
     statement_import_uncombine: "Zusammenfassung aufheben",
     statement_import_combine_hint:

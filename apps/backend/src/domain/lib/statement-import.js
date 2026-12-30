@@ -23,6 +23,8 @@ const sources = (payment) => {
     ? value.filter((key) => typeof key === "string")
     : [];
 };
+const validName = (name) =>
+  typeof name === "string" && name.trim().length > 0 && name.trim().length <= 120;
 
 function importStatement(app, owner, statement, body, now = new Date()) {
   if (
@@ -96,15 +98,23 @@ function importStatement(app, owner, statement, body, now = new Date()) {
     if (group.payment_group != null && group.payment_group !== "youtube_memberships")
       fail("statement_import_invalid");
     if (group.payment_group === "youtube_memberships" &&
-        (rows.some(({ row }) => !isYoutubeMembershipRow(row)) || group.historical_payments != null || group.combine_dates?.length))
+        (rows.some(({ row }) => !isYoutubeMembershipRow(row)) || group.historical_payments != null ||
+          group.combine_dates?.length || group.subscription_update !== undefined))
+      fail("statement_import_invalid");
+    const update = group.subscription_update;
+    if (update !== undefined && (
+      !group.subscription_id || !update || typeof update !== "object" || Array.isArray(update) ||
+      Object.keys(update).length !== 1 || !validName(update.name)
+    )) fail("statement_import_invalid");
+    if (group.subscription_id && group.new_subscription !== undefined)
       fail("statement_import_invalid");
     if (!group.subscription_id) {
       const config = group.new_subscription;
       if (
         !config ||
-        typeof config.name !== "string" ||
-        !config.name.trim() ||
-        config.name.trim().length > 120 ||
+        !validName(config.name) ||
+        config.price !== undefined ||
+        (config.create_new !== undefined && typeof config.create_new !== "boolean") ||
         !Number.isInteger(config.frequency) ||
         config.frequency < 1 ||
         config.frequency > 365 ||
@@ -120,6 +130,8 @@ function importStatement(app, owner, statement, body, now = new Date()) {
     .slice(0, 10);
   return app.runInTransaction((tx) => {
     const scheduleAnchors = new Map();
+    const targets = new Map();
+    const renames = [];
     const owned = (name) =>
       tx.findRecordsByFilter(name, "user = {:owner}", "", 0, 0, { owner });
     const subscriptions = owned("subscriptions");
@@ -214,6 +226,12 @@ function importStatement(app, owner, statement, body, now = new Date()) {
             normalize(s.getString("name")) === normalize(config.name),
         );
         if (matches.length > 1) fail("statement_import_ambiguous");
+        if (config.create_new && matches.length) {
+          const replay = rows.every(({ row }) =>
+            paymentsBySource.get(`${documentPrefix}${row.id}]`)?.getString("subscription_id") === matches[0].id,
+          );
+          if (!replay) fail("statement_import_ambiguous");
+        }
         subscription = matches[0] || null;
       }
       if (
@@ -222,6 +240,11 @@ function importStatement(app, owner, statement, body, now = new Date()) {
           subscription.getString("record_type") === "credit")
       )
         fail("statement_import_currency");
+      if (subscription) {
+        if (targets.has(subscription.id) && (targets.get(subscription.id) || group.subscription_update))
+          fail("statement_import_ambiguous");
+        targets.set(subscription.id, group.subscription_update);
+      }
       const category = group.category ?? subscription?.getString("category");
       if (!category || !relationIds.category.has(category))
         fail("statement_import_category_required");
@@ -253,16 +276,8 @@ function importStatement(app, owner, statement, body, now = new Date()) {
         payments.forEach(indexPayment);
         continue;
       }
-      if (subscription) {
-        if (!subscription.getBool("statement_imported")) {
-          subscription.set("statement_imported", true);
-          tx.save(subscription);
-        }
-        const previous = scheduleAnchors.get(subscription.id);
-        const latest = rows.at(-1).row.date;
-        if (!previous || latest > previous.date)
-          scheduleAnchors.set(subscription.id, { subscription, date: latest });
-      }
+      let imported = false;
+      let replayOnTarget = true;
       const combineDates = new Set(group.combine_dates || []);
       const batches = new Map();
       for (const entry of rows) {
@@ -303,7 +318,9 @@ function importStatement(app, owner, statement, body, now = new Date()) {
               ),
             );
           if (byOrigin || (byFingerprint && !sameDocument)) {
-            if (!byOrigin) {
+            if ((byOrigin || byFingerprint).getString("subscription_id") !== subscription?.id)
+              replayOnTarget = false;
+            else if (!byOrigin) {
               byFingerprint.set("statement_sources", [
                 ...new Set([...sources(byFingerprint), origin]),
               ]);
@@ -365,13 +382,6 @@ function importStatement(app, owner, statement, body, now = new Date()) {
           tx.save(subscription);
           subscriptions.push(subscription);
           result.subscriptions_created++;
-          const previous = scheduleAnchors.get(subscription.id);
-          const latestDate = rows.at(-1).row.date;
-          if (!previous || latestDate > previous.date)
-            scheduleAnchors.set(subscription.id, {
-              subscription,
-              date: latestDate,
-            });
         }
         const matches =
           paymentsByDay.get(`${subscription.id}:${row.date}`) || [];
@@ -424,6 +434,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
               tx.save(existing);
               indexPayment(existing);
               linkedPayments.add(existing.id);
+              imported = true;
               result.payments_skipped += pending.length;
               continue;
             }
@@ -501,6 +512,7 @@ function importStatement(app, owner, statement, body, now = new Date()) {
             ]);
             tx.save(paid[0]);
             indexPayment(paid[0]);
+            imported = true;
             result.payments_skipped += pending.length;
             continue;
           }
@@ -532,10 +544,28 @@ function importStatement(app, owner, statement, body, now = new Date()) {
           payment.set(key, value);
         tx.save(payment);
         indexPayment(payment);
+        imported = true;
         result.payments_imported++;
       }
+      const explicitTarget = group.subscription_update || config?.create_new;
+      if (imported && !replayOnTarget && explicitTarget) {
+        for (const { row } of rows) markConflict(row, subscription, []);
+        continue;
+      }
+      if (!imported && (!replayOnTarget || explicitTarget))
+        continue;
       if (subscription) {
+        const previous = scheduleAnchors.get(subscription.id);
+        const latest = rows.at(-1).row.date;
+        if (!previous || latest > previous.date)
+          scheduleAnchors.set(subscription.id, { subscription, date: latest });
+        if (imported && group.subscription_update)
+          renames.push([subscription, group.subscription_update.name.trim()]);
         let changed = false;
+        if (!subscription.getBool("statement_imported")) {
+          subscription.set("statement_imported", true);
+          changed = true;
+        }
         if (!subscription.getString("payer") && defaultPayer) {
           subscription.set("payer", defaultPayer);
           changed = true;
@@ -585,6 +615,16 @@ function importStatement(app, owner, statement, body, now = new Date()) {
       const error = new Error("statement_import_conflict");
       error.conflicts = [...conflicts.values()];
       throw error;
+    }
+    // Resolve every target against its original name before applying edits.
+    for (const [subscription, name] of renames) {
+      if (subscriptions.some((other) =>
+        other.id !== subscription.id && other.getString("record_type") !== "credit" &&
+        other.getString("currency") === subscription.getString("currency") &&
+        normalize(other.getString("name")) === normalize(name),
+      )) fail("statement_import_ambiguous");
+      subscription.set("name", name);
+      tx.save(subscription);
     }
     for (const backfill of backfills) {
       const saved = saveBackfill(tx, backfill.subscription, backfill.payments);
